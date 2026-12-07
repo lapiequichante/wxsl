@@ -31,14 +31,19 @@ class DawnPrebuilt(ConanFile):
         get(self, f"{self.url}/releases/download/{self.release}/{archive}", sha256=digest, strip_root=True)
         download(self, f"https://raw.githubusercontent.com/google/dawn/{self.commit}/LICENSE", "LICENSE")
 
+    @property
+    def libdir(self):
+        return "lib64" if self.settings.os == "Linux" else "lib"
+
     def package(self):
         copy(self, "LICENSE", src=self.build_folder, dst=f"{self.package_folder}/licenses")
-        for folder in ["include", "lib"]:
+        for folder in ["include", self.libdir]:
             copy(self, "*", src=f"{self.build_folder}/{folder}", dst=f"{self.package_folder}/{folder}")
 
     def package_info(self):
         self.cpp_info.set_property("cmake_file_name", "Dawn")
         # Use the SDK's exported target and platform links, not another mirror.
         self.cpp_info.set_property("cmake_find_mode", "none")
-        self.cpp_info.builddirs = ["lib/cmake/Dawn"]
+        self.cpp_info.libdirs = [self.libdir]
+        self.cpp_info.builddirs = [f"{self.libdir}/cmake/Dawn"]
         self.cpp_info.libs = ["webgpu_dawn"]

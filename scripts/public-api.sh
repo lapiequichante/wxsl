@@ -15,7 +15,9 @@ bless=false
 
 failed=()
 for crate in "${CRATES[@]}"; do
-    current=$(cargo "+$TOOLCHAIN" public-api -p "$crate" -s --all-features 2>/dev/null)
+    # Rustdoc exposes glam's target-specific SIMD paths for these re-exports.
+    current=$(cargo "+$TOOLCHAIN" public-api -p "$crate" -s --all-features 2>/dev/null |
+        sed -E 's/glam::f32::(coresimd|neon|scalar|sse2|wasm)::(mat4|vec4)::(Mat4|Vec4)/glam::\3/g')
     snapshot="api/$crate.txt"
     if $bless; then
         printf '%s\n' "$current" > "$snapshot"

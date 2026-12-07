@@ -3,7 +3,7 @@
     "requires": [
         "stb/cci.20240531#ede183dce303916dab0c1b835df3926a%1720366012.336",
         "nlohmann_json/3.12.0#2d634ab0ec8d9f56353e5ccef6d6612c%1744735883.94",
-        "dawn-prebuilt/20261008#a605801f9512954154c4d33014b10b0d%1791575555.941654"
+        "dawn-prebuilt/20261008#7416fb4c5d69b6ddf0afc6c033050273%1796616416.8691268"
     ],
     "build_requires": [],
     "python_requires": [],

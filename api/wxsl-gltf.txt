@@ -90,7 +90,7 @@ pub wxsl_gltf::animation::Channel::property: wxsl_gltf::animation::Property
 pub wxsl_gltf::animation::Channel::times: alloc::vec::Vec<f32>
 pub wxsl_gltf::animation::Channel::values: alloc::vec::Vec<[f32; 4]>
 impl wxsl_gltf::animation::Channel
-pub fn wxsl_gltf::animation::Channel::sample(&self, f32) -> glam::f32::neon::vec4::Vec4
+pub fn wxsl_gltf::animation::Channel::sample(&self, f32) -> glam::Vec4
 impl core::clone::Clone for wxsl_gltf::animation::Channel
 pub fn wxsl_gltf::animation::Channel::clone(&self) -> Self
 impl core::cmp::PartialEq for wxsl_gltf::animation::Channel

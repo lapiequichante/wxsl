@@ -94,9 +94,9 @@ pub wxsl_render::draw::DrawItem::bindings: core::option::Option<&'a wxsl_render:
 pub wxsl_render::draw::DrawItem::bounds: core::option::Option<(glam::f32::vec3::Vec3, glam::f32::vec3::Vec3)>
 pub wxsl_render::draw::DrawItem::material: &'a wxsl_render::material::Material
 pub wxsl_render::draw::DrawItem::mesh: &'a wxsl_render::mesh::Mesh
-pub wxsl_render::draw::DrawItem::previous: core::option::Option<glam::f32::neon::mat4::Mat4>
+pub wxsl_render::draw::DrawItem::previous: core::option::Option<glam::Mat4>
 pub wxsl_render::draw::DrawItem::tags: &'a wxsl_core::scene::Tags
-pub wxsl_render::draw::DrawItem::transform: glam::f32::neon::mat4::Mat4
+pub wxsl_render::draw::DrawItem::transform: glam::Mat4
 pub wxsl_render::draw::DrawItem::user: core::option::Option<&'a wgpu::api::bind_group::BindGroup>
 impl<'a> wxsl_render::draw::DrawItem<'a>
 pub fn wxsl_render::draw::DrawItem<'a>::instance(&self) -> wxsl_frame::environment::InstanceTransform
@@ -105,9 +105,9 @@ pub fn wxsl_render::draw::DrawItem<'a>::previous_instance(&self) -> wxsl_frame::
 pub fn wxsl_render::draw::DrawItem<'a>::with_attributes(self, &'a wxsl_render::draw::InstanceAttributes) -> Self
 pub fn wxsl_render::draw::DrawItem<'a>::with_bindings(self, &'a wxsl_render::bindings::MaterialBindings) -> Self
 pub fn wxsl_render::draw::DrawItem<'a>::with_bounds(self, glam::f32::vec3::Vec3, glam::f32::vec3::Vec3) -> Self
-pub fn wxsl_render::draw::DrawItem<'a>::with_previous(self, glam::f32::neon::mat4::Mat4) -> Self
+pub fn wxsl_render::draw::DrawItem<'a>::with_previous(self, glam::Mat4) -> Self
 pub fn wxsl_render::draw::DrawItem<'a>::with_tags(self, &'a wxsl_core::scene::Tags) -> Self
-pub fn wxsl_render::draw::DrawItem<'a>::with_transform(self, glam::f32::neon::mat4::Mat4) -> Self
+pub fn wxsl_render::draw::DrawItem<'a>::with_transform(self, glam::Mat4) -> Self
 pub fn wxsl_render::draw::DrawItem<'a>::with_user(self, &'a wgpu::api::bind_group::BindGroup) -> Self
 impl<'a> core::clone::Clone for wxsl_render::draw::DrawItem<'a>
 pub fn wxsl_render::draw::DrawItem<'a>::clone(&self) -> Self
@@ -3351,9 +3351,9 @@ pub wxsl_render::DrawItem::bindings: core::option::Option<&'a wxsl_render::bindi
 pub wxsl_render::DrawItem::bounds: core::option::Option<(glam::f32::vec3::Vec3, glam::f32::vec3::Vec3)>
 pub wxsl_render::DrawItem::material: &'a wxsl_render::material::Material
 pub wxsl_render::DrawItem::mesh: &'a wxsl_render::mesh::Mesh
-pub wxsl_render::DrawItem::previous: core::option::Option<glam::f32::neon::mat4::Mat4>
+pub wxsl_render::DrawItem::previous: core::option::Option<glam::Mat4>
 pub wxsl_render::DrawItem::tags: &'a wxsl_core::scene::Tags
-pub wxsl_render::DrawItem::transform: glam::f32::neon::mat4::Mat4
+pub wxsl_render::DrawItem::transform: glam::Mat4
 pub wxsl_render::DrawItem::user: core::option::Option<&'a wgpu::api::bind_group::BindGroup>
 impl<'a> wxsl_render::draw::DrawItem<'a>
 pub fn wxsl_render::draw::DrawItem<'a>::instance(&self) -> wxsl_frame::environment::InstanceTransform
@@ -3362,9 +3362,9 @@ pub fn wxsl_render::draw::DrawItem<'a>::previous_instance(&self) -> wxsl_frame::
 pub fn wxsl_render::draw::DrawItem<'a>::with_attributes(self, &'a wxsl_render::draw::InstanceAttributes) -> Self
 pub fn wxsl_render::draw::DrawItem<'a>::with_bindings(self, &'a wxsl_render::bindings::MaterialBindings) -> Self
 pub fn wxsl_render::draw::DrawItem<'a>::with_bounds(self, glam::f32::vec3::Vec3, glam::f32::vec3::Vec3) -> Self
-pub fn wxsl_render::draw::DrawItem<'a>::with_previous(self, glam::f32::neon::mat4::Mat4) -> Self
+pub fn wxsl_render::draw::DrawItem<'a>::with_previous(self, glam::Mat4) -> Self
 pub fn wxsl_render::draw::DrawItem<'a>::with_tags(self, &'a wxsl_core::scene::Tags) -> Self
-pub fn wxsl_render::draw::DrawItem<'a>::with_transform(self, glam::f32::neon::mat4::Mat4) -> Self
+pub fn wxsl_render::draw::DrawItem<'a>::with_transform(self, glam::Mat4) -> Self
 pub fn wxsl_render::draw::DrawItem<'a>::with_user(self, &'a wgpu::api::bind_group::BindGroup) -> Self
 impl<'a> core::clone::Clone for wxsl_render::draw::DrawItem<'a>
 pub fn wxsl_render::draw::DrawItem<'a>::clone(&self) -> Self

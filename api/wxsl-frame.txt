@@ -595,7 +595,7 @@ impl wxsl_frame::environment::Camera
 pub fn wxsl_frame::environment::Camera::reflected(&self, wxsl_core::reflection::PlanarReflection) -> core::option::Option<wxsl_frame::environment::CameraUniform>
 pub fn wxsl_frame::environment::Camera::uniform(&self) -> wxsl_frame::environment::CameraUniform
 pub fn wxsl_frame::environment::Camera::uniform_with(&self, core::option::Option<&wxsl_frame::environment::Camera>) -> wxsl_frame::environment::CameraUniform
-pub fn wxsl_frame::environment::Camera::view_proj(&self) -> glam::f32::neon::mat4::Mat4
+pub fn wxsl_frame::environment::Camera::view_proj(&self) -> glam::Mat4
 impl core::clone::Clone for wxsl_frame::environment::Camera
 pub fn wxsl_frame::environment::Camera::clone(&self) -> Self
 impl core::default::Default for wxsl_frame::environment::Camera
@@ -617,8 +617,8 @@ pub wxsl_frame::environment::CameraUniform::previous_position: [f32; 3]
 pub wxsl_frame::environment::CameraUniform::previous_view_proj: [[f32; 4]; 4]
 pub wxsl_frame::environment::CameraUniform::view_proj: [[f32; 4]; 4]
 impl wxsl_frame::environment::CameraUniform
-pub fn wxsl_frame::environment::CameraUniform::new(glam::f32::neon::mat4::Mat4, glam::f32::vec3::Vec3) -> Self
-pub fn wxsl_frame::environment::CameraUniform::new_with_previous(glam::f32::neon::mat4::Mat4, glam::f32::neon::mat4::Mat4, glam::f32::vec3::Vec3, glam::f32::vec3::Vec3) -> Self
+pub fn wxsl_frame::environment::CameraUniform::new(glam::Mat4, glam::f32::vec3::Vec3) -> Self
+pub fn wxsl_frame::environment::CameraUniform::new_with_previous(glam::Mat4, glam::Mat4, glam::f32::vec3::Vec3, glam::f32::vec3::Vec3) -> Self
 impl bytemuck::pod::Pod for wxsl_frame::environment::CameraUniform
 impl bytemuck::zeroable::Zeroable for wxsl_frame::environment::CameraUniform
 impl core::clone::Clone for wxsl_frame::environment::CameraUniform
@@ -658,7 +658,7 @@ pub fn wxsl_frame::environment::Environment::grid_mapping(&self) -> wxsl_frame::
 pub fn wxsl_frame::environment::Environment::light_grid(&self) -> wxsl_frame::light_grid::LightGrid
 pub fn wxsl_frame::environment::Environment::local_lights(&self) -> alloc::vec::Vec<&wxsl_frame::environment::Light>
 pub fn wxsl_frame::environment::Environment::local_point(&self, glam::f64::dvec3::DVec3) -> glam::f32::vec3::Vec3
-pub fn wxsl_frame::environment::Environment::local_transform(&self, glam::f64::dmat4::DMat4) -> glam::f32::neon::mat4::Mat4
+pub fn wxsl_frame::environment::Environment::local_transform(&self, glam::f64::dmat4::DMat4) -> glam::Mat4
 pub fn wxsl_frame::environment::Environment::look_from(&mut self, glam::f64::dvec3::DVec3, glam::f64::dvec3::DVec3)
 pub fn wxsl_frame::environment::Environment::shadow_tiles(&self) -> alloc::vec::Vec<wxsl_frame::environment::ShadowTileView>
 pub fn wxsl_frame::environment::Environment::tile_casts_shadow(&self, u32) -> bool
@@ -719,7 +719,7 @@ impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::environment::InstanceR
 pub wxsl_frame::environment::InstanceTransform::model: [[f32; 4]; 4]
 pub wxsl_frame::environment::InstanceTransform::normal_matrix: [[f32; 4]; 4]
 impl wxsl_frame::environment::InstanceTransform
-pub fn wxsl_frame::environment::InstanceTransform::new(glam::f32::neon::mat4::Mat4) -> Self
+pub fn wxsl_frame::environment::InstanceTransform::new(glam::Mat4) -> Self
 impl bytemuck::pod::Pod for wxsl_frame::environment::InstanceTransform
 impl bytemuck::zeroable::Zeroable for wxsl_frame::environment::InstanceTransform
 impl core::clone::Clone for wxsl_frame::environment::InstanceTransform
@@ -764,7 +764,7 @@ pub wxsl_frame::environment::Light::shadow_taps: u32
 pub wxsl_frame::environment::Light::spot_direction: glam::f32::vec3::Vec3
 pub wxsl_frame::environment::Light::spot_inner_angle: f32
 pub wxsl_frame::environment::Light::spot_outer_angle: f32
-pub wxsl_frame::environment::Light::static_shadow: core::option::Option<glam::f32::neon::mat4::Mat4>
+pub wxsl_frame::environment::Light::static_shadow: core::option::Option<glam::Mat4>
 impl wxsl_frame::environment::Light
 pub const wxsl_frame::environment::Light::DEFAULTS: wxsl_frame::environment::Light
 pub fn wxsl_frame::environment::Light::area_sample_positions(&self) -> [glam::f32::vec3::Vec3; 16]
@@ -789,7 +789,7 @@ pub fn wxsl_frame::environment::Light::with_shadow_casters(self, wxsl_core::scen
 pub fn wxsl_frame::environment::Light::with_shadow_near(self, f32) -> Self
 pub fn wxsl_frame::environment::Light::with_shadow_taps(self, u32) -> Self
 pub fn wxsl_frame::environment::Light::with_source_radius(self, f32) -> Self
-pub fn wxsl_frame::environment::Light::with_static_shadow(self, glam::f32::neon::mat4::Mat4) -> Self
+pub fn wxsl_frame::environment::Light::with_static_shadow(self, glam::Mat4) -> Self
 impl core::clone::Clone for wxsl_frame::environment::Light
 pub fn wxsl_frame::environment::Light::clone(&self) -> Self
 impl core::fmt::Debug for wxsl_frame::environment::Light
@@ -922,7 +922,7 @@ pub struct wxsl_frame::environment::ShadowTileView
 pub wxsl_frame::environment::ShadowTileView::eye: glam::f32::vec3::Vec3
 pub wxsl_frame::environment::ShadowTileView::light: u32
 pub wxsl_frame::environment::ShadowTileView::split: f32
-pub wxsl_frame::environment::ShadowTileView::view_proj: glam::f32::neon::mat4::Mat4
+pub wxsl_frame::environment::ShadowTileView::view_proj: glam::Mat4
 impl core::clone::Clone for wxsl_frame::environment::ShadowTileView
 pub fn wxsl_frame::environment::ShadowTileView::clone(&self) -> Self
 impl core::fmt::Debug for wxsl_frame::environment::ShadowTileView
@@ -938,7 +938,7 @@ impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::environment::ShadowTil
 pub struct wxsl_frame::environment::ShadowView
 pub wxsl_frame::environment::ShadowView::eye: glam::f32::vec3::Vec3
 pub wxsl_frame::environment::ShadowView::split: f32
-pub wxsl_frame::environment::ShadowView::view_proj: glam::f32::neon::mat4::Mat4
+pub wxsl_frame::environment::ShadowView::view_proj: glam::Mat4
 impl core::clone::Clone for wxsl_frame::environment::ShadowView
 pub fn wxsl_frame::environment::ShadowView::clone(&self) -> Self
 impl core::cmp::PartialEq for wxsl_frame::environment::ShadowView
@@ -957,8 +957,8 @@ impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::environment::ShadowVie
 pub const wxsl_frame::environment::CUBE_FACE_DIRECTIONS: [glam::f32::vec3::Vec3; 6]
 pub const wxsl_frame::environment::MAX_LIGHTS: usize
 pub const wxsl_frame::environment::MAX_SHADOW_CASCADES: u32
-pub fn wxsl_frame::environment::outside_view(glam::f32::neon::mat4::Mat4, glam::f32::vec3::Vec3, glam::f32::vec3::Vec3) -> bool
-pub fn wxsl_frame::environment::transform_bounds(glam::f32::neon::mat4::Mat4, glam::f32::vec3::Vec3, glam::f32::vec3::Vec3) -> (glam::f32::vec3::Vec3, glam::f32::vec3::Vec3)
+pub fn wxsl_frame::environment::outside_view(glam::Mat4, glam::f32::vec3::Vec3, glam::f32::vec3::Vec3) -> bool
+pub fn wxsl_frame::environment::transform_bounds(glam::Mat4, glam::f32::vec3::Vec3, glam::f32::vec3::Vec3) -> (glam::f32::vec3::Vec3, glam::f32::vec3::Vec3)
 pub fn wxsl_frame::environment::view_depth(glam::f32::vec3::Vec3, glam::f32::vec3::Vec3, glam::f32::vec3::Vec3) -> f32
 pub mod wxsl_frame::graph
 pub enum wxsl_frame::graph::Allocation
@@ -1192,7 +1192,7 @@ pub mod wxsl_frame::light_grid
 pub struct wxsl_frame::light_grid::GridMapping
 pub wxsl_frame::light_grid::GridMapping::far: f32
 pub wxsl_frame::light_grid::GridMapping::near: f32
-pub wxsl_frame::light_grid::GridMapping::view_proj: glam::f32::neon::mat4::Mat4
+pub wxsl_frame::light_grid::GridMapping::view_proj: glam::Mat4
 impl wxsl_frame::light_grid::GridMapping
 pub fn wxsl_frame::light_grid::GridMapping::cell(&self, glam::f32::vec3::Vec3) -> core::option::Option<usize>
 pub fn wxsl_frame::light_grid::GridMapping::depth(&self) -> [f32; 4]
@@ -2169,7 +2169,7 @@ impl wxsl_frame::shadow_cache::ShadowFrame
 pub fn wxsl_frame::shadow_cache::ShadowFrame::apply(&self, &mut wxsl_frame::environment::SceneUniform)
 pub fn wxsl_frame::shadow_cache::ShadowFrame::keeps(&self, usize) -> bool
 pub fn wxsl_frame::shadow_cache::ShadowFrame::keeps_any(&self) -> bool
-pub fn wxsl_frame::shadow_cache::ShadowFrame::kept(&self) -> &[(usize, glam::f32::neon::mat4::Mat4)]
+pub fn wxsl_frame::shadow_cache::ShadowFrame::kept(&self) -> &[(usize, glam::Mat4)]
 impl core::clone::Clone for wxsl_frame::shadow_cache::ShadowFrame
 pub fn wxsl_frame::shadow_cache::ShadowFrame::clone(&self) -> Self
 impl core::cmp::PartialEq for wxsl_frame::shadow_cache::ShadowFrame

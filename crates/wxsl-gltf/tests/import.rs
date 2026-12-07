@@ -461,7 +461,7 @@ fn a_document_survives_a_json_round_trip() {
 }
 
 #[test]
-fn plain_materials_take_the_layered_model_when_both_overflow_the_g_buffer() {
+fn plain_and_sheen_materials_keep_their_models_within_the_g_buffer_budget() {
     let mut glb = Glb::default();
     glb.uses("KHR_materials_sheen");
     let velvet = glb.material(json!({
@@ -476,15 +476,15 @@ fn plain_materials_take_the_layered_model_when_both_overflow_the_g_buffer() {
     let imported = import(glb);
     assert_compiles(&imported);
     assert_eq!(
-        imported.scene.materials[1].config.model.as_deref(),
+        imported.scene.materials[0].config.model.as_deref(),
         Some("wxsl.sheen")
     );
-    assert!(imported.warnings.iter().any(|warning| matches!(
-        warning,
-        ImportWarning::Material { material, .. } if material == "legs"
-    )));
+    assert_eq!(imported.scene.materials[1].config.model, None);
+    assert!(imported.warnings.is_empty(), "{:?}", imported.warnings);
     let lighting = imported.lighting().expect("a set");
-    assert_eq!(lighting.len(), 1);
+    assert_eq!(lighting.len(), 2);
+    assert!(lighting.by_name("wxsl.pbr").is_some());
+    assert!(lighting.by_name("wxsl.sheen").is_some());
     assert!(
         wxsl_frame::pipeline::gbuffer_bytes_per_sample(&lighting)
             <= wxsl_frame::pipeline::MAX_GBUFFER_BYTES_PER_SAMPLE
