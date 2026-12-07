@@ -191,6 +191,7 @@ impl Atlas {
             format: Self::FORMAT,
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         Atlas {
@@ -310,7 +311,7 @@ impl Atlas {
         bitmap: &MsdfBitmap,
     ) -> Result<AtlasRegion, RenderError> {
         let mut rgba = Vec::with_capacity(bitmap.pixels.len() / 3 * 4);
-        for texel in bitmap.pixels.chunks_exact(3) {
+        for texel in bitmap.pixels.as_chunks::<3>().0 {
             rgba.extend_from_slice(texel);
             rgba.push(255);
         }

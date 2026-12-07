@@ -579,6 +579,7 @@ fn demo_texture(device: &wgpu::Device, queue: &wgpu::Queue) -> (wgpu::TextureVie
         format: wgpu::TextureFormat::Rgba8Unorm,
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
     queue.write_texture(
         texture.as_image_copy(),
@@ -820,14 +821,18 @@ fn run_headless(
 /// Pixels that are not the clear colour, i.e. where the cube is.
 fn covered_pixels(pixels: &[u8]) -> usize {
     pixels
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .filter(|texel| texel[0] > 12 || texel[1] > 12 || texel[2] > 12)
         .count()
 }
 
 fn mean_luminance(pixels: &[u8]) -> f32 {
     let sum: f32 = pixels
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .map(|texel| {
             (0.2126 * texel[0] as f32 + 0.7152 * texel[1] as f32 + 0.0722 * texel[2] as f32) / 255.0
         })
@@ -1234,7 +1239,7 @@ impl App {
             .formats
             .iter()
             .copied()
-            .find(|format| !format.is_srgb())
+            .find(|format| !format.has_srgb_suffix())
             .unwrap_or_else(|| {
                 eprintln!("warning: no linear surface format available; colours will be bright");
                 capabilities.formats[0]

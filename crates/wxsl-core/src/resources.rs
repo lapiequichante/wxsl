@@ -432,7 +432,7 @@ pub fn texel_loader(
             .join(", ")
     };
     let vector = |offset: u32, count: u32| {
-        if count == 4 && offset % 16 == 0 {
+        if count == 4 && offset.is_multiple_of(16) {
             format!("bitcast<vec4f>(t{})", offset / 16)
         } else {
             format!(

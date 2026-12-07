@@ -89,7 +89,7 @@ pub(crate) fn write_contact_sheet(shots: &[Shot], path: &Path) -> Result<(), Box
     let cell_w = shots.iter().map(|shot| shot.width).max().unwrap_or(1);
     let cell_h = shots.iter().map(|shot| shot.height).max().unwrap_or(1);
     let cols = ((shots.len() as f32).sqrt().ceil() as u32).max(1);
-    let rows = shots.len() as u32 / cols + u32::from(shots.len() as u32 % cols != 0);
+    let rows = shots.len() as u32 / cols + u32::from(!(shots.len() as u32).is_multiple_of(cols));
     let sheet_w = cols * cell_w + (cols + 1) * GUTTER;
     let sheet_h = rows * cell_h + (rows + 1) * GUTTER;
     let mut sheet = vec![22u8; (sheet_w * sheet_h * 4) as usize];
@@ -119,14 +119,18 @@ pub(crate) fn write_contact_sheet(shots: &[Shot], path: &Path) -> Result<(), Box
 
 pub(crate) fn covered_pixels(pixels: &[u8]) -> usize {
     pixels
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .filter(|texel| texel[0] > 12 || texel[1] > 12 || texel[2] > 12)
         .count()
 }
 
 pub(crate) fn mean_luminance(pixels: &[u8]) -> f32 {
     let sum: f32 = pixels
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .map(|texel| {
             (0.2126 * texel[0] as f32 + 0.7152 * texel[1] as f32 + 0.0722 * texel[2] as f32) / 255.0
         })

@@ -405,7 +405,7 @@ impl App {
             .formats
             .iter()
             .copied()
-            .find(|format| !format.is_srgb())
+            .find(|format| !format.has_srgb_suffix())
             .unwrap_or_else(|| {
                 eprintln!("warning: no linear surface format available; colours will be bright");
                 capabilities.formats[0]

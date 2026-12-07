@@ -422,7 +422,12 @@ fn cascaded_floor_has_no_acne_across_splits() {
         uncast.lights[1].casts_shadow = false;
         let reference = scene.render(&uncast, &ground, None);
         let mut checked = 0;
-        for (actual, expected) in shadowed.chunks_exact(4).zip(reference.chunks_exact(4)) {
+        for (actual, expected) in shadowed
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(reference.as_chunks::<4>().0)
+        {
             if expected[1] > 80 {
                 assert!(
                     actual[1].abs_diff(expected[1]) <= 1,
@@ -623,8 +628,10 @@ fn rectangular_area_light_casts_a_penumbra_and_emits_on_one_side() {
         uncast_empty.lights[0].casts_shadow = false;
         let empty_reference = scene.render(&uncast_empty, &ground, None);
         for (actual, expected) in empty_shadow
-            .chunks_exact(4)
-            .zip(empty_reference.chunks_exact(4))
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(empty_reference.as_chunks::<4>().0)
         {
             assert!(
                 actual[1].abs_diff(expected[1]) <= 1,
@@ -760,7 +767,12 @@ fn a_source_radius_softens_the_edge_and_leaves_open_ground_lit() {
             let soft_empty = scene.render(&env, &ground, None);
             env.lights[0].casts_shadow = false;
             let open = scene.render(&env, &ground, None);
-            for (actual, expected) in soft_empty.chunks_exact(4).zip(open.chunks_exact(4)) {
+            for (actual, expected) in soft_empty
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .zip(open.as_chunks::<4>().0)
+            {
                 assert!(
                     actual[1].abs_diff(expected[1]) <= 1,
                     "{kind}: open ground darkened: {} vs {}",
@@ -922,6 +934,7 @@ fn spotlight_cone_cookie_and_shadow_agree_on_both_paths() {
             usage: wxsl::render::wgpu::TextureUsages::TEXTURE_BINDING
                 | wxsl::render::wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
+            texture_binding_view_dimension: Some(wxsl::render::wgpu::TextureViewDimension::D2Array),
         });
     let view = cookie.create_view(&wxsl::render::wgpu::TextureViewDescriptor {
         dimension: Some(wxsl::render::wgpu::TextureViewDimension::D2Array),

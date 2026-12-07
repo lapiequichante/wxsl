@@ -127,10 +127,11 @@ impl PassTimer {
                         .ok()
                         .map(|range| {
                             range
-                                .chunks_exact(8)
-                                .map(|bytes| {
-                                    u64::from_le_bytes(bytes.try_into().expect("eight bytes"))
-                                })
+                                .as_chunks::<8>()
+                                .0
+                                .iter()
+                                .copied()
+                                .map(u64::from_le_bytes)
                                 .collect()
                         });
                 self.readback.unmap();

@@ -564,7 +564,7 @@ pub(crate) fn pick(
         }
         let local_direction = local_direction / scale;
         let position = |vertex: u32| Vec3::from_array(mesh.vertices[vertex as usize].position);
-        for triangle in mesh.indices.chunks_exact(3) {
+        for triangle in mesh.indices.as_chunks::<3>().0 {
             let hit = triangle_hit(
                 local_origin,
                 local_direction,

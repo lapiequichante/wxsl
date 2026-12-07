@@ -111,7 +111,7 @@ async fn create_state(window: Arc<Window>) -> Result<State, Box<dyn std::error::
         .formats
         .iter()
         .copied()
-        .find(|format| !format.is_srgb())
+        .find(|format| !format.has_srgb_suffix())
         .unwrap_or(capabilities.formats[0]);
     let size = window.inner_size();
     let mut renderer = Renderer::new(
@@ -182,6 +182,7 @@ fn white_bindings(
         format: wgpu::TextureFormat::Rgba8Unorm,
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
     gpu.queue.write_texture(
         white.as_image_copy(),

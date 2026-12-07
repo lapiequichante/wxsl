@@ -493,7 +493,7 @@ fn nulls_lengths_utf8_json_and_request_validation_are_recoverable() {
                 len: 1,
             },
             WxslBytes {
-                data: 1usize as *const u8,
+                data: std::ptr::dangling::<u8>(),
                 len: usize::MAX,
             },
         ] {

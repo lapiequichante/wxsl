@@ -104,6 +104,7 @@ fn a_floor_mirror_sees_a_cube_above_the_main_image_and_clips_one_below_the_floor
             format: wxsl::render::wgpu::TextureFormat::Rgba16Float,
             usage: wxsl::render::wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
+            texture_binding_view_dimension: Some(wxsl::render::wgpu::TextureViewDimension::Cube),
         });
     harness.renderer.import_resource(
         "black sky",
@@ -174,8 +175,10 @@ fn a_floor_mirror_sees_a_cube_above_the_main_image_and_clips_one_below_the_floor
     )
     .unwrap();
     let foreground: Vec<_> = baseline
-        .chunks_exact(4)
-        .zip(image.chunks_exact(4))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(image.as_chunks::<4>().0)
         .filter(|(p, _)| p[2] > 40 && p[0] < 10 && p[1] < 10)
         .collect();
     assert!(
@@ -189,10 +192,17 @@ fn a_floor_mirror_sees_a_cube_above_the_main_image_and_clips_one_below_the_floor
         );
     }
     let red_pixels = image
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .filter(|p| p[0] > 40 && p[1] < 10)
         .count();
-    let green_pixels = image.chunks_exact(4).filter(|p| p[1] > 40).count();
+    let green_pixels = image
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|p| p[1] > 40)
+        .count();
     assert!(
         red_pixels > 3,
         "missing off-screen cube reflection: {red_pixels} red pixels"

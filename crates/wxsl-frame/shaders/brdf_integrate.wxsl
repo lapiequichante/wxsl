@@ -95,6 +95,17 @@ fn lut_texel(uv: vec2f) -> vec4f {
     return vec4f(integrate(n, v, uv.y), 0.0, 1.0);
 }
 
+/// Read a row-major entry from the blocks in ltc_table.wxsl.
+fn ltc_at(index: u32) -> vec4f {
+    let offset = index % LTC_BLOCK_SIZE;
+    switch index / LTC_BLOCK_SIZE {
+        case 0u: { return LTC_TABLE_0[offset]; }
+        case 1u: { return LTC_TABLE_1[offset]; }
+        case 2u: { return LTC_TABLE_2[offset]; }
+        default: { return LTC_TABLE_3[offset]; }
+    }
+}
+
 /// The texel at `texel` of the quadrant layout: the top left
 /// quadrant holds the split-sum pair and the LTC inverse's (00, 02)
 /// entries, the top right its (20, 22) entries, both at the same
@@ -106,7 +117,7 @@ fn lut_quadrant_texel(texel: vec2u) -> vec4f {
     if quadrant.y > 0u {
         return vec4f(0.0, 0.0, 0.0, 1.0);
     }
-    let ltc = LTC_TABLE[local.y * LTC_SIZE + local.x];
+    let ltc = ltc_at(local.y * LTC_SIZE + local.x);
     if quadrant.x > 0u {
         return vec4f(ltc.zw, 0.0, 1.0);
     }

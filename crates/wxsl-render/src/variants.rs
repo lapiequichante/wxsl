@@ -502,12 +502,7 @@ pub fn shader_module(
 
 /// A future's output if it is ready on the first poll.
 fn ready<T>(future: impl core::future::Future<Output = T>) -> Option<T> {
-    struct Noop;
-    impl std::task::Wake for Noop {
-        fn wake(self: Arc<Self>) {}
-    }
-    let waker = std::task::Waker::from(Arc::new(Noop));
-    let mut context = std::task::Context::from_waker(&waker);
+    let mut context = std::task::Context::from_waker(std::task::Waker::noop());
     match core::pin::pin!(future).poll(&mut context) {
         std::task::Poll::Ready(output) => Some(output),
         std::task::Poll::Pending => None,
