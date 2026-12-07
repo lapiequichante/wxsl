@@ -206,8 +206,11 @@ impl TexelProbe {
                         let start = row.offset as usize;
                         Some(TexelValue::Uint(
                             mapped[start..start + bytes]
-                                .chunks_exact(4)
-                                .map(|w| u32::from_le_bytes([w[0], w[1], w[2], w[3]]))
+                                .as_chunks::<4>()
+                                .0
+                                .iter()
+                                .copied()
+                                .map(u32::from_le_bytes)
                                 .collect(),
                         ))
                     }
@@ -351,13 +354,19 @@ pub fn decode(format: TextureFormat, bytes: &[u8]) -> Option<TexelValue> {
     }
     let u16s = || {
         bytes
-            .chunks_exact(2)
-            .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .copied()
+            .map(u16::from_le_bytes)
     };
     let u32s = || {
         bytes
-            .chunks_exact(4)
-            .map(|word| u32::from_le_bytes([word[0], word[1], word[2], word[3]]))
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .copied()
+            .map(u32::from_le_bytes)
     };
     Some(match format.to_wgpu() {
         F::R8Unorm | F::Rg8Unorm | F::Rgba8Unorm | F::Rgba8UnormSrgb => {

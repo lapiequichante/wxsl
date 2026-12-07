@@ -213,7 +213,7 @@ pub(crate) fn read_primitive(
 /// Face normals accumulated onto their vertices, then normalized.
 fn derive_normals(positions: &[Vec3], indices: &[u32]) -> Vec<Vec3> {
     let mut normals = vec![Vec3::ZERO; positions.len()];
-    for triangle in indices.chunks_exact(3) {
+    for triangle in indices.as_chunks::<3>().0 {
         let [a, b, c] = [
             positions[triangle[0] as usize],
             positions[triangle[1] as usize],
@@ -241,7 +241,7 @@ fn derive_tangents(
     indices: &[u32],
 ) -> Vec<[f32; 4]> {
     let mut accumulated = vec![Vec3::ZERO; positions.len()];
-    for triangle in indices.chunks_exact(3) {
+    for triangle in indices.as_chunks::<3>().0 {
         let [i0, i1, i2] = [
             triangle[0] as usize,
             triangle[1] as usize,

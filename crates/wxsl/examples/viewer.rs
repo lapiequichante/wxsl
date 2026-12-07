@@ -506,6 +506,7 @@ impl Bones {
             format: wgpu::TextureFormat::Rgba16Float,
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
         let bytes: Vec<u8> = baked
             .texels
@@ -1083,7 +1084,7 @@ impl App {
             .formats
             .iter()
             .copied()
-            .find(|format| !format.is_srgb())
+            .find(|format| !format.has_srgb_suffix())
             .unwrap_or(capabilities.formats[0]);
         let size = window.inner_size();
         let hdr = load_hdr(&gpu, &self.options.hdr)?;

@@ -130,5 +130,9 @@ fn a_stream_turns_from_its_start_colour_to_its_end_colour_and_dies_without_a_rat
     for _ in 0..((LIFETIME * 1.4 / STEP) as usize) {
         image = frame(&mut renderer, &none);
     }
-    assert!(image.chunks_exact(4).all(|pixel| pixel[..3] == [0; 3]));
+    assert!(image
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .all(|pixel| pixel[..3] == [0; 3]));
 }

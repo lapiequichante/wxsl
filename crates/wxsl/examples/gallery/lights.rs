@@ -74,6 +74,7 @@ pub(crate) fn light_textures(gpu: &GpuContext) -> Result<LightTextures, Box<dyn 
             | wgpu::TextureUsages::RENDER_ATTACHMENT
             | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
     let pipeline = |entry: &str| {
         device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {

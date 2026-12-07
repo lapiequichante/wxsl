@@ -1,7 +1,7 @@
 //! Generate the C declaration subset directly from ffi.rs; unsupported types fail the build.
 
 use std::{env, fmt::Write as _, fs, path::PathBuf};
-use syn::{Fields, Item, ReturnType, Type};
+use syn::{Fields, Item, PointerMutability, ReturnType, Type};
 
 fn c_type(ty: &Type) -> String {
     match ty {
@@ -20,10 +20,9 @@ fn c_type(ty: &Type) -> String {
         },
         Type::Ptr(ptr) => format!(
             "{}{} *",
-            if ptr.const_token.is_some() {
-                "const "
-            } else {
-                ""
+            match ptr.mutability {
+                PointerMutability::Const(_) => "const ",
+                PointerMutability::Mut(_) => "",
             },
             c_type(&ptr.elem)
         ),

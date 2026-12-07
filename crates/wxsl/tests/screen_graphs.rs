@@ -124,8 +124,10 @@ fn a_graph_authored_tonemap_is_the_shipped_one() {
     let from_graph = render(&mut harness, &plane);
 
     let worst = from_file
-        .chunks_exact(4)
-        .zip(from_graph.chunks_exact(4))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(from_graph.as_chunks::<4>().0)
         .flat_map(|(a, b)| (0..3).map(move |c| a[c].abs_diff(b[c])))
         .max()
         .expect("a non-empty image");
@@ -164,8 +166,10 @@ fn fxaa_softens_an_edge_and_leaves_a_flat_region_alone() {
 
     // Somewhere along the silhouette, a pixel moved.
     let moved = plain
-        .chunks_exact(4)
-        .zip(filtered.chunks_exact(4))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(filtered.as_chunks::<4>().0)
         .filter(|(a, b)| a[0].abs_diff(b[0]) > 2)
         .count();
     assert!(moved > 0, "FXAA found no edge to soften");

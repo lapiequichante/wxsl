@@ -112,12 +112,16 @@ pub(crate) fn bake(
             scene.bounce(job, &gray_last, &color_last, out)
         });
         gray_last = next
-            .chunks_exact(36)
+            .as_chunks::<36>()
+            .0
+            .iter()
             .flat_map(|v| &v[..9])
             .copied()
             .collect();
         color_last = next
-            .chunks_exact(36)
+            .as_chunks::<36>()
+            .0
+            .iter()
             .flat_map(|v| &v[9..])
             .copied()
             .collect();
@@ -251,7 +255,7 @@ impl<'a> Scene<'a> {
             });
             if !clear {
                 let masked = albedo.masked(instance.material);
-                for (triangle, corners) in geometry.indices.chunks_exact(3).enumerate() {
+                for (triangle, corners) in geometry.indices.as_chunks::<3>().0.iter().enumerate() {
                     let corner = |at: usize| vertices[corners[at] as usize];
                     triangles.push([0, 1, 2].map(|at| corner(at).0));
                     let front = (0..3).map(|at| corner(at).1).sum::<Vec3>();

@@ -316,7 +316,7 @@ impl MsdfCompute {
             let count = (request.width * request.height) as usize;
             let start = job.pixel_offset as usize * 4;
             let mut pixels = Vec::with_capacity(count * 3);
-            for texel in packed[start..start + count * 4].chunks_exact(4) {
+            for texel in packed[start..start + count * 4].as_chunks::<4>().0 {
                 // Drop the opaque alpha the shader packed: an `MsdfBitmap` is
                 // RGB, so that the two backends' output compares directly.
                 pixels.extend_from_slice(&texel[..3]);

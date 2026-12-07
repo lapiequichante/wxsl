@@ -85,7 +85,11 @@ fn ibl_and_varying_direct_lights_add_without_bright_speckles() {
         &env,
     )
     .unwrap();
-    assert!(ambient.chunks_exact(4).any(|pixel| pixel[..3] != [0; 3]));
+    assert!(ambient
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .any(|pixel| pixel[..3] != [0; 3]));
     let mut expected: Vec<i32> = ambient.iter().map(|&value| i32::from(value)).collect();
     for light in &lights {
         env.lights = vec![light.clone()];

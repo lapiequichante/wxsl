@@ -167,6 +167,7 @@ fn material_and_table(
             wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING
         },
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
     let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
     let sampler = gpu.device.create_sampler(&wgpu::SamplerDescriptor {
@@ -275,7 +276,9 @@ fn toggling_the_bake_changes_cost_but_not_image() {
     // And the toggle was not free of *effect*: a twelve-octave noise term
     // is visibly in the image, so this comparison tested something.
     let varies = baked
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .filter(|p| p[0] != p[1] || p[1] != p[2])
         .count();
     assert!(

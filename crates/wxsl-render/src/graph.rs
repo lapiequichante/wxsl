@@ -219,6 +219,7 @@ impl ResourcePool {
                         // them back.
                         usage: usage.to_wgpu() | wgpu::TextureUsages::COPY_SRC,
                         view_formats: &[],
+                        texture_binding_view_dimension: Some(view_dimension(dimension)),
                     });
                     let view = texture.create_view(&wgpu::TextureViewDescriptor {
                         dimension: Some(view_dimension(dimension)),

@@ -814,6 +814,7 @@ fn upload_texture(
         },
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
     for (mip, level) in levels.iter().enumerate() {
         queue.write_texture(
@@ -963,7 +964,9 @@ fn normal_mip_chain(image: &Decoded) -> Vec<Decoded> {
     // whole footprint, so the spread is measured against full size.
     let mut means: Vec<[f32; 3]> = image
         .pixels
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .map(|texel| {
             let n = [0, 1, 2].map(|c| texel[c] as f32 / 255.0 * 2.0 - 1.0);
             let length = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
@@ -1001,7 +1004,9 @@ fn normal_mip_chain(image: &Decoded) -> Vec<Decoded> {
         height,
         pixels: image
             .pixels
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .flat_map(|texel| [texel[0], texel[1], texel[2], 0])
             .collect(),
     }];

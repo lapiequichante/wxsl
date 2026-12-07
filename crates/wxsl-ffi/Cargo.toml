@@ -22,7 +22,7 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 
 [build-dependencies]
-syn = { version = "2", features = ["full"] }
+syn = { version = "3.0.10", features = ["full"] }
 
 [dev-dependencies]
 wxsl = { path = "../wxsl" }

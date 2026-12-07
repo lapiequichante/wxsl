@@ -56,7 +56,11 @@ fn the_sun_does_not_light_occlusion_edges_when_out_of_view_or_off() {
         let image =
             probe::render_list_in(&gpu, &mut renderer, &target, &draws, &environment).unwrap();
         assert!(
-            image.chunks_exact(4).all(|pixel| pixel[..3] == [0; 3]),
+            image
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .all(|pixel| pixel[..3] == [0; 3]),
             "an offscreen or unlit sun must not add light at silhouettes (radiance {radiance})"
         );
     }
@@ -72,7 +76,11 @@ fn the_sun_does_not_light_occlusion_edges_when_out_of_view_or_off() {
         &environment,
     )
     .unwrap();
-    assert!(visible.chunks_exact(4).any(|pixel| pixel[0] > 200));
+    assert!(visible
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .any(|pixel| pixel[0] > 200));
     let hidden = probe::render_list_in(&gpu, &mut renderer, &target, &draws, &environment).unwrap();
     let centre = ((size / 2 * size + size / 2) * 4) as usize;
     assert_eq!(&hidden[centre..centre + 3], &[0; 3]);

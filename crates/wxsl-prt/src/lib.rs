@@ -242,11 +242,11 @@ impl Bake {
                 }
             };
             let block: Vec<f32> = last.iter().chain(visibility).copied().collect();
-            for (slot, pair) in tail.iter_mut().zip(block.chunks_exact(2)) {
+            for (slot, pair) in tail.iter_mut().zip(block.as_chunks::<2>().0) {
                 *slot = pack(pair[0], pair[1]);
             }
-            for (stream, quad) in out.iter_mut().zip(floats.chunks_exact(4)) {
-                stream.push([quad[0], quad[1], quad[2], quad[3]]);
+            for (stream, quad) in out.iter_mut().zip(floats.as_chunks::<4>().0) {
+                stream.push(*quad);
             }
         }
         Some(out)
@@ -327,8 +327,11 @@ impl Bake {
             let (data, rest) = cursor.split_at(size);
             cursor = rest;
             meshes.push(
-                data.chunks_exact(4)
-                    .map(|value| f32::from_le_bytes(value.try_into().unwrap()))
+                data.as_chunks::<4>()
+                    .0
+                    .iter()
+                    .copied()
+                    .map(f32::from_le_bytes)
                     .collect(),
             );
         }

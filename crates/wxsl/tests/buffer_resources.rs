@@ -48,7 +48,7 @@ fn compute_written_indirect_arguments_render_the_same_geometry_as_a_direct_draw(
     let direct =
         render_list_in(&gpu, &mut renderer, &target, &draws, &unlit()).expect("direct frame");
     assert!(
-        direct.chunks_exact(4).any(|pixel| pixel[0] > 100),
+        direct.as_chunks::<4>().0.iter().any(|pixel| pixel[0] > 100),
         "the reference must draw geometry"
     );
 

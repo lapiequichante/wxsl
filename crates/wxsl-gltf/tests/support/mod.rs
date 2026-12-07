@@ -34,7 +34,7 @@ impl Glb {
     }
 
     fn view(&mut self, bytes: &[u8]) -> usize {
-        while self.bin.len() % 4 != 0 {
+        while !self.bin.len().is_multiple_of(4) {
             self.bin.push(0);
         }
         let offset = self.bin.len();
@@ -189,12 +189,12 @@ impl Glb {
 
     /// The file's bytes.
     pub fn finish(mut self) -> Vec<u8> {
-        while self.bin.len() % 4 != 0 {
+        while !self.bin.len().is_multiple_of(4) {
             self.bin.push(0);
         }
         self.json["buffers"] = json!([{ "byteLength": self.bin.len() }]);
         let mut text = serde_json::to_vec(&self.json).unwrap();
-        while text.len() % 4 != 0 {
+        while !text.len().is_multiple_of(4) {
             text.push(b' ');
         }
         let total = 12 + 8 + text.len() + 8 + self.bin.len();

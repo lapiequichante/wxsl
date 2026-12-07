@@ -137,7 +137,7 @@ fn frame(gpu: &GpuContext, editor: &mut Editor, target: &OffscreenTarget, time: 
 /// flat colour, and a frame that drew panels, text and a preview is not.
 fn painted_pixels(pixels: &[u8]) -> usize {
     let mut histogram = std::collections::HashMap::new();
-    for texel in pixels.chunks_exact(4) {
+    for texel in pixels.as_chunks::<4>().0 {
         *histogram
             .entry([texel[0], texel[1], texel[2]])
             .or_insert(0usize) += 1;
@@ -207,8 +207,10 @@ fn both_msdf_backends_draw_the_same_interface() {
 
     assert_eq!(with_cpu.len(), with_gpu.len());
     let differing = with_cpu
-        .chunks_exact(4)
-        .zip(with_gpu.chunks_exact(4))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(with_gpu.as_chunks::<4>().0)
         .filter(|(left, right)| {
             // A generated field can differ by a byte between the two
             // implementations (float ordering, and `round` at the encoding
@@ -1184,7 +1186,7 @@ fn the_subsurface_debug_view_isolates_the_channel() {
     let background = [pixels[0], pixels[1], pixels[2]];
     let near = |a: u8, b: u8| a.abs_diff(b) <= 2;
     let mut red = 0;
-    for texel in pixels.chunks_exact(4) {
+    for texel in pixels.as_chunks::<4>().0 {
         // Nothing lit: no channel rises above the clear colour but the
         // stored strength's red, at the mesh's edges blended with it.
         assert!(
@@ -1207,7 +1209,9 @@ fn the_subsurface_debug_view_isolates_the_channel() {
     assert_eq!(editor.preview().debug_view(), 0);
     let pixels = editor.preview().read_rgba8(&gpu.device, &gpu.queue);
     let lit = pixels
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .filter(|texel| texel[1] > background[1] + 16)
         .count();
     assert!(lit > 1_000, "shading lights the cube again ({lit} pixels)");
@@ -1378,7 +1382,9 @@ fn stepping_runs_the_frame_one_pass_at_a_time() {
     assert!(painted_pixels(&depth) > 5_000, "depth shows the cube");
     assert!(
         depth
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .all(|texel| texel[0] == texel[1] && texel[1] == texel[2]),
         "depth is drawn grey"
     );
@@ -1436,7 +1442,9 @@ fn an_edited_shader_file_reloads_into_the_preview() {
     let edited = |tail: &str| format!("{}{tail}\n}}\n", &original[..body]);
     let red = |pixels: &[u8]| {
         pixels
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .all(|texel| texel[0] == 255 && texel[1] == 0 && texel[2] == 0)
     };
 
@@ -1954,7 +1962,9 @@ fn preview_rgb(gpu: &GpuContext, editor: &Editor) -> (Vec<[u8; 3]>, usize) {
     let pixels: Vec<[u8; 3]> = editor
         .preview()
         .read_rgba8(&gpu.device, &gpu.queue)
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .map(|texel| [texel[0], texel[1], texel[2]])
         .collect();
     let corner = pixels[0];

@@ -141,6 +141,7 @@ fn demo_bindings(
         format: wgpu::TextureFormat::Rgba8Unorm,
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
     gpu.queue.write_texture(
         white.as_image_copy(),
@@ -178,7 +179,9 @@ fn pixel(image: &[u8], x: u32, y: u32) -> [u8; 4] {
 
 fn covered(image: &[u8]) -> usize {
     image
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .filter(|texel| texel[0] > 12 || texel[1] > 12 || texel[2] > 12)
         .count()
 }

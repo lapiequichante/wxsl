@@ -164,8 +164,10 @@ fn render(h: &mut probe::Harness, draws: &DrawList<'_>) -> Vec<u8> {
 }
 
 fn changed(a: &[u8], b: &[u8]) -> usize {
-    a.chunks_exact(4)
-        .zip(b.chunks_exact(4))
+    a.as_chunks::<4>()
+        .0
+        .iter()
+        .zip(b.as_chunks::<4>().0)
         .filter(|(a, b)| (0..3).any(|i| a[i].abs_diff(b[i]) > 10))
         .count()
 }
@@ -358,11 +360,15 @@ fn peeled_torus_normals_alternate_entry_exit_on_all_four_interfaces() {
             .unwrap();
         let pixels = render(&mut h, &draws);
         let front = pixels
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .filter(|p| p[0] == 255 && p[1] == 0)
             .count();
         let back = pixels
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .filter(|p| p[0] == 0 && p[1] == 255)
             .count();
         let (correct, wrong) = if layer % 2 == 0 {

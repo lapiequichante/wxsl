@@ -164,6 +164,8 @@ an entry.
 
 ### Changed
 
+- Update the public renderer types to wgpu 31 and glam 0.34. The workspace
+  now requires Rust 1.90.
 - `pass.screen.wxsl.motion_blur` is a reconstruction filter: a document
   also wires the opaque `depth` and a `neighbors` image, written by the
   new `wxsl.motion_tiles` and `wxsl.motion_neighbors` screen effects into
