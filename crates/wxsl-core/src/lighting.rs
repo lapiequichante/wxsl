@@ -911,7 +911,7 @@ pub const DEFAULT_MODELS: &[LightingModel] = &[
         extra: Some(ModelExtra {
             target: GBufferTarget {
                 field: "iridescence",
-                doc: "xyz = film strength, thickness in nm, IOR",
+                doc: "film strength, thickness in nm (y + w), IOR",
                 precision: GBufferPrecision::HighDynamicRange,
             },
             pack: "pack_iridescence",

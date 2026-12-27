@@ -26,6 +26,10 @@ use probe::{gpu, SIZE};
 const QUAD: f32 = 1.5;
 /// Where the three quads sit, so one camera sees all of them.
 const SLOTS: [f32; 3] = [-2.0, 0.0, 2.0];
+/// The iridescence test's metal: a value the G-buffer's 8-bit base colour
+/// holds exactly. 0.5 comes back as 128/255 in deferred only, and where the
+/// film nearly cancels a channel that alone is a gap of 7.
+const FILM_BASE: f32 = 128.0 / 255.0;
 
 fn camera() -> Camera {
     Camera {
@@ -173,7 +177,7 @@ fn iridescence_transports_fragment_thickness_and_has_an_exact_zero_film_fallback
         .map(|(id, _)| id)
         .unwrap();
     graph.set_param(output, "metallic", Value::F32(1.0));
-    graph.set_param(output, "base_color", Value::Vec3([0.5, 0.5, 0.5]));
+    graph.set_param(output, "base_color", Value::Vec3([FILM_BASE; 3]));
     let zero = scene.material(&graph, &named("iridescent"));
     let without = scene.render(&[&zero, &zero, &zero]);
     graph.set_param(output, "iridescence_strength", Value::F32(1.0));
@@ -219,7 +223,7 @@ fn iridescence_transports_fragment_thickness_and_has_an_exact_zero_film_fallback
     for x in SLOTS {
         let point = Vec3::new(x, 0.0, 0.0);
         assert!(
-            probe::patch_gap(&deferred, &forward, camera(), point, 6) <= 4.0,
+            probe::patch_gap(&deferred, &forward, camera(), point, 6) <= 2.0,
             "film channel disagrees across paths at {x}"
         );
     }
@@ -250,10 +254,10 @@ fn iridescence_transports_fragment_thickness_and_has_an_exact_zero_film_fallback
     let changed_deferred = scene.render(&[&other_ior, &other_ior, &other_ior]);
     let ior_gap = probe::patch_gap(&changed, &changed_deferred, camera(), Vec3::ZERO, 6);
     println!("changed IOR forward/deferred gap: {ior_gap}");
-    // The HDR channel rounds thickness to float16; the spectral response
-    // at IOR 2 amplifies that sub-nanometre error near a highlight.
+    // At IOR 2 red nearly cancels and climbs steeply with thickness, so a
+    // film stored in one 16-bit float reads up to 9 here; split, 1.
     assert!(
-        ior_gap <= 6.0,
+        ior_gap <= 2.0,
         "the changed IOR was lost in the deferred channel"
     );
 
@@ -361,7 +365,7 @@ fn glossy_film_base(registry: &NodeRegistry) -> Graph {
         .map(|(id, _)| id)
         .unwrap();
     graph.set_param(output, "metallic", Value::F32(1.0));
-    graph.set_param(output, "base_color", Value::Vec3([0.5, 0.5, 0.5]));
+    graph.set_param(output, "base_color", Value::Vec3([FILM_BASE; 3]));
     graph
 }
 
