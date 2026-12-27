@@ -249,6 +249,9 @@ The first release. The workspace's crates share one version.
 
 ### Fixed
 
+- The first frame after a pipeline gains environment maps, or maps with
+  another mip count, reads the specular level its roughness asks for. It
+  used the previous frame's mip count (wgpu renderer only).
 - Correct the BRDF LUT sampling weight to use `V·H`. Existing environment
   highlights and area-light Fresnel weighting can change.
 - SSR uses the scene's declared environment mip count instead of

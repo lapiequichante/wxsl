@@ -423,6 +423,57 @@ fn filtered_environment_lights_both_paths_and_import_replacement_rebakes() {
     assert_eq!(sun.scale, 7.25);
 }
 
+/// The scene uniform's mip count must describe the maps bound this frame: a
+/// frame behind, a rough surface reads the sharpest level.
+#[test]
+fn the_first_frame_with_environment_maps_reads_their_roughness_mips() {
+    use wxsl::core::{graph::Graph, node::Value};
+    use wxsl::render::pass::ResourceDesc;
+    use wxsl::render::types::TextureFormat;
+    use wxsl::render::DrawItem;
+    let Some(gpu) = probe::gpu() else { return };
+    let mut harness = probe::Harness::new(gpu);
+    for effect in fixture::effects() {
+        harness.renderer.add_effect(effect);
+    }
+    let mut graph = Graph::new("rough metal");
+    let output = graph.add_node("output.surface");
+    graph.set_param(output, "base_color", Value::Vec3([1.0; 3]));
+    graph.set_param(output, "metallic", Value::F32(1.0));
+    graph.set_param(output, "roughness", Value::F32(1.0));
+    let material = harness.material(&graph);
+    let mesh = wxsl::render::Mesh::cube(&harness.gpu.device, 1.5);
+    let draws = wxsl::render::single_draw(DrawItem::new(&mesh, &material));
+    let mut plan = harness.renderer.render_graph().clone();
+    let source = plan.resource(ResourceDesc::imported(
+        "source HDR",
+        TextureFormat::Rgba32Float,
+    ));
+    let maps =
+        wxsl::render::effect::ibl::append_filtered_bake(&mut plan, source, "stripes", 16, 4, 5);
+    plan.declare_environment_maps(maps.diffuse, maps.specular);
+    harness.renderer.set_graph(plan).unwrap();
+    // Longitude stripes: every level of the specular chain differs.
+    let stripes: Vec<[f32; 3]> = (0..32)
+        .map(|texel| [if texel % 2 == 0 { 1.0 } else { 0.0 }; 3])
+        .collect();
+    let image = wxsl::render::environment::upload_environment_image(
+        &harness.gpu.device,
+        &harness.gpu.queue,
+        8,
+        4,
+        &stripes,
+    )
+    .unwrap();
+    harness.renderer.import_resource("source HDR", image.view);
+    let mut render =
+        || probe::render_list(&harness.gpu, &mut harness.renderer, &harness.target, &draws);
+    let first = render().unwrap();
+    let second = render().unwrap();
+    let largest = first.iter().zip(&second).map(|(a, b)| a.abs_diff(*b)).max();
+    assert_eq!(largest, Some(0), "the first frame read another mip count");
+}
+
 #[test]
 fn hdr_constant_and_directional_convolutions_match_analytic_integrals() {
     let Some(gpu) = probe::gpu() else { return };

@@ -1479,6 +1479,22 @@ impl Renderer {
                 .environment_maps()
                 .map(|_| self.graph.environment_scale()),
         );
+        // Before the upload: the scene uniform carries these maps' mip count.
+        if let Some(maps) = self.graph.environment_maps() {
+            let slots = maps.map(|map| {
+                self.schedule
+                    .slot(map, self.pool.frame(), 0)
+                    .expect("scheduled environment")
+            });
+            let views = slots.map(|slot| self.pool.slot_view(slot).expect("allocated environment"));
+            self.bindings.set_environment_maps(
+                device,
+                Some((self.pool.generation(), slots)),
+                Some(views),
+            );
+        } else {
+            self.bindings.set_environment_maps(device, None, None);
+        }
         self.bindings.keep_shadow_tiles(kept.clone());
         self.bindings.update(
             device,
@@ -1507,21 +1523,6 @@ impl Renderer {
                 queue.write_buffer(buffer, 0, &block.data);
                 block.dirty = false;
             }
-        }
-        if let Some(maps) = self.graph.environment_maps() {
-            let slots = maps.map(|map| {
-                self.schedule
-                    .slot(map, self.pool.frame(), 0)
-                    .expect("scheduled environment")
-            });
-            let views = slots.map(|slot| self.pool.slot_view(slot).expect("allocated environment"));
-            self.bindings.set_environment_maps(
-                device,
-                Some((self.pool.generation(), slots)),
-                Some(views),
-            );
-        } else {
-            self.bindings.set_environment_maps(device, None, None);
         }
         // The cubes some passes bind in place of those.
         let mut overrides: Vec<[crate::pass::ResourceId; 2]> = Vec::new();
