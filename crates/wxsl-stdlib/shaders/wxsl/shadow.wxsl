@@ -221,7 +221,10 @@ fn sample_shadow_tile(
         // the eye and a grazing surface stretches it; a gradient noise
         // shows its own stripes without a temporal filter to average it.
         let screen = camera.view_proj * vec4f(absolute, 1.0);
-        let cell = vec2i(floor(screen.xy / screen.w * vec2f(960.0, 540.0)) + vec2f(4096.0));
+        // The 1/32 keeps pixel centres off the cells' edges, where rounding
+        // would pick the cell and the two render paths could disagree: in a
+        // frame 64 or 960 pixels wide every centre lies on one.
+        let cell = vec2i(floor(screen.xy / screen.w * vec2f(960.0, 540.0) + 1.0 / 32.0) + vec2f(4096.0));
         let phase = 6.2831853 * blue_noise(bitcast<vec2u>(cell));
         return soft_shadow(tile_index, uv, clip, ndc, depth_gradient, texel, source_radius, outside, phase, taps);
     }

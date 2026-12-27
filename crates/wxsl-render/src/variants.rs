@@ -494,10 +494,24 @@ pub fn shader_module(
     match ready(scope.pop()).flatten() {
         Some(error) => Err(RenderError::ShaderCompile {
             module: label.to_string(),
-            diagnostic: error.to_string(),
+            diagnostic: compilation_errors(&module).unwrap_or_else(|| error.to_string()),
         }),
         None => Ok(module),
     }
+}
+
+/// What the compiler said about a refused module. The scope's error only
+/// names the shader, as WebGPU specifies; the reason and the source line
+/// are in the compilation info. `None` when the compiler has nothing to add
+/// to the scope's error, or answers later (WebGPU).
+fn compilation_errors(module: &wgpu::ShaderModule) -> Option<String> {
+    let errors: Vec<String> = ready(module.get_compilation_info())?
+        .messages
+        .into_iter()
+        .filter(|message| message.message_type == wgpu::CompilationMessageType::Error)
+        .map(|message| message.message)
+        .collect();
+    (!errors.is_empty()).then(|| errors.join("\n"))
 }
 
 /// A future's output if it is ready on the first poll.

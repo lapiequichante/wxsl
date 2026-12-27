@@ -240,7 +240,7 @@ fn glow(
 ```
 
 ```text
-does not match the declared return type
+expected `f32`, found `vec3<f32>`
 ```
 
 The return type is `f32` and `color * 2.0` is a `vec3f`. Other validator

@@ -786,6 +786,12 @@ fn a_source_radius_softens_the_edge_and_leaves_open_ground_lit() {
             env.lights = vec![light.clone()];
             let hard = scene.render(&env, &ground, Some(&caster));
             let at = |image: &[u8], x: f32| i16::from(brightness(image, Vec3::new(x, 0.0, 0.0)));
+            // A penumbra is dithered per pixel: its level is the mean along
+            // the edge, which runs straight in z.
+            let along = |image: &[u8], x: f32| {
+                let level = |z: f32| i16::from(brightness(image, Vec3::new(x, 0.0, z)));
+                [-0.3, -0.15, 0.0, 0.15, 0.3].map(level).iter().sum::<i16>() / 5
+            };
             let full = at(&unlit, edge);
             let umbra = at(&hard, 0.0);
             assert!(
@@ -795,8 +801,8 @@ fn a_source_radius_softens_the_edge_and_leaves_open_ground_lit() {
             assert_eq!(at(&soft, 0.0), umbra, "{kind}: the centre stays umbra");
             // Inside the hard edge the source peeks round the caster;
             // outside it, part of the source is already hidden.
-            let inside = at(&soft, edge - probe);
-            let outside = at(&soft, edge + probe);
+            let inside = along(&soft, edge - probe);
+            let outside = along(&soft, edge + probe);
             assert!(
                 at(&hard, edge - probe) + 10 < inside,
                 "{kind}: lit inside the edge: {inside} vs {}",
@@ -827,7 +833,7 @@ fn a_source_radius_softens_the_edge_and_leaves_open_ground_lit() {
                 at(&hard, edge - 2.0 * probe)
             );
             assert!(
-                at(&out, edge + probe) + 2 < at(&hard, edge + probe),
+                along(&out, edge + probe) + 2 < at(&hard, edge + probe),
                 "{kind}: an outside penumbra leaves the outside hard"
             );
             env.lights = vec![light.clone()];
@@ -849,8 +855,8 @@ fn a_source_radius_softens_the_edge_and_leaves_open_ground_lit() {
 }
 
 /// Under an outside penumbra, a contact shadow inside a far caster's
-/// penumbra keeps its own, narrow width: filtered at the
-/// average of both, it would turn as black as the far caster's umbra.
+/// penumbra keeps its own, narrow width: filtered at the average of both,
+/// it would blacken the ground beside it like the far caster's umbra.
 #[test]
 fn a_contact_shadow_stays_narrow_inside_a_far_casters_penumbra() {
     let Some(gpu) = gpu() else { return };
@@ -880,6 +886,10 @@ fn a_contact_shadow_stays_narrow_inside_a_far_casters_penumbra() {
         .with_penumbra(wxsl::render::environment::Penumbra::Outside)];
     let beyond = Vec3::new(-0.2, 0.0, 0.0);
     let under = Vec3::new(0.1, 0.0, 0.0);
+    // The pixel here is centred at x = 0.037: past the tile's hard edge by
+    // less than the far penumbra and more than the contact shadow's own.
+    // Inside that edge an outside penumbra is dark at any width.
+    let beside = Vec3::ZERO;
     for pipeline in [StockPipeline::Forward, StockPipeline::Deferred] {
         scene.renderer.set_pipeline(pipeline);
         let draw = |transform: Mat4| DrawItem::new(&quad, &material).with_transform(transform);
@@ -893,9 +903,14 @@ fn a_contact_shadow_stays_narrow_inside_a_far_casters_penumbra() {
             with + 5 < alone,
             "{name}: the tile shadows its strip: {with} vs {alone}"
         );
+        let (alone, with) = (brightness(&slab_only, beside), brightness(&both, beside));
         assert!(
-            with > umbra + 10,
-            "{name}: the tile's strip is as dark as the slab's umbra: {with} vs {umbra}"
+            alone > umbra + 10,
+            "{name}: the ground beside the tile's shadow is in the slab's umbra: {alone} vs {umbra}"
+        );
+        assert!(
+            with + 2 >= alone,
+            "{name}: the tile's shadow spreads past its own penumbra: {with} vs {alone}"
         );
     }
 }
