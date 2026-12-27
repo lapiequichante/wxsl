@@ -1341,6 +1341,9 @@ pub wxsl_core::lighting::LightingError::FeatureNotCarried::feature: &'static str
 pub wxsl_core::lighting::LightingError::FeatureNotCarried::macro_name: &'static str
 pub wxsl_core::lighting::LightingError::ForwardShadedModel
 pub wxsl_core::lighting::LightingError::ForwardShadedWithShadows
+pub wxsl_core::lighting::LightingError::InvalidStyle
+pub wxsl_core::lighting::LightingError::InvalidStyle::id: u32
+pub wxsl_core::lighting::LightingError::InvalidStyle::name: alloc::string::String
 pub wxsl_core::lighting::LightingError::PreshadedNotEnabled
 pub wxsl_core::lighting::LightingError::TwoDataSources
 pub wxsl_core::lighting::LightingError::TwoDataSources::name: alloc::string::String
@@ -1348,6 +1351,8 @@ pub wxsl_core::lighting::LightingError::UnknownFeature
 pub wxsl_core::lighting::LightingError::UnknownFeature::name: alloc::string::String
 pub wxsl_core::lighting::LightingError::UnknownModel
 pub wxsl_core::lighting::LightingError::UnknownModel::name: alloc::string::String
+pub wxsl_core::lighting::LightingError::UnknownStyle
+pub wxsl_core::lighting::LightingError::UnknownStyle::name: alloc::string::String
 pub wxsl_core::lighting::LightingError::UnnamespacedModel
 pub wxsl_core::lighting::LightingError::UnnamespacedModel::name: alloc::string::String
 impl core::clone::Clone for wxsl_core::lighting::LightingError
@@ -1498,6 +1503,9 @@ pub fn wxsl_core::lighting::LightingSet::preshaded(&self) -> core::option::Optio
 pub fn wxsl_core::lighting::LightingSet::signature(&self) -> alloc::string::String
 pub fn wxsl_core::lighting::LightingSet::single(wxsl_core::lighting::LightingModel) -> Self
 pub fn wxsl_core::lighting::LightingSet::stable_id(&self) -> u64
+pub fn wxsl_core::lighting::LightingSet::style_id(&self, &str) -> core::result::Result<u32, wxsl_core::lighting::LightingError>
+pub fn wxsl_core::lighting::LightingSet::styles(&self) -> &[wxsl_core::style::SurfaceStyle]
+pub fn wxsl_core::lighting::LightingSet::with_styles(self, impl core::iter::traits::collect::IntoIterator<Item = wxsl_core::style::SurfaceStyle>) -> core::result::Result<Self, wxsl_core::lighting::LightingError>
 impl core::clone::Clone for wxsl_core::lighting::LightingSet
 pub fn wxsl_core::lighting::LightingSet::clone(&self) -> Self
 impl core::cmp::Eq for wxsl_core::lighting::LightingSet
@@ -1609,7 +1617,7 @@ pub fn wxsl_core::lighting::gbuffer_struct(&[wxsl_core::abi::GBufferTarget]) -> 
 pub fn wxsl_core::lighting::lighting_pass_source(&wxsl_core::lighting::LightingSet, &[wxsl_core::lighting::ChannelRequest]) -> alloc::string::String
 pub fn wxsl_core::lighting::pack_gbuffer(&wxsl_core::lighting::LightingModel, &wxsl_core::lighting::LightingSet, &[wxsl_core::lighting::ChannelRequest], bool) -> wxsl_core::lighting::GeneratedLighting
 pub fn wxsl_core::lighting::shade_surface(&wxsl_core::lighting::Dispatch) -> wxsl_core::lighting::GeneratedLighting
-pub fn wxsl_core::lighting::shade_surface_with(&wxsl_core::lighting::Dispatch, &[wxsl_core::lighting::ChannelRequest], bool) -> wxsl_core::lighting::GeneratedLighting
+pub fn wxsl_core::lighting::shade_surface_with(&wxsl_core::lighting::Dispatch, &[wxsl_core::style::SurfaceStyle], &[wxsl_core::lighting::ChannelRequest], bool) -> wxsl_core::lighting::GeneratedLighting
 pub mod wxsl_core::macros
 pub enum wxsl_core::macros::MacroKind
 pub wxsl_core::macros::MacroKind::Flag
@@ -3248,6 +3256,56 @@ impl core::marker::UnsafeUnpin for wxsl_core::stages::StagePlan
 impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::stages::StagePlan
 impl core::panic::unwind_safe::UnwindSafe for wxsl_core::stages::StagePlan
 pub fn wxsl_core::stages::analyze(&wxsl_core::graph::Graph, &wxsl_core::node::NodeRegistry, &wxsl_core::graph::GraphOutputs) -> core::result::Result<wxsl_core::stages::StagePlan, wxsl_core::error::GraphErrors>
+pub mod wxsl_core::style
+pub struct wxsl_core::style::StyleLighting
+pub wxsl_core::style::StyleLighting::ambient: &'static str
+pub wxsl_core::style::StyleLighting::light: &'static str
+pub wxsl_core::style::StyleLighting::resolve: &'static str
+impl core::clone::Clone for wxsl_core::style::StyleLighting
+pub fn wxsl_core::style::StyleLighting::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_core::style::StyleLighting
+impl core::cmp::PartialEq for wxsl_core::style::StyleLighting
+pub fn wxsl_core::style::StyleLighting::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wxsl_core::style::StyleLighting
+pub fn wxsl_core::style::StyleLighting::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for wxsl_core::style::StyleLighting
+pub fn wxsl_core::style::StyleLighting::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for wxsl_core::style::StyleLighting
+impl core::marker::StructuralPartialEq for wxsl_core::style::StyleLighting
+impl core::marker::Freeze for wxsl_core::style::StyleLighting
+impl core::marker::Send for wxsl_core::style::StyleLighting
+impl core::marker::Sync for wxsl_core::style::StyleLighting
+impl core::marker::Unpin for wxsl_core::style::StyleLighting
+impl core::marker::UnsafeUnpin for wxsl_core::style::StyleLighting
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::style::StyleLighting
+impl core::panic::unwind_safe::UnwindSafe for wxsl_core::style::StyleLighting
+pub struct wxsl_core::style::SurfaceStyle
+pub wxsl_core::style::SurfaceStyle::doc: &'static str
+pub wxsl_core::style::SurfaceStyle::id: u32
+pub wxsl_core::style::SurfaceStyle::lighting: core::option::Option<wxsl_core::style::StyleLighting>
+pub wxsl_core::style::SurfaceStyle::module: &'static str
+pub wxsl_core::style::SurfaceStyle::name: &'static str
+pub wxsl_core::style::SurfaceStyle::surface: core::option::Option<&'static str>
+impl core::clone::Clone for wxsl_core::style::SurfaceStyle
+pub fn wxsl_core::style::SurfaceStyle::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_core::style::SurfaceStyle
+impl core::cmp::PartialEq for wxsl_core::style::SurfaceStyle
+pub fn wxsl_core::style::SurfaceStyle::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wxsl_core::style::SurfaceStyle
+pub fn wxsl_core::style::SurfaceStyle::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for wxsl_core::style::SurfaceStyle
+pub fn wxsl_core::style::SurfaceStyle::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for wxsl_core::style::SurfaceStyle
+impl core::marker::StructuralPartialEq for wxsl_core::style::SurfaceStyle
+impl core::marker::Freeze for wxsl_core::style::SurfaceStyle
+impl core::marker::Send for wxsl_core::style::SurfaceStyle
+impl core::marker::Sync for wxsl_core::style::SurfaceStyle
+impl core::marker::Unpin for wxsl_core::style::SurfaceStyle
+impl core::marker::UnsafeUnpin for wxsl_core::style::SurfaceStyle
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::style::SurfaceStyle
+impl core::panic::unwind_safe::UnwindSafe for wxsl_core::style::SurfaceStyle
+pub const wxsl_core::style::PHOTOREAL: &str
+pub const wxsl_core::style::STYLES: &[wxsl_core::style::SurfaceStyle]
 pub mod wxsl_core::template
 pub fn wxsl_core::template::fill(&str, &[(&str, &str)]) -> alloc::string::String
 pub mod wxsl_core::wxsl

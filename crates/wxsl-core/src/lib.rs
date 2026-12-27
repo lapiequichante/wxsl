@@ -88,6 +88,7 @@ pub mod reflection;
 pub mod resources;
 pub mod scene;
 pub mod stages;
+pub mod style;
 pub mod template;
 pub mod wxsl;
 

@@ -57,6 +57,11 @@ name = "viewer"
 required-features = ["gltf", "stdlib"]
 
 [[example]]
+name = "compile_bench"
+# Compiles an imported scene and reports what each step cost.
+required-features = ["gltf", "stdlib"]
+
+[[example]]
 name = "pbr_cube"
 # The demo needs the renderer and the node library; without them there is
 # nothing to run, so cargo skips it instead of failing to build.
@@ -104,9 +109,25 @@ name = "mcp"
 required-features = ["mcp", "stdlib"]
 
 [[test]]
+name = "compile_budget"
+# Counts what compiling an imported scene asks for; no device.
+required-features = ["gltf", "stdlib"]
+
+[[test]]
 name = "gltf_import"
 # Imported glTF scenes on a device; skips without an adapter.
 required-features = ["gltf", "stdlib"]
+
+[[test]]
+name = "documents_0_1_0"
+# Files saved by 0.1.0 load and draw alike; the picture skips without an
+# adapter.
+required-features = ["render", "stdlib"]
+
+[[test]]
+name = "surface_styles"
+# One scene in every surface style, forward and deferred, on a device.
+required-features = ["render", "stdlib"]
 
 [[test]]
 name = "scene"

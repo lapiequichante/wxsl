@@ -1,0 +1,196 @@
+{
+  "version": 2,
+  "abi": 1,
+  "name": "every other field",
+  "meshes": [
+    {
+      "name": "file",
+      "source": {
+        "kind": "file",
+        "path": "car.glb",
+        "primitive": 1
+      }
+    },
+    {
+      "name": "supplied",
+      "source": {
+        "kind": "embedded",
+        "index": 2
+      }
+    }
+  ],
+  "materials": [
+    {
+      "name": "glass",
+      "graph": {
+        "version": 1,
+        "abi": 1,
+        "name": "textured",
+        "nodes": [
+          {
+            "id": 1,
+            "def": "texture.texture_2d",
+            "settings": {
+              "name": "albedo"
+            }
+          },
+          {
+            "id": 2,
+            "def": "texture.texture_2d",
+            "settings": {
+              "name": "normal"
+            }
+          },
+          {
+            "id": 3,
+            "def": "output.surface"
+          }
+        ],
+        "edges": []
+      },
+      "macros": {},
+      "cast_shadow": false,
+      "receive_shadow": false,
+      "tags": [
+        "transparent"
+      ],
+      "render_order": 0,
+      "forward_shaded": true,
+      "max_layers": 4,
+      "bakes": false,
+      "bindings": {
+        "textures": {
+          "albedo": 0,
+          "normal": 1
+        }
+      }
+    }
+  ],
+  "instances": [
+    {
+      "name": "",
+      "mesh": 0,
+      "material": 0,
+      "transform": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    {
+      "name": "",
+      "mesh": 1,
+      "material": 0,
+      "transform": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        1.0,
+        2.0,
+        3.0,
+        1.0
+      ]
+    }
+  ],
+  "textures": [
+    {
+      "name": "albedo",
+      "source": {
+        "kind": "file",
+        "path": "albedo.png"
+      },
+      "color_space": "srgb",
+      "sampler": {
+        "mag": "linear",
+        "min": "linear",
+        "mipmap": "linear",
+        "wrap_u": "repeat",
+        "wrap_v": "repeat"
+      }
+    },
+    {
+      "name": "normal",
+      "source": {
+        "kind": "embedded",
+        "index": 0
+      },
+      "color_space": "normal",
+      "sampler": {
+        "mag": "linear",
+        "min": "linear",
+        "mipmap": "linear",
+        "wrap_u": "repeat",
+        "wrap_v": "repeat"
+      }
+    },
+    {
+      "name": "roughness",
+      "source": {
+        "kind": "embedded",
+        "index": 1
+      },
+      "color_space": "linear",
+      "sampler": {
+        "mag": "linear",
+        "min": "linear",
+        "mipmap": "linear",
+        "wrap_u": "repeat",
+        "wrap_v": "repeat"
+      }
+    }
+  ],
+  "environment": {
+    "lights": [
+      {
+        "name": "spot",
+        "kind": "spot",
+        "inner_angle": 0.2,
+        "outer_angle": 0.4,
+        "color": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "intensity": 1.0,
+        "range": 0.0,
+        "casts_shadow": false
+      }
+    ],
+    "cameras": [
+      {
+        "name": "a",
+        "fov_y": 0.7853982,
+        "near": 0.1,
+        "far": 100.0
+      },
+      {
+        "name": "b",
+        "fov_y": 0.7853982,
+        "near": 0.1,
+        "far": 100.0
+      }
+    ]
+  }
+}

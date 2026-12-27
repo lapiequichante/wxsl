@@ -1,0 +1,33 @@
+// The clay style
+//
+// Every surface as modelling clay: a matte grey, lit as usual. The grey
+// follows the lightness of the material's colour, squeezed into the range
+// clay has, so a painted line still reads on a road. The relief softens, as
+// if pressed by hand, and every gloss goes: metal, coat, film and sheen.
+//
+// What a surface emits is light, and stays. The surface's own lighting model
+// shades the result. Not a node: it is a row of
+// `wxsl_core::style::STYLES`.
+
+import package::color::luminance::luminance;
+import package::wxsl::surface::{Surface, SurfaceContext};
+
+const DARK: f32 = 0.07;
+const LIGHT: f32 = 0.45;
+const ROUGHNESS: f32 = 0.78;
+// How much of a normal map is left.
+const RELIEF: f32 = 0.45;
+
+fn style_clay_surface(surface: Surface, ctx: SurfaceContext) -> Surface {
+    var out = surface;
+    let lightness = sqrt(saturate(luminance(surface.base_color)));
+    out.base_color = vec3f(mix(DARK, LIGHT, lightness));
+    out.metallic = 0.0;
+    out.roughness = ROUGHNESS;
+    out.normal = normalize(mix(normalize(ctx.world_normal), surface.normal, RELIEF));
+    out.clearcoat = 0.0;
+    out.sheen_color = vec3f(0.0);
+    out.iridescence_strength = 0.0;
+    out.iridescence_thickness = 0.0;
+    return out;
+}

@@ -1,0 +1,47 @@
+// The low-poly style
+//
+// Broad flat facets on a mesh of any density. The interpolated normal snaps
+// to the nearest of a coarse set of directions, so every pixel facing about
+// the same way is lit alike, as one large polygon would be; the mesh itself
+// is untouched, and its silhouette stays smooth. A mesh's own facets are too
+// small to see on a dense model, which is why the screen derivatives of the
+// position are not used.
+//
+// The normal map goes, and the finish turns matte enough for the facets to
+// read. The surface's own lighting model shades the result. Not a node: it is
+// a row of `wxsl_core::style::STYLES`.
+
+import package::lighting::styles::film::film_base_color;
+import package::wxsl::surface::{Surface, SurfaceContext};
+
+// Steps from the centre of the octahedral map to its edge. Whole, so the six
+// axes are directions of the set and a flat floor keeps its normal.
+const STEPS: f32 = 3.0;
+// The nanometres of film one flat hue covers: about a facet's worth.
+const FILM_STEP: f32 = 60.0;
+
+fn facet_normal(normal: vec3f) -> vec3f {
+    let n = normal / (abs(normal.x) + abs(normal.y) + abs(normal.z));
+    let folded = (vec2f(1.0) - abs(n.zx)) * select(vec2f(-1.0), vec2f(1.0), n.xz >= vec2f(0.0));
+    let at = round(select(folded, n.xz, n.y >= 0.0) * STEPS) / STEPS;
+    var out = vec3f(at.x, 1.0 - abs(at.x) - abs(at.y), at.y);
+    let under = saturate(-out.y);
+    out.x += select(under, -under, out.x >= 0.0);
+    out.z += select(under, -under, out.z >= 0.0);
+    return normalize(out);
+}
+
+fn style_low_poly_surface(surface: Surface, ctx: SurfaceContext) -> Surface {
+    var out = surface;
+    out.normal = facet_normal(normalize(ctx.world_normal));
+    out.clearcoat_normal = out.normal;
+    out.roughness = max(surface.roughness, 0.65);
+    // The film is the facet's colour, not a gloss over it.
+    let n_dot_v = saturate(dot(out.normal, normalize(ctx.view_direction)));
+    out.base_color = film_base_color(surface, n_dot_v, FILM_STEP);
+    out.iridescence_strength = 0.0;
+    out.iridescence_thickness = 0.0;
+    out.metallic = surface.metallic * 0.5;
+    out.clearcoat = 0.0;
+    return out;
+}

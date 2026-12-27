@@ -66,6 +66,7 @@ pub mod particles;
 pub mod planar;
 pub mod refraction;
 pub mod ssr;
+pub mod stylize;
 pub mod sun;
 
 /// Module path the shipped bloom effect's shader is mounted under.
@@ -1697,6 +1698,9 @@ impl EffectRegistry {
                 glare::GHOSTS,
                 glare::FLARE,
                 glare::ADD,
+                stylize::OUTLINE,
+                stylize::PIXELATE,
+                stylize::SKY,
                 sun::SUN,
                 particles::SIMULATE,
                 particles::DRAW,
@@ -1973,7 +1977,7 @@ mod tests {
         let registry = EffectRegistry::shipped();
         assert_eq!(
             registry.len(),
-            46,
+            49,
             "lighting, tonemap, bloom, the separable bloom pair, the bloom \
              pyramid's four passes, the depth-of-field chain's three, the \
              TAA resolve, the motion blur and its two tile passes, and the \
@@ -1983,7 +1987,8 @@ mod tests {
              the screen-space reflections, opaque and on glass, plus the \
              glare's extract, cells, starburst, streak, ghosts, flare and \
              add, plus the sun's disc and the planar reflection, plain and mapped, \
-             plus the particles' simulation and sprites"
+             plus the particles' simulation and sprites, plus the outline, \
+             the large pixels and the stylized sky"
         );
 
         let lighting = registry

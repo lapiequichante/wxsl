@@ -6,10 +6,12 @@
 @fragment
 fn fragment_mapped(@builtin(position) position: vec4f) -> @location(0) vec4f {
     let packed = textureLoad(receiver_normal, vec2i(position.xy), 0);
+    var bumped = gbuffer_decode_normal(packed.xy);
+    if dot(bumped, params.plane.xyz) < 0.0 { bumped = -bumped; }
+    // Composed everywhere: its derivatives need uniform control flow.
+    let mirrored = compose(position, bumped);
     if packed.z < 0.0 {
         return textureLoad(color_image, vec2i(position.xy), 0);
     }
-    var bumped = gbuffer_decode_normal(packed.xy);
-    if dot(bumped, params.plane.xyz) < 0.0 { bumped = -bumped; }
-    return compose(position, bumped);
+    return mirrored;
 }

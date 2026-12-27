@@ -1384,6 +1384,7 @@ pub fn wxsl_lang::Modules::insert_all<P: core::convert::Into<alloc::string::Stri
 pub fn wxsl_lang::Modules::is_empty(&self) -> bool
 pub fn wxsl_lang::Modules::len(&self) -> usize
 pub fn wxsl_lang::Modules::new() -> Self
+pub fn wxsl_lang::Modules::parse_count(&self) -> u64
 pub fn wxsl_lang::Modules::paths(&self) -> impl core::iter::traits::iterator::Iterator<Item = &str>
 impl core::clone::Clone for wxsl_lang::Modules
 pub fn wxsl_lang::Modules::clone(&self) -> Self
@@ -1391,7 +1392,7 @@ impl core::default::Default for wxsl_lang::Modules
 pub fn wxsl_lang::Modules::default() -> Self
 impl core::fmt::Debug for wxsl_lang::Modules
 pub fn wxsl_lang::Modules::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Freeze for wxsl_lang::Modules
+impl !core::marker::Freeze for wxsl_lang::Modules
 impl core::marker::Send for wxsl_lang::Modules
 impl core::marker::Sync for wxsl_lang::Modules
 impl core::marker::Unpin for wxsl_lang::Modules

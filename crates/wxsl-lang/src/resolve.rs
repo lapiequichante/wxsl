@@ -38,6 +38,7 @@
 //! ([`mod@crate::mono`]) on the flat module, then dead-code elimination.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::ast::*;
 use crate::cond::{self, Bindings};
@@ -49,9 +50,21 @@ use crate::parse::parse;
 ///
 /// The application fills this — the compiler reads nothing from disk, which
 /// is the same arrangement `wxsl-render`'s `ShaderLibrary` already had.
-#[derive(Clone, Debug, Default)]
+#[derive(Debug, Default)]
 pub struct Modules {
     sources: BTreeMap<String, String>,
+    /// How many times a compilation parsed one of `sources`.
+    parses: AtomicU64,
+}
+
+impl Clone for Modules {
+    /// The same sources; the copy counts its own parses.
+    fn clone(&self) -> Self {
+        Modules {
+            sources: self.sources.clone(),
+            parses: AtomicU64::new(0),
+        }
+    }
 }
 
 impl Modules {
@@ -94,6 +107,14 @@ impl Modules {
     /// Whether nothing is present.
     pub fn is_empty(&self) -> bool {
         self.sources.is_empty()
+    }
+
+    /// How many module parses the compilations against this set have cost.
+    ///
+    /// A count and not a time, so a test without a device can hold a budget
+    /// on it.
+    pub fn parse_count(&self) -> u64 {
+        self.parses.load(Ordering::Relaxed)
     }
 
     /// Every module path, in order.
@@ -237,6 +258,7 @@ impl Resolver<'_> {
             return;
         };
 
+        self.modules.parses.fetch_add(1, Ordering::Relaxed);
         let mut module = match parse(source) {
             Ok(module) => module,
             Err(diagnostics) => {

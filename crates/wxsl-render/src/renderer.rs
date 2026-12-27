@@ -50,6 +50,7 @@ use crate::material::Material;
 use crate::pass::ResourceId;
 use crate::pass::{DrawSource, LayerFilter, PassKind, PassView, Policy, SortOrder};
 use crate::pipeline::{MaterialGroups, PipelineCache, PipelineConfig, StockPipeline, TargetConfig};
+use crate::stats::{CompileStats, Stopwatch};
 use crate::swap::{PipelineSwap, Request, SwapProgress};
 use crate::timing::PassTimer;
 use crate::variants::{CacheStats, EffectRequest, MaterialRequest, ShaderVariant, ShaderVariants};
@@ -180,6 +181,8 @@ impl Renderer {
         target: TargetConfig,
     ) -> Result<Self, RenderError> {
         library.check_abi()?;
+        // Its own counters: the caller may hand a clone to another renderer.
+        let library = library.counted_by(Default::default());
         let stock = StockPipeline::default();
         let mut config = PipelineConfig::new(target);
         // What the device can run decides the fallbacks, once.
@@ -247,6 +250,13 @@ impl Renderer {
                 });
             }
         }
+        for style in set.styles() {
+            if !self.library.contains(style.module) {
+                return Err(RenderError::MissingModule {
+                    module: style.module.to_string(),
+                });
+            }
+        }
         // WebGPU guarantees 32 bytes per sample across a pass's colour
         // attachments, and the G-buffer is one pass. The base targets spend
         // 24 of it once alignment is paid; a set whose requests overrun the
@@ -266,7 +276,29 @@ impl Renderer {
             });
         }
         self.config.lighting = set;
+        self.bindings.set_surface_style(0);
         self.rebuild();
+        Ok(())
+    }
+
+    /// Render the next frames in the surface style named `name`: one of the
+    /// lighting set's ([`LightingSet::with_styles`]), or `wxsl.photoreal`,
+    /// which shades each surface with its own model. Nothing is compiled, so
+    /// it may change every frame. Setting another lighting set goes back to
+    /// photoreal.
+    ///
+    /// A style is what surfaces look like; the outlines and the pixels that
+    /// go with some are passes ([`crate::effect::stylize`]).
+    pub fn set_surface_style(&mut self, name: &str) -> Result<(), RenderError> {
+        let id = self
+            .config
+            .lighting
+            .style_id(name)
+            .map_err(|error| RenderError::Lighting {
+                material: String::new(),
+                error: error.to_string(),
+            })?;
+        self.bindings.set_surface_style(id);
         Ok(())
     }
 
@@ -529,7 +561,7 @@ impl Renderer {
 
     /// The pipeline that writes the far plane over one shadow tile.
     fn shadow_clear_pipeline(
-        &self,
+        &mut self,
         device: &wgpu::Device,
     ) -> Result<wgpu::RenderPipeline, RenderError> {
         let extra: [(&str, std::borrow::Cow<'_, str>); 0] = [];
@@ -539,34 +571,35 @@ impl Renderer {
             abi::SHADOW_CLEAR_MODULE,
             &wxsl_core::macros::MacroSet::new(),
         )?;
+        let watch = Stopwatch::start();
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("wxsl shadow clear"),
             source: wgpu::ShaderSource::Wgsl(std::borrow::Cow::Owned(wgsl)),
         });
-        Ok(
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some("wxsl shadow clear"),
-                layout: None,
-                vertex: wgpu::VertexState {
-                    module: &module,
-                    entry_point: Some(abi::SHADOW_CLEAR_VERTEX_ENTRY),
-                    buffers: &[],
-                    compilation_options: Default::default(),
-                },
-                fragment: None,
-                primitive: Default::default(),
-                depth_stencil: Some(wgpu::DepthStencilState {
-                    format: crate::types::WgpuType::to_wgpu(crate::pass::DEPTH_FORMAT),
-                    depth_write_enabled: Some(true),
-                    depth_compare: Some(wgpu::CompareFunction::Always),
-                    stencil: Default::default(),
-                    bias: Default::default(),
-                }),
-                multisample: Default::default(),
-                multiview_mask: None,
-                cache: None,
+        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("wxsl shadow clear"),
+            layout: None,
+            vertex: wgpu::VertexState {
+                module: &module,
+                entry_point: Some(abi::SHADOW_CLEAR_VERTEX_ENTRY),
+                buffers: &[],
+                compilation_options: Default::default(),
+            },
+            fragment: None,
+            primitive: Default::default(),
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: crate::types::WgpuType::to_wgpu(crate::pass::DEPTH_FORMAT),
+                depth_write_enabled: Some(true),
+                depth_compare: Some(wgpu::CompareFunction::Always),
+                stencil: Default::default(),
+                bias: Default::default(),
             }),
-        )
+            multisample: Default::default(),
+            multiview_mask: None,
+            cache: None,
+        });
+        self.pipelines.record_creation(watch.elapsed());
+        Ok(pipeline)
     }
 
     /// One parameter block per pass whose effect declares parameters,
@@ -1041,7 +1074,7 @@ impl Renderer {
     /// Once bakes run again. Check first with [`Renderer::check_library`].
     pub fn set_library(&mut self, library: ShaderLibrary) -> Result<(), RenderError> {
         library.check_abi()?;
-        self.library = library;
+        self.library = library.counted_by(Arc::clone(self.library.counters()));
         self.variants.clear();
         self.pipelines.clear();
         self.invalidate_bakes();
@@ -1052,6 +1085,23 @@ impl Renderer {
     /// actually cost a compile.
     pub fn cache_stats(&self) -> CacheStats {
         self.variants.stats()
+    }
+
+    /// What this renderer has spent compiling shaders and creating
+    /// pipelines, and how much of it the calling thread waited for.
+    ///
+    /// The interface layer's own pipelines are not counted.
+    pub fn compile_stats(&self) -> CompileStats {
+        let (pipelines, pipeline_time) = self.pipelines.created();
+        let compiled = self.variants.compiled();
+        CompileStats {
+            module_parses: self.library.counters().parses(),
+            wxsl_time: self.library.counters().time(),
+            pipelines,
+            pipeline_time,
+            blocking_time: compiled.blocking_time + pipeline_time,
+            ..compiled
+        }
     }
 
     /// Number of shader variants compiled so far.
@@ -1294,6 +1344,7 @@ impl Renderer {
         let variant = self
             .variants
             .effect_request(device, &self.library, request)?;
+        let watch = Stopwatch::start();
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("wxsl environment bake"),
             layout: None,
@@ -1315,6 +1366,7 @@ impl Renderer {
             multiview_mask: None,
             cache: None,
         });
+        self.pipelines.record_creation(watch.elapsed());
         let view = self.bindings.environment_lut_view();
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("wxsl environment bake"),
@@ -2176,7 +2228,7 @@ fn record_pass(
             };
             let pipeline = pipelines.screen(
                 device,
-                bindings.layout(),
+                bindings.screen_layout(),
                 pass.pass_layout.as_ref(),
                 variant,
                 vertex_entry,
@@ -2188,7 +2240,7 @@ fn record_pass(
             render.set_pipeline(pipeline);
             render.set_bind_group(
                 abi::GROUP_FRAME,
-                bindings.bind_group_in(shadows, pass.desc.environment),
+                bindings.screen_group(shadows, pass.desc.environment),
                 &[bindings.view_offset(pass.desc.view)],
             );
             if let Some(group) = pass.pass_bind_group.as_ref() {

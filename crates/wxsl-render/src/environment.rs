@@ -153,6 +153,8 @@ pub struct FrameBindings {
     environment_lut_baked: bool,
     environment_source: Option<(u64, [usize; 2])>,
     environment_scale: Option<f32>,
+    /// The frame's surface style, an id of the lighting set's.
+    surface_style: u32,
     /// Mip levels of the bound specular cube, for the scene uniform:
     /// GLSL ES 3.00 cannot ask the texture.
     environment_levels: u32,
@@ -171,7 +173,24 @@ pub struct FrameBindings {
     /// material behind it binds.
     groups: BTreeMap<String, InstanceGroup>,
     layout: wgpu::BindGroupLayout,
+    /// What a pass without geometry binds: `layout` without
+    /// [`INSTANCE_BINDINGS`].
+    screen: ScreenGroups,
+    screen_layout: wgpu::BindGroupLayout,
 }
+
+/// The rows only a draw reads. Where they are textures, leaving them out of
+/// a fullscreen pass keeps three of WebGL2's sixteen texture units, which
+/// count what a layout binds and not what a shader reads.
+const INSTANCE_BINDINGS: [u32; 3] = [
+    abi::BINDING_INSTANCES,
+    abi::BINDING_PREVIOUS_INSTANCES,
+    abi::BINDING_INSTANCE_ATTRIBUTES,
+];
+
+/// The frame bind groups of a pass without geometry, as an
+/// [`InstanceGroup`]'s; `None` until the first rebuild.
+type ScreenGroups = Option<(wgpu::BindGroup, wgpu::BindGroup, Vec<wgpu::BindGroup>)>;
 
 /// One attribute row shape's buffer and frame bind groups.
 struct InstanceGroup {
@@ -383,89 +402,98 @@ impl FrameBindings {
             },
             count: None,
         };
+        let entries = [
+            // Dynamic, because which point of view a pass renders from
+            // is the pass's business and the shader's `camera` is
+            // whichever one it named. A pipeline with no shadow passes
+            // binds offset zero and pays nothing.
+            buffer(abi::BINDING_CAMERA, false, true),
+            buffer(abi::BINDING_SCENE, false, false),
+            buffer(abi::BINDING_INSTANCES, true, false),
+            // The velocity stage's other half: vertex-only, because
+            // nothing in a fragment stage has a reason to know where
+            // last frame's vertices were.
+            wgpu::BindGroupLayoutEntry {
+                binding: abi::BINDING_PREVIOUS_INSTANCES,
+                visibility: wgpu::ShaderStages::VERTEX,
+                ..buffer(abi::BINDING_PREVIOUS_INSTANCES, true, false)
+            },
+            // Always here, whether or not the material being drawn
+            // declares anything: a frame group whose shape changed
+            // per material would invalidate every pipeline layout
+            // built against it.
+            buffer(abi::BINDING_INSTANCE_ATTRIBUTES, true, false),
+            wgpu::BindGroupLayoutEntry {
+                binding: abi::BINDING_SHADOW_MAPS,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Depth,
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: abi::BINDING_SHADOW_SAMPLER,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: abi::BINDING_ENVIRONMENT_LUT,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: abi::BINDING_ENVIRONMENT_SAMPLER,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: abi::BINDING_LIGHT_COOKIES,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                    view_dimension: wgpu::TextureViewDimension::D2Array,
+                    multisampled: false,
+                },
+                count: None,
+            },
+            cube_layout(abi::BINDING_ENVIRONMENT_DIFFUSE),
+            cube_layout(abi::BINDING_ENVIRONMENT_SPECULAR),
+            wgpu::BindGroupLayoutEntry {
+                binding: abi::BINDING_POINT_SAMPLER,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::NonFiltering),
+                count: None,
+            },
+            // Only shading reads the clustered lights.
+            wgpu::BindGroupLayoutEntry {
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ..buffer(abi::BINDING_LOCAL_LIGHTS, true, false)
+            },
+            wgpu::BindGroupLayoutEntry {
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ..buffer(abi::BINDING_LIGHT_GRID, true, false)
+            },
+        ];
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("wxsl frame bindings"),
-            entries: &[
-                // Dynamic, because which point of view a pass renders from
-                // is the pass's business and the shader's `camera` is
-                // whichever one it named. A pipeline with no shadow passes
-                // binds offset zero and pays nothing.
-                buffer(abi::BINDING_CAMERA, false, true),
-                buffer(abi::BINDING_SCENE, false, false),
-                buffer(abi::BINDING_INSTANCES, true, false),
-                // The velocity stage's other half: vertex-only, because
-                // nothing in a fragment stage has a reason to know where
-                // last frame's vertices were.
-                wgpu::BindGroupLayoutEntry {
-                    binding: abi::BINDING_PREVIOUS_INSTANCES,
-                    visibility: wgpu::ShaderStages::VERTEX,
-                    ..buffer(abi::BINDING_PREVIOUS_INSTANCES, true, false)
-                },
-                // Always here, whether or not the material being drawn
-                // declares anything: a frame group whose shape changed
-                // per material would invalidate every pipeline layout
-                // built against it.
-                buffer(abi::BINDING_INSTANCE_ATTRIBUTES, true, false),
-                wgpu::BindGroupLayoutEntry {
-                    binding: abi::BINDING_SHADOW_MAPS,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Depth,
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: abi::BINDING_SHADOW_SAMPLER,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: abi::BINDING_ENVIRONMENT_LUT,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: abi::BINDING_ENVIRONMENT_SAMPLER,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: abi::BINDING_LIGHT_COOKIES,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                        view_dimension: wgpu::TextureViewDimension::D2Array,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                cube_layout(abi::BINDING_ENVIRONMENT_DIFFUSE),
-                cube_layout(abi::BINDING_ENVIRONMENT_SPECULAR),
-                wgpu::BindGroupLayoutEntry {
-                    binding: abi::BINDING_POINT_SAMPLER,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::NonFiltering),
-                    count: None,
-                },
-                // Only shading reads the clustered lights.
-                wgpu::BindGroupLayoutEntry {
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ..buffer(abi::BINDING_LOCAL_LIGHTS, true, false)
-                },
-                wgpu::BindGroupLayoutEntry {
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ..buffer(abi::BINDING_LIGHT_GRID, true, false)
-                },
-            ],
+            entries: &entries,
+        });
+        let screen_entries: Vec<_> = entries
+            .into_iter()
+            .filter(|entry| !INSTANCE_BINDINGS.contains(&entry.binding))
+            .collect();
+        let screen_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("wxsl screen frame bindings"),
+            entries: &screen_entries,
         });
         let mut bindings = FrameBindings {
             kept_shadows: ShadowFrame::default(),
@@ -495,6 +523,7 @@ impl FrameBindings {
             environment_lut_baked: false,
             environment_source: None,
             environment_scale: None,
+            surface_style: 0,
             environment_levels: 1,
             environment_maps: [
                 environment_placeholder.clone(),
@@ -505,10 +534,13 @@ impl FrameBindings {
             overrides_source: None,
             groups: BTreeMap::new(),
             layout,
+            screen: None,
+            screen_layout,
         };
         // The shape a material declaring nothing wants: no attributes at
         // all, and a one-row placeholder to fill the binding with.
         bindings.ensure(device, BASE_SHAPE, 0, 1);
+        bindings.rebuild_groups(device);
         bindings
     }
 
@@ -592,15 +624,20 @@ impl FrameBindings {
         let keys: Vec<String> = self.groups.keys().cloned().collect();
         for key in keys {
             let attributes = self.groups[&key].buffer.clone();
-            let bound = self.build_group(device, &attributes, ShadowMaps::Bound, None);
-            let detached = self.build_group(device, &attributes, ShadowMaps::Detached, None);
-            let overridden = self.overridden_groups(device, &attributes);
+            let bound = self.build_group(device, Some(&attributes), ShadowMaps::Bound, None);
+            let detached = self.build_group(device, Some(&attributes), ShadowMaps::Detached, None);
+            let overridden = self.overridden_groups(device, Some(&attributes));
             if let Some(group) = self.groups.get_mut(&key) {
                 group.bound = bound;
                 group.detached = detached;
                 group.overridden = overridden;
             }
         }
+        self.screen = Some((
+            self.build_group(device, None, ShadowMaps::Bound, None),
+            self.build_group(device, None, ShadowMaps::Detached, None),
+            self.overridden_groups(device, None),
+        ));
     }
 
     /// Bind the graph's environment outputs; pool identity avoids per-frame
@@ -650,7 +687,7 @@ impl FrameBindings {
     fn overridden_groups(
         &self,
         device: &wgpu::Device,
-        attributes: &RowStore,
+        attributes: Option<&RowStore>,
     ) -> Vec<wgpu::BindGroup> {
         self.environment_overrides
             .iter()
@@ -664,17 +701,23 @@ impl FrameBindings {
         self.kept_shadows = kept;
     }
 
+    /// The style the next frames are in, an id the caller has checked.
+    pub(crate) fn set_surface_style(&mut self, id: u32) {
+        self.surface_style = id;
+    }
+
     /// Set graph-owned radiance units; `None` selects the analytic fallback.
     pub fn set_environment_scale(&mut self, scale: Option<f32>) {
         self.environment_scale = scale;
     }
 
-    /// One frame bind group over `attributes`, with `environment` in place
+    /// One frame bind group over `attributes`, or a pass's without geometry
+    /// if none, with `environment` in place
     /// of the frame's environment maps if given.
     fn build_group(
         &self,
         device: &wgpu::Device,
-        attributes: &RowStore,
+        attributes: Option<&RowStore>,
         shadows: ShadowMaps,
         environment: Option<&[wgpu::TextureView; 2]>,
     ) -> wgpu::BindGroup {
@@ -689,77 +732,81 @@ impl FrameBindings {
                 [&maps[0], &maps[1]]
             }
         };
+        let mut entries = vec![
+            wgpu::BindGroupEntry {
+                binding: abi::BINDING_CAMERA,
+                // The bound range is one view, not the whole array:
+                // that is what a dynamic offset indexes.
+                resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                    buffer: &self.views,
+                    offset: 0,
+                    size: wgpu::BufferSize::new(size_of::<CameraUniform>() as u64),
+                }),
+            },
+            wgpu::BindGroupEntry {
+                binding: abi::BINDING_SCENE,
+                resource: self.scene.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: abi::BINDING_SHADOW_MAPS,
+                resource: wgpu::BindingResource::TextureView(shadow_view),
+            },
+            wgpu::BindGroupEntry {
+                binding: abi::BINDING_SHADOW_SAMPLER,
+                resource: wgpu::BindingResource::Sampler(&self.shadow_sampler),
+            },
+            wgpu::BindGroupEntry {
+                binding: abi::BINDING_POINT_SAMPLER,
+                resource: wgpu::BindingResource::Sampler(&self.point_sampler),
+            },
+            wgpu::BindGroupEntry {
+                binding: abi::BINDING_LOCAL_LIGHTS,
+                resource: self.local_lights.resource(),
+            },
+            wgpu::BindGroupEntry {
+                binding: abi::BINDING_LIGHT_GRID,
+                resource: self.light_grid.resource(),
+            },
+            wgpu::BindGroupEntry {
+                binding: abi::BINDING_LIGHT_COOKIES,
+                resource: wgpu::BindingResource::TextureView(&self.cookie_view),
+            },
+            wgpu::BindGroupEntry {
+                binding: abi::BINDING_ENVIRONMENT_LUT,
+                resource: wgpu::BindingResource::TextureView(&self.environment_lut_view),
+            },
+            wgpu::BindGroupEntry {
+                binding: abi::BINDING_ENVIRONMENT_SAMPLER,
+                resource: wgpu::BindingResource::Sampler(&self.environment_lut_sampler),
+            },
+            wgpu::BindGroupEntry {
+                binding: abi::BINDING_ENVIRONMENT_DIFFUSE,
+                resource: wgpu::BindingResource::TextureView(maps[0]),
+            },
+            wgpu::BindGroupEntry {
+                binding: abi::BINDING_ENVIRONMENT_SPECULAR,
+                resource: wgpu::BindingResource::TextureView(maps[1]),
+            },
+        ];
+        if let Some(attributes) = attributes {
+            let rows = [&self.instances, &self.previous_instances, attributes];
+            entries.extend(
+                INSTANCE_BINDINGS
+                    .into_iter()
+                    .zip(rows)
+                    .map(|(binding, rows)| wgpu::BindGroupEntry {
+                        binding,
+                        resource: rows.resource(),
+                    }),
+            );
+        }
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("wxsl frame bindings"),
-            layout: &self.layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: abi::BINDING_CAMERA,
-                    // The bound range is one view, not the whole array:
-                    // that is what a dynamic offset indexes.
-                    resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-                        buffer: &self.views,
-                        offset: 0,
-                        size: wgpu::BufferSize::new(size_of::<CameraUniform>() as u64),
-                    }),
-                },
-                wgpu::BindGroupEntry {
-                    binding: abi::BINDING_SCENE,
-                    resource: self.scene.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: abi::BINDING_INSTANCES,
-                    resource: self.instances.resource(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: abi::BINDING_PREVIOUS_INSTANCES,
-                    resource: self.previous_instances.resource(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: abi::BINDING_INSTANCE_ATTRIBUTES,
-                    resource: attributes.resource(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: abi::BINDING_SHADOW_MAPS,
-                    resource: wgpu::BindingResource::TextureView(shadow_view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: abi::BINDING_SHADOW_SAMPLER,
-                    resource: wgpu::BindingResource::Sampler(&self.shadow_sampler),
-                },
-                wgpu::BindGroupEntry {
-                    binding: abi::BINDING_POINT_SAMPLER,
-                    resource: wgpu::BindingResource::Sampler(&self.point_sampler),
-                },
-                wgpu::BindGroupEntry {
-                    binding: abi::BINDING_LOCAL_LIGHTS,
-                    resource: self.local_lights.resource(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: abi::BINDING_LIGHT_GRID,
-                    resource: self.light_grid.resource(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: abi::BINDING_LIGHT_COOKIES,
-                    resource: wgpu::BindingResource::TextureView(&self.cookie_view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: abi::BINDING_ENVIRONMENT_LUT,
-                    resource: wgpu::BindingResource::TextureView(&self.environment_lut_view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: abi::BINDING_ENVIRONMENT_SAMPLER,
-                    resource: wgpu::BindingResource::Sampler(&self.environment_lut_sampler),
-                },
-                wgpu::BindGroupEntry {
-                    binding: abi::BINDING_ENVIRONMENT_DIFFUSE,
-                    resource: wgpu::BindingResource::TextureView(maps[0]),
-                },
-                wgpu::BindGroupEntry {
-                    binding: abi::BINDING_ENVIRONMENT_SPECULAR,
-                    resource: wgpu::BindingResource::TextureView(maps[1]),
-                },
-            ],
+            layout: match attributes {
+                Some(_) => &self.layout,
+                None => &self.screen_layout,
+            },
+            entries: &entries,
         })
     }
 
@@ -786,9 +833,9 @@ impl FrameBindings {
             grown,
             self.row_textures,
         );
-        let bound = self.build_group(device, &buffer, ShadowMaps::Bound, None);
-        let detached = self.build_group(device, &buffer, ShadowMaps::Detached, None);
-        let overridden = self.overridden_groups(device, &buffer);
+        let bound = self.build_group(device, Some(&buffer), ShadowMaps::Bound, None);
+        let detached = self.build_group(device, Some(&buffer), ShadowMaps::Detached, None);
+        let overridden = self.overridden_groups(device, Some(&buffer));
         self.groups.insert(
             key.to_string(),
             InstanceGroup {
@@ -908,6 +955,7 @@ impl FrameBindings {
         };
         scene.environment_scale = self.environment_scale.unwrap_or(1.0);
         scene.environment_levels = self.environment_levels;
+        scene.surface_style = self.surface_style;
         queue.write_buffer(&self.scene, 0, bytemuck::bytes_of(&scene));
         self.write_light_grid(device, queue, &environment.light_grid());
 
@@ -967,11 +1015,7 @@ impl FrameBindings {
         shadows: ShadowMaps,
         environment: Option<[ResourceId; 2]>,
     ) -> &wgpu::BindGroup {
-        let overridden = environment.and_then(|environment| {
-            self.environment_overrides
-                .iter()
-                .position(|(key, _)| *key == environment)
-        });
+        let overridden = self.override_index(environment);
         self.groups
             .get(signature)
             .or_else(|| self.groups.get(BASE_SHAPE))
@@ -981,6 +1025,34 @@ impl FrameBindings {
                 (ShadowMaps::Detached, _) => &group.detached,
             })
             .expect("the empty attribute shape is created up front")
+    }
+
+    fn override_index(&self, environment: Option<[ResourceId; 2]>) -> Option<usize> {
+        let environment = environment?;
+        self.environment_overrides
+            .iter()
+            .position(|(key, _)| *key == environment)
+    }
+
+    /// [`FrameBindings::layout`] for a pass without geometry.
+    pub(crate) fn screen_layout(&self) -> &wgpu::BindGroupLayout {
+        &self.screen_layout
+    }
+
+    /// [`FrameBindings::instance_group_in`] for a pass without geometry,
+    /// whose pipeline has [`FrameBindings::screen_layout`].
+    pub(crate) fn screen_group(
+        &self,
+        shadows: ShadowMaps,
+        environment: Option<[ResourceId; 2]>,
+    ) -> &wgpu::BindGroup {
+        let (bound, detached, overridden) =
+            self.screen.as_ref().expect("the groups are built up front");
+        match (shadows, self.override_index(environment)) {
+            (ShadowMaps::Bound, Some(index)) => &overridden[index],
+            (ShadowMaps::Bound, None) => bound,
+            (ShadowMaps::Detached, _) => detached,
+        }
     }
 
     /// The bind group for a material that declares no per-instance
@@ -1105,6 +1177,33 @@ impl RowStore {
         match self {
             RowStore::Buffer(buffer) => buffer.as_entire_binding(),
             RowStore::Texture(_, view) => wgpu::BindingResource::TextureView(view),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::effect::{EffectInputKind, EffectRegistry};
+
+    /// WebGL2 has sixteen texture units, and `wgpu` gives one to every
+    /// texture a pipeline layout binds. Past the last one it panics.
+    #[test]
+    fn every_shipped_screen_effect_fits_webgl2_texture_units() {
+        // The shadow maps, the LUT, the cookies, two cubes and the two
+        // light stores: the screen layout's.
+        const FRAME: usize = 7;
+        for effect in EffectRegistry::shipped().iter() {
+            let images = effect
+                .inputs
+                .iter()
+                .filter(|input| {
+                    matches!(
+                        input.kind,
+                        EffectInputKind::Image | EffectInputKind::DepthImage
+                    )
+                })
+                .count();
+            assert!(FRAME + images <= 16, "{} binds {images}", effect.id);
         }
     }
 }

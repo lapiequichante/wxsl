@@ -1,0 +1,86 @@
+// The toon style
+//
+// Flat colour in bands of light, on the geometry's own normal; a thin film
+// is flat contours of hue. `light` and `ambient` sum irradiance rather than
+// radiance, shadows included, and `resolve` cuts that sum into bands before
+// the base colour multiplies it: a soft shadow or sixteen overlapping
+// lights still leave a few flat areas with hard edges.
+//
+// The bands are even in stops of exposed light, so a street at night gets as
+// many as a car in the sun. Not a node: it is a row of
+// `wxsl_core::style::STYLES`.
+
+import package::color::luminance::luminance;
+import package::lighting::styles::film::film_base_color;
+import package::wxsl::bindings::{
+    LightSample, environment_diffuse_radiance, environment_specular_radiance, scene,
+};
+import package::wxsl::surface::{Surface, SurfaceContext};
+
+const INVERSE_PI: f32 = 0.3183098861837907;
+// How many stops of light one band covers, and the share of a band its edge
+// is smoothed over.
+const BAND_STOPS: f32 = 1.7;
+const BAND_EDGE: f32 = 0.05;
+// Stops around middle grey the bands span: darker is one flat shade, and
+// brighter one flat light.
+const DARKEST: f32 = -5.1;
+const BRIGHTEST: f32 = 3.4;
+const MIDDLE_GREY: f32 = 0.18;
+// The nanometres of film one flat hue covers.
+const FILM_STEP: f32 = 45.0;
+
+// A drawing has no grain: a normal map, or the flakes of a paint, would
+// break the bands' edges into speckle.
+fn style_toon_surface(surface: Surface, ctx: SurfaceContext) -> Surface {
+    var out = surface;
+    out.normal = normalize(ctx.world_normal);
+    let n_dot_v = saturate(dot(out.normal, normalize(ctx.view_direction)));
+    out.base_color = film_base_color(surface, n_dot_v, FILM_STEP);
+    // A white highlight would wash the film's hues out.
+    out.roughness = mix(surface.roughness, max(surface.roughness, 0.6), saturate(surface.iridescence_strength));
+    return out;
+}
+
+fn style_toon_light(surface: Surface, ctx: SurfaceContext, light: LightSample) -> vec3f {
+    let normal = normalize(surface.normal);
+    let n_dot_l = saturate(dot(normal, light.direction));
+    if n_dot_l <= 0.0 {
+        return vec3f(0.0);
+    }
+    // A highlight with an edge: the half vector is inside a cone the
+    // roughness opens, or it is not. A rough surface has none.
+    let half_vector = normalize(light.direction + normalize(ctx.view_direction));
+    let cone = mix(0.9985, 0.93, saturate(surface.roughness * 1.4));
+    let inside = smoothstep(cone, cone + (1.0 - cone) * 0.15, saturate(dot(normal, half_vector)));
+    let gloss = saturate(1.0 - surface.roughness * 1.4);
+    return light.radiance * (INVERSE_PI * n_dot_l * (1.0 + 6.0 * gloss * inside));
+}
+
+fn style_toon_ambient(surface: Surface, ctx: SurfaceContext) -> vec3f {
+    let normal = normalize(surface.normal);
+    let view = normalize(ctx.view_direction);
+    if scene.environment_enabled <= 0.0 {
+        return mix(scene.ambient_ground, scene.ambient_sky, normal.y * 0.5 + 0.5);
+    }
+    let diffuse = environment_diffuse_radiance(normal) * surface.diffuse_occlusion;
+    // What a polished surface mirrors, blurred enough to read as shapes.
+    let mirrored = environment_specular_radiance(reflect(-view, normal), max(surface.roughness, 0.25))
+        * surface.specular_occlusion;
+    let mirror = mix(0.15, 0.6, saturate(surface.metallic)) * saturate(1.0 - surface.roughness);
+    return mix(diffuse, mirrored, mirror) * scene.environment_scale;
+}
+
+fn style_toon_resolve(surface: Surface, ctx: SurfaceContext, lit: vec3f) -> vec3f {
+    let level = max(luminance(lit), 1e-8);
+    let stops = log2(max(level * scene.exposure, 1e-8) / MIDDLE_GREY);
+    let at = clamp(stops, DARKEST, BRIGHTEST) / BAND_STOPS;
+    let band = floor(at) + smoothstep(1.0 - BAND_EDGE, 1.0, fract(at)) + 0.5;
+    let shade = MIDDLE_GREY * exp2(band * BAND_STOPS) / max(scene.exposure, 1e-8);
+    // The light keeps its hue, softened: a cel's shadows are not neon.
+    let tint = mix(vec3f(1.0), lit / level, 0.75);
+    // The brightest band of a glossy surface reads as a highlight.
+    let gloss = saturate(1.0 - surface.roughness * 1.4) * step(2.0, band);
+    let paint = mix(surface.base_color, vec3f(1.0), 0.5 * gloss);
+    return paint * tint * shade;
+}

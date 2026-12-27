@@ -72,10 +72,9 @@
 //!
 //! # Stability
 //!
-//! The workspace is pre-`0.1`. The stable surface it is converging on
-//!
-//! is what each crate exports at its root, plus the document formats and the
-//! C ABI. Anything reached only through a module path, such as
+//! The stable surface is what each crate exports at its root, plus the
+//! document formats and the C ABI. Anything reached only through a module
+//! path, such as
 //! `wxsl::core::codegen::generate`, is unstable: documented and usable, but
 //! free to change in any minor version.
 

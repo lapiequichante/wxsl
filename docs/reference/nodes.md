@@ -3,7 +3,7 @@
 Every node a graph can place, generated from the registries. A node is added with `add_node` by its id, and its sockets are named as listed here. A socket with a default can be left unconnected. `T`, `U`… are generic: they take the type of what is connected, or the one `set_generic` picks.
 
 - [Shader nodes](#shader-nodes) (197)
-- [Pipeline nodes](#pipeline-nodes) (40)
+- [Pipeline nodes](#pipeline-nodes) (42)
 
 ## Shader nodes
 
@@ -2075,6 +2075,17 @@ Smear the frame along its velocity buffer, foreground over background. Reads: `c
 - setting `policy` = `per frame`: How often the pass runs: per frame, once, on resize or on demand. Only a pass whose target survives frames may skip.
 - only in document graphs
 
+#### `pass.screen.wxsl.outline` · outline
+
+Ink silhouettes and creases found in the depth. Reads: `color` (The frame, as linear radiance.), `depth` (The opaque depth the lines are found in.).
+
+- in `into: color_target` (optional): Where to write. Unconnected means the frame's own target.
+- in `color: color_target`: The frame, as linear radiance.
+- in `depth: depth_target`: The opaque depth the lines are found in.
+- out `color: color_target`: What the effect wrote — the frame's target when `into` is unconnected.
+- setting `policy` = `per frame`: How often the pass runs: per frame, once, on resize or on demand. Only a pass whose target survives frames may skip.
+- only in document graphs
+
 #### `pass.screen.wxsl.particles_draw` · particles draw
 
 Add a particle buffer's live particles onto the frame as soft, depth-faded sprites. Reads: `particles` (The particles the simulation wrote.), `depth` (The opaque depth the sprites fade against.).
@@ -2215,6 +2226,18 @@ Screen-space reflections on the nearest glass, in place of the radiance cube's w
 - in `environment: color_target`: The radiance cube the composition reflected.
 - in `normal_layers: color_target`: The refraction's peeled normals, depth in w.
 - in `optical_layers: color_target`: The refraction's peeled optical materials.
+- out `color: color_target`: What the effect wrote — the frame's target when `into` is unconnected.
+- setting `policy` = `per frame`: How often the pass runs: per frame, once, on resize or on demand. Only a pass whose target survives frames may skip.
+- only in document graphs
+
+#### `pass.screen.wxsl.style_sky` · stylized sky
+
+Redraw the background in flat bands or facets. Reads: `color` (The frame, as linear radiance.), `depth` (The opaque depth the background shows past.), `radiance` (The background's radiance cube.).
+
+- in `into: color_target` (optional): Where to write. Unconnected means the frame's own target.
+- in `color: color_target`: The frame, as linear radiance.
+- in `depth: depth_target`: The opaque depth the background shows past.
+- in `radiance: color_target`: The background's radiance cube.
 - out `color: color_target`: What the effect wrote — the frame's target when `into` is unconnected.
 - setting `policy` = `per frame`: How often the pass runs: per frame, once, on resize or on demand. Only a pass whose target survives frames may skip.
 - only in document graphs

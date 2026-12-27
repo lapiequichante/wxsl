@@ -329,6 +329,19 @@ against the plane. `effect::planar::append` captures selected geometry and
 composes it onto the depth-masked receiver, with Fresnel and roughness.
 It uses ordinary raster passes, including on the web.
 
+### Surface styles
+
+A lighting model is one material's response to light; a style
+(`wxsl_core::style`) restyles every surface of the frame, whatever its model.
+It is a row of hooks and a module under `shaders/lighting/styles/`: one hook
+edits the surface before it is shaded or stored in the G-buffer, and the
+others replace the model and turn the summed, shadowed light into radiance.
+`LightingSet::with_styles` compiles them into the materials and the lighting
+pass. `scene.surface_style` selects one, so a switch costs a uniform write.
+Outlines, pixelation and the restyled sky are ordinary passes (`effect::stylize`) the host adds.
+Refractive and unlit surfaces keep their look: a style only answers where a
+surface is shaded. There is no per-material style.
+
 ### Switching pipeline
 
 - `Renderer::set_pipeline` switches immediately and compiles during the
@@ -336,6 +349,12 @@ It uses ordinary raster passes, including on the web.
 - `Renderer::request_pipeline` compiles the missing variants on a worker
   thread, keeps presenting the current pipeline, and then swaps.
   `swap_progress` reports how far it has got.
+
+Neither creates native pipelines ahead of time: each is created by the first
+frame that draws with it, on the thread that renders, and on a cold driver
+cache that is most of a first frame. `Renderer::compile_stats` counts the
+work and times each step. `compile_budget` holds the device-free counts for
+a real scene, and the `compile_bench` example measures them on a device.
 
 ## A frame
 

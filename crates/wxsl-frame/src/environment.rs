@@ -1258,6 +1258,9 @@ impl Environment {
                 local_count as u32,
             ],
             light_grid_depth: mapping.depth(),
+            // The renderer knows which styles are compiled in.
+            surface_style: 0,
+            _padding: 0,
         }
     }
 

@@ -1338,10 +1338,16 @@ mod tests {
     }
 
     /// The shipped modules that are plumbing rather than node functions:
-    /// the ABI directory, and the lighting models, which are shaded through
+    /// the ABI directory, the surface styles and the lighting models, shaded through
     /// `wxsl_core::lighting`'s contract instead of placed on a canvas.
     fn is_abi_module(path: &str) -> bool {
-        path.starts_with("package::wxsl::") || path.starts_with("package::lighting::models::")
+        [
+            "package::wxsl::",
+            "package::lighting::models::",
+            "package::lighting::styles::",
+        ]
+        .iter()
+        .any(|prefix| path.starts_with(prefix))
     }
 
     /// Every function node came from a `.wxsl` file, so this is the set

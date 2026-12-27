@@ -19,7 +19,7 @@
 //! silently ineffective rather than reported.
 
 use std::borrow::Cow;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use std::fmt::Write as _;
@@ -34,6 +34,7 @@ use crate::effect::{Effect, EffectShader};
 use crate::error::RenderError;
 use crate::library::ShaderLibrary;
 use crate::material::Material;
+use crate::stats::{CompileStats, Stopwatch};
 
 /// Which shader a variant is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -96,6 +97,10 @@ pub struct CacheStats {
 pub struct ShaderVariants {
     entries: HashMap<VariantKey, Arc<ShaderVariant>>,
     stats: CacheStats,
+    /// The module half of the renderer's [`CompileStats`].
+    compiled: CompileStats,
+    /// Hashes of every WGSL text a module was created from.
+    texts: HashSet<u64>,
     /// Macros the device profile pins over every variant.
     pins: MacroSet,
 }
@@ -174,7 +179,27 @@ impl ShaderVariants {
             return Ok(Arc::clone(existing));
         }
         self.stats.misses += 1;
-        let variant = Arc::new(build_module(device, key, label, wgsl)?);
+        self.create_module(device, key, label, wgsl)
+    }
+
+    /// Create the module and cache it, counting what it cost.
+    fn create_module(
+        &mut self,
+        device: &wgpu::Device,
+        key: VariantKey,
+        label: String,
+        wgsl: String,
+    ) -> Result<Arc<ShaderVariant>, RenderError> {
+        self.texts.insert(stable_hash(wgsl.as_bytes()));
+        self.compiled.modules += 1;
+        self.compiled.distinct_wgsl = self.texts.len() as u64;
+        self.compiled.wgsl_bytes += wgsl.len() as u64;
+        let watch = Stopwatch::start();
+        let module = build_module(device, key, label, wgsl);
+        let time = watch.elapsed();
+        self.compiled.module_time += time;
+        self.compiled.blocking_time += time;
+        let variant = Arc::new(module?);
         self.entries.insert(key, Arc::clone(&variant));
         Ok(variant)
     }
@@ -275,10 +300,10 @@ impl ShaderVariants {
             return Ok(existing);
         }
         self.stats.misses += 1;
+        let watch = Stopwatch::start();
         let (label, wgsl) = build();
-        let variant = Arc::new(build_module(device, key, label, wgsl?)?);
-        self.entries.insert(key, Arc::clone(&variant));
-        Ok(variant)
+        self.compiled.blocking_time += watch.elapsed();
+        self.create_module(device, key, label, wgsl?)
     }
 
     /// A cached variant, counted as a hit.
@@ -306,6 +331,11 @@ impl ShaderVariants {
     /// Hit and miss counts since the cache was created.
     pub fn stats(&self) -> CacheStats {
         self.stats
+    }
+
+    /// The modules created since the cache was, and their cost.
+    pub(crate) fn compiled(&self) -> CompileStats {
+        self.compiled
     }
 
     /// Drop every cached variant, keeping the statistics.
@@ -521,6 +551,7 @@ pub fn compile(
     root: &str,
     macros: &MacroSet,
 ) -> Result<String, RenderError> {
+    let watch = Stopwatch::start();
     let mut modules = wxsl_lang::Modules::new();
     for (path, source) in library.iter() {
         modules.insert(path, source);
@@ -529,7 +560,11 @@ pub fn compile(
         modules.insert(*path, source.as_ref());
     }
 
-    wxsl_lang::compile_with_macros(&modules, root, macros).map_err(|error| match error {
+    let compiled = wxsl_lang::compile_with_macros(&modules, root, macros);
+    library
+        .counters()
+        .record(modules.parse_count(), watch.elapsed());
+    compiled.map_err(|error| match error {
         wxsl_lang::CompileError::InvalidModulePath { module } => {
             RenderError::InvalidModulePath { module }
         }

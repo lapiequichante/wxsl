@@ -20,6 +20,7 @@ use wxsl_core::codegen::{self, CodegenOptions};
 use wxsl_core::graph::{Graph, Node};
 use wxsl_core::lighting::{self, Dispatch, LightingSet};
 use wxsl_core::node::Value;
+use wxsl_core::style::STYLES;
 
 /// The shipped sources, as the compiler sees them.
 fn library() -> wxsl_lang::Modules {
@@ -94,7 +95,8 @@ fn model(name: &str) -> lighting::LightingModel {
 ///   nothing else;
 /// * single `preshaded` — the passthrough pass, no shading function at
 ///   all;
-/// * `pbr` + `preshaded` — the early return riding a real switch.
+/// * `pbr` + `preshaded` — the early return riding a real switch;
+/// * every style — the hooks, over a direct and a switched dispatch.
 fn telling_sets() -> Vec<(&'static str, LightingSet)> {
     vec![
         ("single pbr", LightingSet::single(model("pbr"))),
@@ -124,6 +126,19 @@ fn telling_sets() -> Vec<(&'static str, LightingSet)> {
         (
             "pbr + preshaded",
             LightingSet::new([model("pbr"), model("preshaded")]).unwrap(),
+        ),
+        (
+            "every style over single pbr",
+            LightingSet::single(model("pbr"))
+                .with_styles(STYLES.iter().copied())
+                .unwrap(),
+        ),
+        (
+            "every style over the full set",
+            lighting::default_set()
+                .unwrap()
+                .with_styles(STYLES.iter().copied())
+                .unwrap(),
         ),
     ]
 }

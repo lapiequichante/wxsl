@@ -230,6 +230,13 @@ pub const wxsl_frame::effect::ssr::SSR: wxsl_frame::effect::Effect
 pub fn wxsl_frame::effect::ssr::append(&mut wxsl_frame::graph::FrameGraph, wxsl_frame::pass::ResourceId, wxsl_frame::pass::ResourceId, [wxsl_frame::pass::ResourceId; 2], wxsl_frame::effect::ssr::Quality, &str) -> wxsl_frame::pass::ResourceId
 pub fn wxsl_frame::effect::ssr::append_glass(&mut wxsl_frame::graph::FrameGraph, wxsl_frame::effect::refraction::Optics, wxsl_frame::pass::ResourceId, wxsl_frame::pass::ResourceId, wxsl_frame::pass::ResourceId, wxsl_frame::effect::ssr::Quality, &str) -> wxsl_frame::pass::ResourceId
 pub fn wxsl_frame::effect::ssr::gbuffer(&mut wxsl_frame::graph::FrameGraph, alloc::vec::Vec<wxsl_core::abi::GBufferTarget>, &str) -> core::result::Result<[wxsl_frame::pass::ResourceId; 2], alloc::string::String>
+pub mod wxsl_frame::effect::stylize
+pub const wxsl_frame::effect::stylize::OUTLINE: wxsl_frame::effect::Effect
+pub const wxsl_frame::effect::stylize::PIXELATE: wxsl_frame::effect::Effect
+pub const wxsl_frame::effect::stylize::SKY: wxsl_frame::effect::Effect
+pub fn wxsl_frame::effect::stylize::outline(&mut wxsl_frame::graph::FrameGraph, wxsl_frame::pass::ResourceId, wxsl_frame::pass::ResourceId, wxsl_frame::pass::ResourceId, f32, &str)
+pub fn wxsl_frame::effect::stylize::pixelate(&mut wxsl_frame::graph::FrameGraph, wxsl_frame::pass::ResourceId, wxsl_frame::pass::Attachment, f32, &str)
+pub fn wxsl_frame::effect::stylize::sky(&mut wxsl_frame::graph::FrameGraph, wxsl_frame::pass::ResourceId, wxsl_frame::pass::ResourceId, wxsl_frame::pass::ResourceId, [f32; 2], &str) -> wxsl_frame::pass::ResourceId
 pub mod wxsl_frame::effect::sun
 pub const wxsl_frame::effect::sun::SUN: wxsl_frame::effect::Effect
 pub const wxsl_frame::effect::sun::SUN_RADIUS: f32
@@ -869,12 +876,13 @@ pub wxsl_frame::environment::SceneUniform::environment_scale: f32
 pub wxsl_frame::environment::SceneUniform::exposure: f32
 pub wxsl_frame::environment::SceneUniform::light_count: u32
 pub wxsl_frame::environment::SceneUniform::light_grid: [u32; 4]
-pub wxsl_frame::environment::SceneUniform::light_grid_depth: [f32; 4]
+pub wxsl_frame::environment::SceneUniform::light_grid_depth: [f32; 2]
 pub wxsl_frame::environment::SceneUniform::light_grid_view_proj: [[f32; 4]; 4]
 pub wxsl_frame::environment::SceneUniform::lights: [wxsl_frame::environment::LightUniform; 16]
 pub wxsl_frame::environment::SceneUniform::origin: [f32; 3]
 pub wxsl_frame::environment::SceneUniform::previous_time: f32
 pub wxsl_frame::environment::SceneUniform::shadow_tiles: [wxsl_frame::environment::ShadowTileUniform; 112]
+pub wxsl_frame::environment::SceneUniform::surface_style: u32
 pub wxsl_frame::environment::SceneUniform::time: f32
 impl bytemuck::pod::Pod for wxsl_frame::environment::SceneUniform
 impl bytemuck::zeroable::Zeroable for wxsl_frame::environment::SceneUniform
@@ -1195,7 +1203,7 @@ pub wxsl_frame::light_grid::GridMapping::near: f32
 pub wxsl_frame::light_grid::GridMapping::view_proj: glam::Mat4
 impl wxsl_frame::light_grid::GridMapping
 pub fn wxsl_frame::light_grid::GridMapping::cell(&self, glam::f32::vec3::Vec3) -> core::option::Option<usize>
-pub fn wxsl_frame::light_grid::GridMapping::depth(&self) -> [f32; 4]
+pub fn wxsl_frame::light_grid::GridMapping::depth(&self) -> [f32; 2]
 pub fn wxsl_frame::light_grid::GridMapping::slice_scale(&self) -> f32
 impl core::clone::Clone for wxsl_frame::light_grid::GridMapping
 pub fn wxsl_frame::light_grid::GridMapping::clone(&self) -> Self

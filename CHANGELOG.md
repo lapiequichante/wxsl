@@ -10,6 +10,50 @@ an entry.
 
 ### Added
 
+- **Surface styles.** The same PBR materials rendered as a toon, low poly,
+  pixel art or clay: `LightingSet::with_styles` compiles
+  `wxsl_core::style::STYLES` in, and `Renderer::set_surface_style` picks one
+  per frame without compiling anything. `effect::stylize` has the passes
+  that go with them: `wxsl.outline`, `wxsl.pixelate` and `wxsl.style_sky`.
+  A set without styles generates the shading code it did.
+- `Renderer::compile_stats` answers a `CompileStats`: shader modules,
+  distinct WGSL texts, WXSL module parses and native pipelines created, the
+  time each step took, and how much of it the calling thread waited for.
+- `Modules::parse_count` and `ShaderLibrary::parse_count`: the WXSL module
+  parses compiling against them has cost, readable without a device.
+
+### Fixed
+
+- The planar reflection mapped by its receivers' normals compiles in Chrome:
+  its derivatives were taken after an early return.
+- WebGL2: a screen pass with more than six images, such as the refraction
+  over layered glass, no longer panics for want of texture units.
+
+## [0.1.0] - 2026-10-16
+
+The first release. The workspace's crates share one version.
+
+### Added
+
+- **Materials.** Node graphs compiled to WXSL, then to WGSL, one module
+  per material stage, over a library of about 100 nodes (`wxsl-stdlib`).
+- **The WXSL compiler** (`wxsl-lang`): WGSL plus imports, conditional
+  compilation, macro constants and templates.
+- **Pipelines as documents.** Forward and deferred presets, effects as
+  nodes (bloom, TAA, depth of field, motion blur, refraction, depth
+  peeling), compiled to a pass list the renderer schedules and records.
+- **The renderer** (`wxsl-render`): wgpu on native, WebGPU and WebGL2;
+  shadows, image-based lighting, clustered lights, instanced draws and
+  per-view culling for large scenes.
+- **Scenes and glTF.** Scene documents, and GLB import into them with
+  generated material graphs (`wxsl-gltf`, the `gltf` feature).
+- **The editor** (`wxsl-editor`, the `editor` feature): materials,
+  pipelines and scenes, with undoable commands, debug views, a pixel
+  probe and a frame panel.
+- **An MCP server** (`wxsl-mcp`, the `mcp` feature) that lets an agent
+  drive the editor through its commands.
+- **The C ABI** (`wxsl-ffi`) and the Dawn backend for C and C++ hosts.
+
 - Select specular environment integration with `Renderer::set_brdf_lut`:
   UE4 Schlick-GGX (default), Disney separable Smith-GGX, or Filament
   height-correlated Smith-GGX. Both bake paths share the selection.
@@ -216,31 +260,6 @@ an entry.
 - `generative.simplex3` hashed its lattice without the cell's `y` and `x`
   offsets, so its noise repeated along those axes in straight-edged
   blocks.
-
-## [0.1.0] - 2026-10-16
-
-The first release. The workspace's crates share one version.
-
-### Added
-
-- **Materials.** Node graphs compiled to WXSL, then to WGSL, one module
-  per material stage, over a library of about 100 nodes (`wxsl-stdlib`).
-- **The WXSL compiler** (`wxsl-lang`): WGSL plus imports, conditional
-  compilation, macro constants and templates.
-- **Pipelines as documents.** Forward and deferred presets, effects as
-  nodes (bloom, TAA, depth of field, motion blur, refraction, depth
-  peeling), compiled to a pass list the renderer schedules and records.
-- **The renderer** (`wxsl-render`): wgpu on native, WebGPU and WebGL2;
-  shadows, image-based lighting, clustered lights, instanced draws and
-  per-view culling for large scenes.
-- **Scenes and glTF.** Scene documents, and GLB import into them with
-  generated material graphs (`wxsl-gltf`, the `gltf` feature).
-- **The editor** (`wxsl-editor`, the `editor` feature): materials,
-  pipelines and scenes, with undoable commands, debug views, a pixel
-  probe and a frame panel.
-- **An MCP server** (`wxsl-mcp`, the `mcp` feature) that lets an agent
-  drive the editor through its commands.
-- **The C ABI** (`wxsl-ffi`) and the Dawn backend for C and C++ hosts.
 
 [Unreleased]: https://github.com/lapiequichante/wxsl/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/lapiequichante/wxsl/releases/tag/v0.1.0

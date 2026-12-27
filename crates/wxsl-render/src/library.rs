@@ -15,15 +15,19 @@
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use wxsl_core::abi;
 
 use crate::error::RenderError;
+use crate::stats::WxslCounters;
 
 /// A set of WXSL modules, keyed by module path.
 #[derive(Clone, Debug, Default)]
 pub struct ShaderLibrary {
     modules: BTreeMap<String, Cow<'static, str>>,
+    /// Shared by clones: a background compile reads one.
+    counters: Arc<WxslCounters>,
 }
 
 impl ShaderLibrary {
@@ -77,6 +81,22 @@ impl ShaderLibrary {
         self.modules
             .iter()
             .map(|(path, source)| (path.as_str(), source.as_ref()))
+    }
+
+    /// How many WXSL module parses compiling against this library, or a
+    /// clone of it, has cost.
+    pub fn parse_count(&self) -> u64 {
+        self.counters.parses()
+    }
+
+    pub(crate) fn counters(&self) -> &Arc<WxslCounters> {
+        &self.counters
+    }
+
+    /// The same modules, counted by `counters` from here on.
+    pub(crate) fn counted_by(mut self, counters: Arc<WxslCounters>) -> Self {
+        self.counters = counters;
+        self
     }
 
     /// Check that every module the shader ABI names is present.

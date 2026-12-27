@@ -1,0 +1,84 @@
+//! What compiling shaders has cost, counted where the work happens.
+//!
+//! The WXSL half is counted by the [`crate::ShaderLibrary`] a compilation
+//! reads, because its clones travel to the worker thread; the device half by
+//! the caches that create modules and pipelines. [`CompileStats`] is the two
+//! read together.
+
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
+
+/// What a renderer has spent compiling, since it was created.
+///
+/// Counts are exact and the same on every machine. Times are wall-clock, and
+/// zero in a browser, which offers no clock here.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct CompileStats {
+    /// Shader modules created on the device.
+    pub modules: u64,
+    /// How many different WGSL texts those modules were created from.
+    pub distinct_wgsl: u64,
+    /// Bytes of WGSL handed to the device.
+    pub wgsl_bytes: u64,
+    /// WXSL modules parsed, each time one was.
+    pub module_parses: u64,
+    /// Native pipelines created.
+    pub pipelines: u64,
+    /// Time from WXSL to WGSL, on whichever thread it ran.
+    pub wxsl_time: Duration,
+    /// Time creating shader modules.
+    pub module_time: Duration,
+    /// Time creating native pipelines.
+    pub pipeline_time: Duration,
+    /// The part of those times spent on the thread that called the renderer.
+    pub blocking_time: Duration,
+}
+
+/// The WXSL half, shared by every clone of a library.
+#[derive(Debug, Default)]
+pub(crate) struct WxslCounters {
+    parses: AtomicU64,
+    nanos: AtomicU64,
+}
+
+impl WxslCounters {
+    pub(crate) fn record(&self, parses: u64, time: Duration) {
+        self.parses.fetch_add(parses, Ordering::Relaxed);
+        self.nanos
+            .fetch_add(time.as_nanos() as u64, Ordering::Relaxed);
+    }
+
+    pub(crate) fn parses(&self) -> u64 {
+        self.parses.load(Ordering::Relaxed)
+    }
+
+    pub(crate) fn time(&self) -> Duration {
+        Duration::from_nanos(self.nanos.load(Ordering::Relaxed))
+    }
+}
+
+/// A clock that reads zero where `std` has none.
+pub(crate) struct Stopwatch(#[cfg(not(target_arch = "wasm32"))] std::time::Instant);
+
+impl Stopwatch {
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn start() -> Self {
+        Stopwatch(std::time::Instant::now())
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn start() -> Self {
+        Stopwatch()
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn elapsed(&self) -> Duration {
+        self.0.elapsed()
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn elapsed(&self) -> Duration {
+        Duration::ZERO
+    }
+}

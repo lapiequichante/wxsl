@@ -85,6 +85,7 @@ pub mod probe;
 pub mod renderer;
 pub mod scene;
 pub mod setup;
+mod stats;
 pub mod swap;
 mod timing;
 pub mod types;
@@ -124,5 +125,6 @@ pub use pass::{
 pub use pipeline::{PipelineConfig, StockPipeline, TargetConfig};
 pub use pipeline_doc::{compile as compile_pipeline, document_registry, PipelineError};
 pub use renderer::{single_draw, RenderRequest, Renderer};
+pub use stats::CompileStats;
 pub use swap::SwapProgress;
 pub use variants::CacheStats;

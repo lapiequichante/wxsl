@@ -48,8 +48,8 @@ impl GridMapping {
     }
 
     /// The `light_grid_depth` the scene uniform carries.
-    pub fn depth(&self) -> [f32; 4] {
-        [self.near, self.slice_scale(), 0.0, 0.0]
+    pub fn depth(&self) -> [f32; 2] {
+        [self.near, self.slice_scale()]
     }
 
     /// The cell `point` reads — `local_light_span` in `bindings.wxsl`,

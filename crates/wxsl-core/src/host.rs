@@ -182,7 +182,12 @@ pub fn structures() -> Vec<Structure> {
                 // slicing as (near, slices / ln(far / near)).
                 field("light_grid_view_proj", "light_grid_view_proj", Matrix),
                 field("light_grid", "light_grid", UVector(4)),
-                field("light_grid_depth", "light_grid_depth", Vector(4)),
+                field("light_grid_depth", "light_grid_depth", Vector(2)),
+                // The frame's `style::SurfaceStyle`, by id; 0 shades each
+                // surface with its own lighting model. In what was padding,
+                // so an older host's zeros still mean that.
+                field("surface_style", "surface_style", U32),
+                field("_padding", "_pad0", U32),
             ],
         },
         Structure {

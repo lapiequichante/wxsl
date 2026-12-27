@@ -48,8 +48,7 @@ The examples in `crates/wxsl/examples/` are complete programs:
 
 ## Stability
 
-The workspace is pre-`0.1` and moving towards a stable surface in three
-tiers:
+The public surface comes in three tiers:
 
 - **stable:** the names each crate exports at its root, the document
   formats and the C ABI;

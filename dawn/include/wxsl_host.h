@@ -91,7 +91,9 @@ typedef struct WxslSceneUniform {
     uint32_t environment_levels;
     float light_grid_view_proj[4][4];
     uint32_t light_grid[4];
-    float light_grid_depth[4];
+    float light_grid_depth[2];
+    uint32_t surface_style;
+    uint32_t _padding;
 } WxslSceneUniform;
 WXSL_LAYOUT_ASSERT(sizeof(WxslSceneUniform) == 12704, "SceneUniform size");
 WXSL_LAYOUT_ASSERT(offsetof(WxslSceneUniform, lights) == 0, "SceneUniform.lights offset");
@@ -109,6 +111,8 @@ WXSL_LAYOUT_ASSERT(offsetof(WxslSceneUniform, environment_levels) == 12604, "Sce
 WXSL_LAYOUT_ASSERT(offsetof(WxslSceneUniform, light_grid_view_proj) == 12608, "SceneUniform.light_grid_view_proj offset");
 WXSL_LAYOUT_ASSERT(offsetof(WxslSceneUniform, light_grid) == 12672, "SceneUniform.light_grid offset");
 WXSL_LAYOUT_ASSERT(offsetof(WxslSceneUniform, light_grid_depth) == 12688, "SceneUniform.light_grid_depth offset");
+WXSL_LAYOUT_ASSERT(offsetof(WxslSceneUniform, surface_style) == 12696, "SceneUniform.surface_style offset");
+WXSL_LAYOUT_ASSERT(offsetof(WxslSceneUniform, _padding) == 12700, "SceneUniform._padding offset");
 typedef struct WxslInstanceTransform {
     float model[4][4];
     float normal_matrix[4][4];
@@ -208,6 +212,6 @@ WXSL_LAYOUT_ASSERT(offsetof(WxslUiViewport, _pad0) == 8, "UiViewport._pad0 offse
 #define WXSL_BINDING_ENVIRONMENT_SPECULAR 10u
 #define WXSL_BINDING_ENVIRONMENT_SAMPLER 7u
 #define WXSL_BINDING_PREVIOUS_INSTANCES 8u
-#define WXSL_HOST_LAYOUT_ID "1204204306205604500"
+#define WXSL_HOST_LAYOUT_ID "10950086672185149762"
 #undef WXSL_LAYOUT_ASSERT
 #endif

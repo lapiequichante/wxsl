@@ -521,6 +521,7 @@ pub fn wxsl_render::library::ShaderLibrary::is_empty(&self) -> bool
 pub fn wxsl_render::library::ShaderLibrary::iter(&self) -> impl core::iter::traits::iterator::Iterator<Item = (&str, &str)>
 pub fn wxsl_render::library::ShaderLibrary::len(&self) -> usize
 pub fn wxsl_render::library::ShaderLibrary::new() -> Self
+pub fn wxsl_render::library::ShaderLibrary::parse_count(&self) -> u64
 impl core::clone::Clone for wxsl_render::library::ShaderLibrary
 pub fn wxsl_render::library::ShaderLibrary::clone(&self) -> Self
 impl core::default::Default for wxsl_render::library::ShaderLibrary
@@ -856,6 +857,7 @@ impl wxsl_render::renderer::Renderer
 pub fn wxsl_render::renderer::Renderer::add_effect(&mut self, wxsl_frame::effect::Effect)
 pub fn wxsl_render::renderer::Renderer::cache_stats(&self) -> wxsl_render::variants::CacheStats
 pub fn wxsl_render::renderer::Renderer::check_library(&self, &wxsl_render::library::ShaderLibrary, &[&wxsl_render::material::Material]) -> alloc::vec::Vec<alloc::string::String>
+pub fn wxsl_render::renderer::Renderer::compile_stats(&self) -> wxsl_render::CompileStats
 pub fn wxsl_render::renderer::Renderer::display_stage(&self) -> wxsl_core::abi::MaterialStage
 pub fn wxsl_render::renderer::Renderer::effects(&self) -> &wxsl_frame::effect::EffectRegistry
 pub fn wxsl_render::renderer::Renderer::features(&self) -> alloc::vec::Vec<&'static str>
@@ -902,6 +904,7 @@ pub fn wxsl_render::renderer::Renderer::set_lighting(&mut self, wxsl_core::light
 pub fn wxsl_render::renderer::Renderer::set_pass_param(&mut self, &str, &str, wxsl_core::node::Value) -> core::result::Result<(), wxsl_render::error::RenderError>
 pub fn wxsl_render::renderer::Renderer::set_pass_timing(&mut self, &wgpu::api::device::Device, &wgpu::api::queue::Queue, bool) -> bool
 pub fn wxsl_render::renderer::Renderer::set_pipeline(&mut self, wxsl_frame::pipeline::StockPipeline)
+pub fn wxsl_render::renderer::Renderer::set_surface_style(&mut self, &str) -> core::result::Result<(), wxsl_render::error::RenderError>
 pub fn wxsl_render::renderer::Renderer::set_wireframe(&mut self, bool) -> bool
 pub fn wxsl_render::renderer::Renderer::shadow_atlas_size(&self) -> core::option::Option<u32>
 pub fn wxsl_render::renderer::Renderer::stages(&self) -> alloc::vec::Vec<wxsl_core::abi::MaterialStage>
@@ -3323,6 +3326,34 @@ impl core::marker::Unpin for wxsl_render::variants::CacheStats
 impl core::marker::UnsafeUnpin for wxsl_render::variants::CacheStats
 impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::variants::CacheStats
 impl core::panic::unwind_safe::UnwindSafe for wxsl_render::variants::CacheStats
+#[non_exhaustive] pub struct wxsl_render::CompileStats
+pub wxsl_render::CompileStats::blocking_time: core::time::Duration
+pub wxsl_render::CompileStats::distinct_wgsl: u64
+pub wxsl_render::CompileStats::module_parses: u64
+pub wxsl_render::CompileStats::module_time: core::time::Duration
+pub wxsl_render::CompileStats::modules: u64
+pub wxsl_render::CompileStats::pipeline_time: core::time::Duration
+pub wxsl_render::CompileStats::pipelines: u64
+pub wxsl_render::CompileStats::wgsl_bytes: u64
+pub wxsl_render::CompileStats::wxsl_time: core::time::Duration
+impl core::clone::Clone for wxsl_render::CompileStats
+pub fn wxsl_render::CompileStats::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_render::CompileStats
+impl core::cmp::PartialEq for wxsl_render::CompileStats
+pub fn wxsl_render::CompileStats::eq(&self, &Self) -> bool
+impl core::default::Default for wxsl_render::CompileStats
+pub fn wxsl_render::CompileStats::default() -> Self
+impl core::fmt::Debug for wxsl_render::CompileStats
+pub fn wxsl_render::CompileStats::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for wxsl_render::CompileStats
+impl core::marker::StructuralPartialEq for wxsl_render::CompileStats
+impl core::marker::Freeze for wxsl_render::CompileStats
+impl core::marker::Send for wxsl_render::CompileStats
+impl core::marker::Sync for wxsl_render::CompileStats
+impl core::marker::Unpin for wxsl_render::CompileStats
+impl core::marker::UnsafeUnpin for wxsl_render::CompileStats
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::CompileStats
+impl core::panic::unwind_safe::UnwindSafe for wxsl_render::CompileStats
 pub struct wxsl_render::DeviceCaps
 pub wxsl_render::DeviceCaps::downlevel: wgpu_types::limits::DownlevelCapabilities
 pub wxsl_render::DeviceCaps::features: wgpu_types::features::Features
@@ -3638,6 +3669,7 @@ impl wxsl_render::renderer::Renderer
 pub fn wxsl_render::renderer::Renderer::add_effect(&mut self, wxsl_frame::effect::Effect)
 pub fn wxsl_render::renderer::Renderer::cache_stats(&self) -> wxsl_render::variants::CacheStats
 pub fn wxsl_render::renderer::Renderer::check_library(&self, &wxsl_render::library::ShaderLibrary, &[&wxsl_render::material::Material]) -> alloc::vec::Vec<alloc::string::String>
+pub fn wxsl_render::renderer::Renderer::compile_stats(&self) -> wxsl_render::CompileStats
 pub fn wxsl_render::renderer::Renderer::display_stage(&self) -> wxsl_core::abi::MaterialStage
 pub fn wxsl_render::renderer::Renderer::effects(&self) -> &wxsl_frame::effect::EffectRegistry
 pub fn wxsl_render::renderer::Renderer::features(&self) -> alloc::vec::Vec<&'static str>
@@ -3684,6 +3716,7 @@ pub fn wxsl_render::renderer::Renderer::set_lighting(&mut self, wxsl_core::light
 pub fn wxsl_render::renderer::Renderer::set_pass_param(&mut self, &str, &str, wxsl_core::node::Value) -> core::result::Result<(), wxsl_render::error::RenderError>
 pub fn wxsl_render::renderer::Renderer::set_pass_timing(&mut self, &wgpu::api::device::Device, &wgpu::api::queue::Queue, bool) -> bool
 pub fn wxsl_render::renderer::Renderer::set_pipeline(&mut self, wxsl_frame::pipeline::StockPipeline)
+pub fn wxsl_render::renderer::Renderer::set_surface_style(&mut self, &str) -> core::result::Result<(), wxsl_render::error::RenderError>
 pub fn wxsl_render::renderer::Renderer::set_wireframe(&mut self, bool) -> bool
 pub fn wxsl_render::renderer::Renderer::shadow_atlas_size(&self) -> core::option::Option<u32>
 pub fn wxsl_render::renderer::Renderer::stages(&self) -> alloc::vec::Vec<wxsl_core::abi::MaterialStage>
@@ -3712,6 +3745,7 @@ pub fn wxsl_render::library::ShaderLibrary::is_empty(&self) -> bool
 pub fn wxsl_render::library::ShaderLibrary::iter(&self) -> impl core::iter::traits::iterator::Iterator<Item = (&str, &str)>
 pub fn wxsl_render::library::ShaderLibrary::len(&self) -> usize
 pub fn wxsl_render::library::ShaderLibrary::new() -> Self
+pub fn wxsl_render::library::ShaderLibrary::parse_count(&self) -> u64
 impl core::clone::Clone for wxsl_render::library::ShaderLibrary
 pub fn wxsl_render::library::ShaderLibrary::clone(&self) -> Self
 impl core::default::Default for wxsl_render::library::ShaderLibrary

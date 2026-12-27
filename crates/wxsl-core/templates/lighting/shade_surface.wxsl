@@ -66,7 +66,7 @@ ${EXTRA_DECL}    // Ambient occlusion attenuates the environment, not direct lig
         lit = lit + ${DISPATCH_FN}(surface, ctx, light${DISPATCH_ARGS});
     }
 
-    lit = lit + surface.emissive;
+${STYLES}    lit = lit + surface.emissive;
 
     // Linear radiance, exposed but neither curved nor encoded: the
     // display transform is one screen effect at the end of the chain, so

@@ -3,9 +3,11 @@
 use crate::graph::{PassBinding, RenderGraph};
 use crate::mesh::{AttributeValues, Vertex};
 use crate::pass::PassState;
+use crate::stats::Stopwatch;
 use crate::types::{self, WgpuType};
 use crate::variants::{ShaderVariant, VariantKey};
 use std::collections::HashMap;
+use std::time::Duration;
 use wxsl_core::abi::{self, GBufferPrecision};
 use wxsl_core::lighting::LightingSet;
 use wxsl_core::resources::VertexAttributeBinding;
@@ -175,14 +177,17 @@ pub struct PipelineCache {
     /// Whether geometry pipelines are asked for as lines, which the
     /// renderer sets per pass.
     lines: bool,
+    /// Pipelines ever created, which [`PipelineCache::clear`] keeps.
+    created: u64,
+    creating: Duration,
 }
 
 /// Which four bind group layouts a pipeline layout was built from.
 ///
 /// Groups 1 and 2 are the material's, and both may be absent; group 3 is
-/// the pass's, described by its bindings' shapes. Group 0 is the frame's
-/// and is the same for every pipeline, so it is not part of the key.
-type LayoutKey = (Vec<PassBinding>, String);
+/// the pass's, described by its bindings' shapes. Group 0 is the frame's,
+/// which has one shape for draws and one for passes without geometry.
+type LayoutKey = (Vec<PassBinding>, String, bool);
 
 impl Default for PipelineCache {
     fn default() -> Self {
@@ -198,7 +203,20 @@ impl PipelineCache {
             compute: HashMap::new(),
             layouts: HashMap::new(),
             lines: false,
+            created: 0,
+            creating: Duration::ZERO,
         }
+    }
+
+    /// Count a pipeline that took `time` to create.
+    pub(crate) fn record_creation(&mut self, time: Duration) {
+        self.created += 1;
+        self.creating += time;
+    }
+
+    /// How many pipelines were ever created, and in how long.
+    pub(crate) fn created(&self) -> (u64, Duration) {
+        (self.created, self.creating)
     }
 
     /// Rasterize the geometry pipelines asked for next as lines, or
@@ -240,11 +258,12 @@ impl PipelineCache {
         material: &MaterialGroups<'_>,
         pass: Option<&wgpu::BindGroupLayout>,
         shape: &[PassBinding],
+        geometry: bool,
     ) -> &wgpu::PipelineLayout {
         // Keyed on *shapes*: layouts with the same entries are
         // interchangeable to `wgpu`, and layouts with different ones must
         // not share a pipeline layout.
-        let key = (shape.to_vec(), material.signature.to_string());
+        let key = (shape.to_vec(), material.signature.to_string(), geometry);
         self.layouts.entry(key).or_insert_with(|| {
             let mut groups: Vec<Option<&wgpu::BindGroupLayout>> =
                 vec![Some(frame), material.material, material.user, pass];
@@ -348,6 +367,7 @@ impl PipelineCache {
     ) -> &wgpu::ComputePipeline {
         let key = (variant.key, pass_shape.to_vec());
         if !self.compute.contains_key(&key) {
+            let watch = Stopwatch::start();
             // Groups 0–2 absent, the pass group at `abi::GROUP_PASS` —
             // where the effect's shader declares it.
             let groups: [Option<&wgpu::BindGroupLayout>; 4] = [None, None, None, pass_layout];
@@ -364,6 +384,7 @@ impl PipelineCache {
                 compilation_options: Default::default(),
                 cache: None,
             });
+            self.record_creation(watch.elapsed());
             self.compute.insert(key.clone(), pipeline);
         }
         &self.compute[&key]
@@ -398,11 +419,19 @@ impl PipelineCache {
             lines,
         };
         if !self.render.contains_key(&key) {
+            let watch = Stopwatch::start();
             // Two statements rather than `entry().or_insert_with()`: the
             // layout cache is also `&mut self`, and the borrow checker is
             // right that it cannot be borrowed inside the closure.
             let layout = self
-                .layout(device, frame, material, pass_layout, pass_shape)
+                .layout(
+                    device,
+                    frame,
+                    material,
+                    pass_layout,
+                    pass_shape,
+                    vertex_buffers,
+                )
                 .clone();
             // One buffer per declared attribute, at the slot the
             // interface numbered it — not a widened interleaved struct,
@@ -459,6 +488,7 @@ impl PipelineCache {
                 multiview_mask: None,
                 cache: None,
             });
+            self.record_creation(watch.elapsed());
             self.render.insert(key.clone(), pipeline);
         }
         &self.render[&key]
