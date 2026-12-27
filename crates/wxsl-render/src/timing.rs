@@ -1,6 +1,6 @@
 //! Per-pass GPU timings from timestamp queries.
 //!
-//! `cache_stats` says what a frame compiled; this says where it went. Each
+//! `compile_stats` says what a frame compiled; this says where it went. Each
 //! pass that runs writes a timestamp at its start and end into one query
 //! set, indexed by the pass's declaration index; the next frame resolves
 //! them into a buffer, copies that into a readback buffer and maps it

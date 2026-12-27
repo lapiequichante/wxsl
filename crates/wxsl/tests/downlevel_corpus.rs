@@ -22,7 +22,6 @@ use wxsl::render::effect::{
     Downlevel, Effect, EffectRegistry, BRDF_LUT, LUT_VIEW, RAMP_FILL, RAMP_VIEW,
 };
 use wxsl::render::material::Material;
-use wxsl::render::variants;
 
 mod glsl_es;
 
@@ -35,7 +34,7 @@ fn material_wgsl(material: &Material, stage: abi::MaterialStage) -> String {
         codegen::MATERIAL_MODULE,
         Cow::Borrowed(shader.source.as_str()),
     )];
-    variants::compile(
+    wxsl::render::compile(
         &wxsl::stdlib_library(),
         &extra,
         codegen::MATERIAL_MODULE,
@@ -50,7 +49,7 @@ fn effect_wgsl(effect: &Effect, set: &LightingSet) -> String {
     let extra = [(path, source)];
     let mut macros = effect.shader_macros(&MacroSet::new());
     macros.overlay(&glsl_es::webgl2_macros());
-    variants::compile(&wxsl::stdlib_library(), &extra, path, &macros)
+    wxsl::render::compile(&wxsl::stdlib_library(), &extra, path, &macros)
         .unwrap_or_else(|error| panic!("{}: {error}", effect.id))
 }
 
@@ -80,7 +79,10 @@ fn every_material_stage_translates() {
 
 #[test]
 fn the_lighting_pass_translates_for_every_model() {
-    for set in [LightingSet::default(), every_model()] {
+    let styled = every_model()
+        .with_styles(wxsl::core::style::STYLES.iter().copied())
+        .expect("the shipped styles form a set");
+    for set in [LightingSet::default(), every_model(), styled] {
         let wgsl = effect_wgsl(&wxsl::render::effect::DEFERRED_LIGHTING, &set);
         let failures = glsl_es::translate(&format!("lighting ({})", set.signature()), &wgsl);
         assert!(failures.is_empty(), "{}", failures.join("\n\n"));
@@ -154,7 +156,7 @@ fn a_bake_s_generated_fragment_arm_translates() {
 fn the_editor_s_ui_pass_translates() {
     // The editor draws itself, so a WebGL2 editor is this pass
     // plus the CPU MSDF generator; the GPU one is compute and stays native.
-    let wgsl = variants::compile(
+    let wgsl = wxsl::render::compile(
         &wxsl::stdlib_library(),
         &[],
         abi::UI_MODULE,

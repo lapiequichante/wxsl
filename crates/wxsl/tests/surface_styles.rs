@@ -34,7 +34,18 @@ fn draw(
     style: Option<&str>,
     finish: impl Fn(&mut RenderGraph),
 ) -> Vec<u8> {
-    let scene: Scene = serde_json::from_str(STILL_LIFE).expect("a scene");
+    let scene = serde_json::from_str(STILL_LIFE).expect("a scene");
+    draw_scene(gpu, pipeline, &scene, style, finish)
+}
+
+/// [`draw`], of any scene.
+fn draw_scene(
+    gpu: &GpuContext,
+    pipeline: &str,
+    scene: &Scene,
+    style: Option<&str>,
+    finish: impl Fn(&mut RenderGraph),
+) -> Vec<u8> {
     let mut lighting = LightingSet::new(
         DEFAULT_MODELS
             .iter()
@@ -50,6 +61,7 @@ fn draw(
     let target = OffscreenTarget::new(&gpu.device, SIZE, SIZE);
     let mut renderer = Renderer::new(
         &gpu.device,
+        &gpu.queue,
         wxsl::stdlib_library(),
         TargetConfig::new(SIZE, SIZE, target.format()),
     )
@@ -69,7 +81,7 @@ fn draw(
     renderer.set_graph(passes).expect("the pipeline runs");
     let mut resources = SceneResources::load_with_lighting(
         &gpu.device,
-        &scene,
+        scene,
         &wxsl::stdlib::registry(),
         None,
         renderer.lighting(),
@@ -94,26 +106,21 @@ fn draw(
         .instance_attributes_mut(0)
         .expect("the cube")
         .set("instance_tint", Value::Vec3([0.9, 1.0, 0.8]));
-    let environment = wxsl::scene::environment(&scene, 1.0).expect("an environment");
+    let environment = wxsl::scene::environment(scene, 1.0).expect("an environment");
     let draws = resources.draw_list();
-    let request = RenderRequest {
-        view: target.view(),
-        environment: &environment,
-        draws: &draws,
-    };
-    renderer
-        .render(&gpu.device, &gpu.queue, &request)
-        .expect("renders");
+    let request = RenderRequest::new(target.view(), &environment, &draws);
+    renderer.render(&request).expect("renders");
     if let Some(style) = style {
         // Every other style is ready too: switching compiles nothing.
         let compiled = renderer.compile_stats();
         for other in STYLES.iter().map(|other| other.name).chain([style]) {
             renderer.set_surface_style(other).expect("compiled in");
-            renderer
-                .render(&gpu.device, &gpu.queue, &request)
-                .expect("renders");
+            renderer.render(&request).expect("renders");
         }
-        assert_eq!(renderer.compile_stats(), compiled, "a switch compiled");
+        // Cache hits count lookups, even when no shader is compiled.
+        let mut after = renderer.compile_stats();
+        after.variant_hits = compiled.variant_hits;
+        assert_eq!(after, compiled, "a switch compiled");
     }
     gpu.wait();
     target.read_rgba8(&gpu.device, &gpu.queue)
@@ -167,7 +174,7 @@ fn both_pipelines_draw_each_style_alike_and_unlike_the_others() {
     let photoreal = draw(&gpu, FORWARD, None, |_| {});
     let mut drawn = vec![photoreal];
     // Pixel art shares the toon's light; its own test is below.
-    for style in ["wxsl.toon", "wxsl.low_poly", "wxsl.clay"] {
+    for style in ["wxsl.toon", "wxsl.low_poly", "wxsl.clay", "wxsl.graphite"] {
         let forward = draw(&gpu, FORWARD, Some(style), |_| {});
         let deferred = draw(&gpu, DEFERRED, Some(style), |_| {});
         keep(&format!("forward-{style}"), &forward);
@@ -184,6 +191,45 @@ fn both_pipelines_draw_each_style_alike_and_unlike_the_others() {
 }
 
 #[test]
+fn one_material_can_be_in_a_style_of_its_own() {
+    let Some(gpu) = probe::gpu() else { return };
+    let plain: Scene = serde_json::from_str(STILL_LIFE).expect("a scene");
+    let mut all = plain.clone();
+    let mut one = plain.clone();
+    for material in &mut all.materials {
+        material.config.style = Some("wxsl.toon".to_string());
+    }
+    // The velvet's material, whose sphere is left of the picture.
+    let velvet = one
+        .materials
+        .iter_mut()
+        .find(|material| material.name.contains("velvet"))
+        .expect("the velvet");
+    velvet.config.style = Some("toon".to_string());
+
+    let mut drawn = Vec::new();
+    for (name, pipeline) in [("forward", FORWARD), ("deferred", DEFERRED)] {
+        let picture =
+            |scene: &Scene, style: &str| draw_scene(&gpu, pipeline, scene, Some(style), |_| {});
+        let toon = picture(&plain, "wxsl.toon");
+        let photoreal = picture(&plain, PHOTOREAL);
+        // Every material asking is the frame asking, and the frame wins.
+        assert!(mean_gap(&picture(&all, PHOTOREAL), &toon) < 0.01, "{name}");
+        let clay = picture(&plain, "wxsl.clay");
+        assert!(mean_gap(&picture(&all, "wxsl.clay"), &clay) < 0.01);
+
+        let mixed = picture(&one, PHOTOREAL);
+        keep(&format!("{name}-one-toon"), &mixed);
+        let bands = sphere_colours(&mixed);
+        assert_eq!(bands, sphere_colours(&toon), "{name}: the sphere is a toon");
+        assert!(bands * 2 < sphere_colours(&photoreal));
+        assert!(mean_gap(&mixed, &toon) > 0.5, "{name}: the rest is not");
+        drawn.push(mixed);
+    }
+    assert!(mean_gap(&drawn[0], &drawn[1]) < 1.5);
+}
+
+#[test]
 fn the_toon_lights_a_sphere_in_a_few_flat_bands() {
     let Some(gpu) = probe::gpu() else { return };
     let smooth = sphere_colours(&draw(&gpu, FORWARD, None, |_| {}));
@@ -194,36 +240,71 @@ fn the_toon_lights_a_sphere_in_a_few_flat_bands() {
 }
 
 #[test]
+fn graphite_draws_in_grey_and_paper_warms_the_drawing() {
+    let Some(gpu) = probe::gpu() else { return };
+    let graphite = Some("wxsl.graphite");
+    let plain = draw(&gpu, FORWARD, graphite, |_| {});
+    let paper = draw(&gpu, FORWARD, graphite, |graph| {
+        let tonemap = tonemap_pass(graph);
+        let lit = graph.passes()[tonemap].reads[0].resource;
+        let drawing = stylize::paper(graph, lit, "paper");
+        graph.pass_mut(tonemap).unwrap().reads[0].resource = drawing;
+    });
+    keep("graphite-paper", &paper);
+    // The velvet sphere is a lit surface, away from the background.
+    let at = ((50 * SIZE + 20) * 4) as usize;
+    assert_eq!(plain[at], plain[at + 2]);
+    assert!(paper[at] > paper[at + 2]);
+    assert!(mean_gap(&plain, &paper) > 1.0);
+}
+
+fn tonemap_pass(graph: &RenderGraph) -> usize {
+    graph
+        .passes()
+        .iter()
+        .position(
+            |pass| matches!(&pass.kind, PassKind::Screen { effect } if effect == "wxsl.tonemap"),
+        )
+        .expect("a tonemap")
+}
+
+#[test]
 fn outlines_and_pixels_finish_the_frame() {
     let Some(gpu) = probe::gpu() else { return };
     let plain = draw(&gpu, FORWARD, Some("wxsl.pixel_art"), |_| {});
-    let image = draw(&gpu, FORWARD, Some("wxsl.pixel_art"), |graph| {
-        let hdr = |name: &str| ResourceDesc::color(name, TextureFormat::Rgba16Float);
-        let depth = graph
-            .passes()
-            .iter()
-            .filter_map(|pass| pass.depth.as_ref().map(|depth| depth.resource))
-            .next_back()
-            .expect("a depth");
-        let tonemap = graph
-            .passes()
-            .iter()
-            .position(|pass| {
-                matches!(&pass.kind, PassKind::Screen { effect } if effect == "wxsl.tonemap")
-            })
-            .expect("a tonemap");
-        let lit = graph.passes()[tonemap].reads[0].resource;
-        let inked = graph.resource(hdr("inked"));
-        let encoded = graph.resource(hdr("encoded"));
-        stylize::outline(graph, lit, depth, inked, 3.0, "outline");
-        let pass = graph.pass_mut(tonemap).expect("the tonemap");
-        pass.reads[0].resource = inked;
-        let into = std::mem::replace(
-            &mut pass.color[0],
-            Attachment::clear(encoded, Color::TRANSPARENT),
-        );
-        stylize::pixelate(graph, encoded, into, PIXEL as f32, "pixelate");
-    });
+    let pixels = |palette: f32| {
+        draw(&gpu, FORWARD, Some("wxsl.pixel_art"), |graph| {
+            let hdr = |name: &str| ResourceDesc::color(name, TextureFormat::Rgba16Float);
+            let depth = graph
+                .passes()
+                .iter()
+                .filter_map(|pass| pass.depth.as_ref().map(|depth| depth.resource))
+                .next_back()
+                .expect("a depth");
+            let tonemap = tonemap_pass(graph);
+            let lit = graph.passes()[tonemap].reads[0].resource;
+            let inked = graph.resource(hdr("inked"));
+            let encoded = graph.resource(hdr("encoded"));
+            stylize::outline(graph, lit, depth, inked, 3.0, "outline");
+            let pass = graph.pass_mut(tonemap).expect("the tonemap");
+            pass.reads[0].resource = inked;
+            let into = std::mem::replace(
+                &mut pass.color[0],
+                Attachment::clear(encoded, Color::TRANSPARENT),
+            );
+            stylize::pixelate(graph, encoded, into, PIXEL as f32, "pixelate");
+            let last = graph.passes().len() - 1;
+            let pass = graph.pass_mut(last).expect("the pixels");
+            pass.parameters
+                .insert("palette".into(), Value::F32(palette));
+        })
+    };
+    for palette in 1..=3 {
+        let image = pixels(palette as f32);
+        let colors: BTreeSet<_> = image.as_chunks::<4>().0.iter().collect();
+        assert!((3..=16).contains(&colors.len()), "{} colours", colors.len());
+    }
+    let image = pixels(0.0);
     keep("pixel-art", &image);
     let mut palette = BTreeSet::new();
     for y in 0..SIZE {

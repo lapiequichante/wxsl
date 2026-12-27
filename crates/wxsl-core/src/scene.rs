@@ -37,8 +37,9 @@ use crate::node::Value;
 /// `abi` field, against [`crate::abi::REVISION`].
 ///
 /// Version 2 added textures, material bindings, nodes and an environment
-/// block, all defaulted, so a version 1 file reads unchanged.
-pub const SCHEMA_VERSION: u32 = 2;
+/// block, all defaulted, so a version 1 file reads unchanged. Version 3
+/// added orthographic cameras and a material's surface style, likewise.
+pub const SCHEMA_VERSION: u32 = 3;
 
 /// A whole scene: the meshes it uses, the materials on them, and where each
 /// instance sits.
@@ -879,7 +880,84 @@ pub enum SceneLightKind {
     },
 }
 
-/// A perspective camera, placed by a node and looking down its −Z with +Y
+/// How a camera flattens the world.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(
+    feature = "serde",
+    serde(from = "WireProjection", into = "WireProjection")
+)]
+pub enum Projection {
+    /// Lines of sight meet at the eye.
+    Perspective {
+        /// Vertical field of view, radians.
+        fov_y: f32,
+    },
+    /// Lines of sight are parallel: size does not change with distance.
+    Orthographic {
+        /// Height of the view, world units.
+        height: f32,
+    },
+}
+
+impl Default for Projection {
+    /// A 45° perspective.
+    fn default() -> Self {
+        Projection::Perspective {
+            fov_y: 45.0_f32.to_radians(),
+        }
+    }
+}
+
+impl Projection {
+    /// Half the view's height at `distance` from the eye.
+    pub fn half_height(self, distance: f32) -> f32 {
+        match self {
+            Projection::Perspective { fov_y } => distance * (fov_y * 0.5).tan(),
+            Projection::Orthographic { height } => height * 0.5,
+        }
+    }
+
+    /// Whether lines of sight are parallel.
+    pub fn is_orthographic(self) -> bool {
+        matches!(self, Projection::Orthographic { .. })
+    }
+}
+
+/// On the wire, a camera's `fov_y` or its `height`; `fov_y` when it has both,
+/// and a 45° perspective when it has neither.
+#[cfg(feature = "serde")]
+#[derive(Serialize, Deserialize)]
+struct WireProjection {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    fov_y: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    height: Option<f32>,
+}
+
+#[cfg(feature = "serde")]
+impl From<WireProjection> for Projection {
+    fn from(wire: WireProjection) -> Self {
+        match (wire.fov_y, wire.height) {
+            (Some(fov_y), _) => Projection::Perspective { fov_y },
+            (None, Some(height)) => Projection::Orthographic { height },
+            (None, None) => Projection::default(),
+        }
+    }
+}
+
+#[cfg(feature = "serde")]
+impl From<Projection> for WireProjection {
+    fn from(projection: Projection) -> Self {
+        let (fov_y, height) = match projection {
+            Projection::Perspective { fov_y } => (Some(fov_y), None),
+            Projection::Orthographic { height } => (None, Some(height)),
+        };
+        WireProjection { fov_y, height }
+    }
+}
+
+/// A camera, placed by a node and looking down its −Z with +Y
 /// up. The aspect ratio is the viewport's, not the document's.
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
@@ -893,20 +971,15 @@ pub struct SceneCamera {
         serde(default, skip_serializing_if = "Option::is_none")
     )]
     pub node: Option<usize>,
-    /// Vertical field of view, radians.
-    #[cfg_attr(feature = "serde", serde(default = "default_fov_y"))]
-    pub fov_y: f32,
+    /// What it sees of the world: a `fov_y` or a `height` in a document.
+    #[cfg_attr(feature = "serde", serde(flatten))]
+    pub projection: Projection,
     /// Near plane distance.
     #[cfg_attr(feature = "serde", serde(default = "default_near"))]
     pub near: f32,
     /// Far plane distance.
     #[cfg_attr(feature = "serde", serde(default = "default_far"))]
     pub far: f32,
-}
-
-#[cfg(feature = "serde")]
-fn default_fov_y() -> f32 {
-    SceneCamera::new("").fov_y
 }
 
 #[cfg(feature = "serde")]
@@ -925,7 +998,7 @@ impl SceneCamera {
         SceneCamera {
             name: name.into(),
             node: None,
-            fov_y: 45.0_f32.to_radians(),
+            projection: Projection::default(),
             near: 0.1,
             far: 100.0,
         }
@@ -1707,7 +1780,7 @@ mod document_versions {
     fn a_saved_scene_stamps_its_version_and_abi() {
         let text = serde_json::to_string(&Scene::new("stamped")).expect("serializes");
         assert!(
-            text.contains(r#""version":2"#) && text.contains(r#""abi":1"#),
+            text.contains(r#""version":3"#) && text.contains(r#""abi":1"#),
             "the stamp is on the wire: {text}"
         );
     }

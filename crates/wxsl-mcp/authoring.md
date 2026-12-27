@@ -21,6 +21,11 @@ the end of the frame is the only display transform.
 To change the lit colour itself (fog, a grade), wire `output.surface`'s
 `color` output through those nodes into an `output.fragment` node.
 
+`output.surface` is photoreal. `output.toon`, `output.low_poly`,
+`output.pixel_art`, `output.clay` and `output.graphite` take the same inputs
+and shade in that style. To see every material in one, use `view_set` with
+`surface_style`.
+
 Look before editing: `graph_get` gives every node with its `id` and `def`,
 and the edges. In the starting graph, the `output.surface` node is `15`.
 `nodes_search` finds a node by words in its id or label, and the

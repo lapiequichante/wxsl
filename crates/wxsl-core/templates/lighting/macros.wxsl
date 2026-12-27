@@ -1,3 +1,5 @@
 @macro const wxsl_debug_normals: bool = false;
 @macro const wxsl_receive_shadows: bool = true;
+@macro const wxsl_punctual_lights: bool = true;
+@macro const wxsl_area_lights: bool = true;
 

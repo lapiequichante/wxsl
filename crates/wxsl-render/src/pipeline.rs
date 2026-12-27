@@ -1,6 +1,6 @@
 //! wgpu pipeline caches and adapters for shared pipeline plans.
 
-use crate::graph::{PassBinding, RenderGraph};
+use crate::graph::PassBinding;
 use crate::mesh::{AttributeValues, Vertex};
 use crate::pass::PassState;
 use crate::stats::Stopwatch;
@@ -16,7 +16,6 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::sync::Arc;
 use std::time::Duration;
 use wxsl_core::abi::{self, GBufferPrecision};
-use wxsl_core::lighting::LightingSet;
 use wxsl_core::resources::VertexAttributeBinding;
 
 pub use wxsl_frame::pipeline::{
@@ -91,24 +90,6 @@ impl From<wxsl_frame::pipeline::TargetDesc> for TargetConfig {
 /// Native format for a shared G-buffer precision.
 pub fn gbuffer_format(precision: GBufferPrecision) -> wgpu::TextureFormat {
     wxsl_frame::pipeline::gbuffer_format(precision).to_wgpu()
-}
-
-/// Native G-buffer formats in attachment order.
-pub fn gbuffer_formats(lighting: &LightingSet) -> Vec<wgpu::TextureFormat> {
-    wxsl_frame::pipeline::gbuffer_formats(lighting)
-        .into_iter()
-        .map(WgpuType::to_wgpu)
-        .collect()
-}
-
-/// Reference forward graph, backed by the shared planner.
-pub fn forward_graph(target: TargetConfig) -> RenderGraph {
-    wxsl_frame::pipeline::forward_graph(target.into()).into()
-}
-
-/// Reference deferred graph, backed by the shared planner.
-pub fn deferred_graph(target: TargetConfig, lighting: &LightingSet) -> RenderGraph {
-    wxsl_frame::pipeline::deferred_graph(target.into(), lighting).into()
 }
 
 /// The bind group layouts a material's interface asks for, and the shape
@@ -359,11 +340,6 @@ impl PipelineCache {
         self.built.iter().flatten().count()
     }
 
-    /// Whether nothing is cached.
-    pub fn is_empty(&self) -> bool {
-        self.len() == 0
-    }
-
     /// Forget everything, e.g. because the frame group's layout changed.
     pub fn clear(&mut self) {
         self.ids.clear();
@@ -576,25 +552,19 @@ impl PipelineCache {
         id
     }
 
-    /// Start creating what is queued, on worker threads where the platform
-    /// has them and in place where it has not.
+    /// Create what is queued on worker threads, once those already busy are
+    /// done; where there are none, now.
     pub(crate) fn start(&mut self, device: &wgpu::Device) {
-        if self.queued.is_empty() {
+        if self.queued.is_empty() || self.building.is_some() {
             return;
         }
-        // One batch at a time: a second is rare, and waits for the first.
-        self.finish_building(device);
-        let jobs = std::mem::take(&mut self.queued);
-        let threads = threads(device).min(jobs.len());
+        let threads = threads(device);
         if threads < 2 {
-            for job in &jobs {
-                let watch = Stopwatch::start();
-                self.built[job.id] = Some(job.build(device));
-                self.record_creation(watch.elapsed());
-            }
+            while self.create_one(device) {}
             return;
         }
-        let jobs = Arc::new(jobs);
+        let threads = threads.min(self.queued.len());
+        let jobs = Arc::new(std::mem::take(&mut self.queued));
         let results = work(device, &jobs, threads);
         self.building = Some(Building {
             jobs,
@@ -603,25 +573,59 @@ impl PipelineCache {
         });
     }
 
+    /// [`PipelineCache::start`], except that without worker threads a call
+    /// creates one pipeline: what a frame can afford.
+    pub(crate) fn advance(&mut self, device: &wgpu::Device) {
+        if threads(device) < 2 {
+            self.create_one(device);
+        } else {
+            self.start(device);
+        }
+    }
+
+    /// Create the first queued pipeline here. False when there is none.
+    fn create_one(&mut self, device: &wgpu::Device) -> bool {
+        if self.queued.is_empty() {
+            return false;
+        }
+        let job = self.queued.remove(0);
+        let watch = Stopwatch::start();
+        self.built[job.id] = Some(job.build(device));
+        self.record_creation(watch.elapsed());
+        true
+    }
+
+    /// Whether the pipeline `id` can be drawn with.
+    pub(crate) fn is_built(&self, id: PipelineId) -> bool {
+        self.built.get(id).is_some_and(Option::is_some)
+    }
+
+    /// `(done, total)` of the pipelines being created or queued, or `None`
+    /// when there are none.
+    pub(crate) fn progress(&self) -> Option<(usize, usize)> {
+        let (done, total) = self
+            .building
+            .as_ref()
+            .map_or((0, 0), |building| (building.done, building.jobs.len()));
+        let total = total + self.queued.len();
+        (total > 0).then_some((done, total))
+    }
+
     fn take(&mut self, (id, built, time): (PipelineId, Built, Duration)) {
         self.built[id] = Some(built);
         self.created += 1;
         self.creating += time;
     }
 
-    /// Collect what the workers have finished. `(done, total)` of the batch,
-    /// or `None` when nothing is being created.
-    pub(crate) fn poll(&mut self, device: &wgpu::Device) -> Option<(usize, usize)> {
-        loop {
-            let building = self.building.as_mut()?;
+    /// Collect what the workers have finished.
+    pub(crate) fn poll(&mut self, device: &wgpu::Device) {
+        while let Some(building) = self.building.as_mut() {
             match building.results.try_recv() {
                 Ok(result) => {
                     building.done += 1;
                     self.take(result);
                 }
-                Err(TryRecvError::Empty) => {
-                    return Some((building.done, building.jobs.len()));
-                }
+                Err(TryRecvError::Empty) => return,
                 Err(TryRecvError::Disconnected) => self.finish_building(device),
             }
         }
@@ -648,6 +652,7 @@ impl PipelineCache {
 
     /// Have every pipeline asked for so far.
     pub(crate) fn finish(&mut self, device: &wgpu::Device) {
+        self.finish_building(device);
         self.start(device);
         self.finish_building(device);
     }

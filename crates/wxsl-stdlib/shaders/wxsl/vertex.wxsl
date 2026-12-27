@@ -6,7 +6,7 @@
 
 import package::wxsl::bindings::{
     camera,
-    eye_position,
+    view_direction,
     frame_time,
     instance_normal_matrix,
     instance_row,
@@ -70,7 +70,7 @@ fn vertex_context(input: VertexIn) -> VertexContext {
     out.world_normal = normal;
     out.world_tangent = tangent;
     out.world_bitangent = cross(normal, tangent) * input.tangent.w;
-    out.view_direction = normalize(eye_position() - out.world_position);
+    out.view_direction = view_direction(out.world_position);
     out.uv = input.uv;
     out.time = frame_time();
     return out;
@@ -138,7 +138,7 @@ fn surface_context(vertex: VertexOut) -> SurfaceContext {
     ctx.world_normal = normalize(vertex.world_normal);
     ctx.world_tangent = normalize(vertex.world_tangent);
     ctx.world_bitangent = normalize(vertex.world_bitangent);
-    ctx.view_direction = normalize(eye_position() - vertex.world_position);
+    ctx.view_direction = view_direction(vertex.world_position);
     ctx.uv = vertex.uv;
     ctx.time = frame_time();
     return ctx;

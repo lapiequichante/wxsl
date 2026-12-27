@@ -30,6 +30,7 @@ pub(crate) struct Stage {
     /// The feature set the current material was resolved against.
     pub(crate) material_features: &'static [&'static str],
     pub(crate) material_model: Option<&'static str>,
+    pub(crate) material_styles: Vec<wxsl::core::style::SurfaceStyle>,
     pub(crate) material_macros: &'static [(&'static str, wxsl::core::macros::MacroValue)],
     /// The peel demo's surfaces: the cube graph with the alpha uniform,
     /// on a torus and a sphere that occupy the same space.
@@ -104,8 +105,12 @@ impl DemoMaterial {
         graph: &Graph,
         config: &wxsl::render::material::MaterialConfig,
     ) -> Result<Self, Box<dyn Error>> {
-        let material =
-            wxsl::render::Material::with_config(graph, &wxsl::stdlib::registry(), config)?;
+        let material = wxsl::render::Material::new(
+            graph,
+            &wxsl::stdlib::registry(),
+            config,
+            &wxsl::core::lighting::LightingSet::default(),
+        )?;
         let bindings = demo_bindings(
             &gpu.device,
             &gpu.queue,
@@ -129,7 +134,7 @@ impl Stage {
             serde_json::from_str(include_str!("../../../assets/pbr_cube.wxsl.json"))?;
         scene_graph.validate(&registry)?;
         let material = wxsl::render::Material::from_graph(&scene_graph, &registry)?;
-        let mut renderer = Renderer::new(&gpu.device, wxsl::stdlib_library(), target)?;
+        let mut renderer = Renderer::new(&gpu.device, &gpu.queue, wxsl::stdlib_library(), target)?;
         for effect in [
             wxsl::render::effect::ibl::EQUIRECT_TO_CUBE,
             wxsl::render::effect::ibl::DIFFUSE,
@@ -225,20 +230,22 @@ impl Stage {
         let peel_graph = peel_material_graph(&scene_graph)?;
         // The peeled pair asks for the demo's whole layer budget: transparency is tiered now, and a transparent with no
         // budget is nobody the peel reads.
-        let peel_material = wxsl::render::Material::with_config(
+        let peel_material = wxsl::render::Material::new(
             &peel_graph,
             &registry,
             &wxsl::render::material::MaterialConfig::default()
                 .with_tags(Tags::from_iter([TAG_TRANSPARENT]))
                 .with_shadows(false, false)
                 .with_max_layers(4),
+            &wxsl::core::lighting::LightingSet::default(),
         )?;
-        let plate_material = wxsl::render::Material::with_config(
+        let plate_material = wxsl::render::Material::new(
             &peel_graph,
             &registry,
             &wxsl::render::material::MaterialConfig::default()
                 .with_tags(Tags::from_iter([TAG_TRANSPARENT]))
                 .with_shadows(false, false),
+            &wxsl::core::lighting::LightingSet::default(),
         )?;
         let peel_bindings = demo_bindings(
             &gpu.device,
@@ -318,7 +325,7 @@ impl Stage {
                 .find(|model| model.name == "wxsl.iridescent")
                 .expect("shipped film model"),
         );
-        let film_material = wxsl::render::Material::with_lighting(
+        let film_material = wxsl::render::Material::new(
             &iridescent_graph,
             &registry,
             &wxsl::render::material::MaterialConfig::default().with_model("iridescent"),
@@ -345,7 +352,7 @@ impl Stage {
                 .find(|model| model.name == "wxsl.sheen")
                 .expect("shipped sheen model"),
         );
-        let sheen_material = wxsl::render::Material::with_lighting(
+        let sheen_material = wxsl::render::Material::new(
             &sheen_entry.graph,
             &registry,
             &sheen_entry.config,
@@ -406,14 +413,15 @@ impl Stage {
         let glass_torus = Mesh::new(&gpu.device, "optical torus", &vertices, &indices);
         let grid_config =
             wxsl::render::material::MaterialConfig::default().with_shadows(false, false);
-        let grid_material = wxsl::render::Material::with_config(
+        let grid_material = wxsl::render::Material::new(
             &ibl_grid_material_graph(),
             &registry,
             &grid_config,
+            &wxsl::core::lighting::LightingSet::default(),
         )?;
         let mut grid_bindings = Vec::new();
         for (_, roughness, metallic) in ibl_grid_samples() {
-            let mut bindings = renderer.material_bindings(&gpu.device, &grid_material);
+            let mut bindings = renderer.material_bindings(&grid_material);
             bindings.set("roughness", Value::F32(roughness))?;
             bindings.set("metallic", Value::F32(metallic))?;
             bindings.upload(&gpu.device, &gpu.queue)?;
@@ -449,7 +457,7 @@ impl Stage {
             &wxsl::render::material::MaterialConfig::default().with_shadows(false, false),
         )?;
         let light_textures = lights::light_textures(&gpu)?;
-        renderer.set_light_cookies(&gpu.device, Some(&light_textures.array));
+        renderer.set_light_cookies(Some(&light_textures.array));
         let lights =
             lights::LightStage::new(&gpu, &mut renderer, &light_textures, &texture, &sampler)?;
         Ok(Stage {
@@ -469,6 +477,7 @@ impl Stage {
             sampler,
             material_features: &[],
             material_model: None,
+            material_styles: Vec::new(),
             material_macros: &[],
             peel_material,
             peel_bindings,
@@ -510,6 +519,7 @@ impl Stage {
         if self.material_features == features
             && self.material_model == model
             && self.material_macros == macros
+            && self.material_styles == self.renderer.lighting().styles()
         {
             return Ok(());
         }
@@ -518,7 +528,7 @@ impl Stage {
             pins.set(*name, *value);
         }
         let registry = wxsl::stdlib::registry();
-        let material = wxsl::render::Material::with_lighting(
+        let material = wxsl::render::Material::new(
             &self.scene_graph,
             &registry,
             &wxsl::render::material::MaterialConfig {
@@ -541,6 +551,7 @@ impl Stage {
         self.material_features = features;
         self.material_model = model;
         self.material_macros = macros;
+        self.material_styles = self.renderer.lighting().styles().to_vec();
         Ok(())
     }
 }

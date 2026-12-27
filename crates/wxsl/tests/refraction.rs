@@ -24,15 +24,10 @@ fn optical_effects_compile_without_a_device() {
         effect::refraction::COMPOSE,
         effect::refraction::COMPOSE_DEPTH,
     ] {
-        wxsl::render::variants::EffectRequest::new(
-            effect,
-            &Default::default(),
-            &Default::default(),
-            &[],
-        )
-        .compile(&wxsl::stdlib_library())
-        .1
-        .unwrap();
+        wxsl::render::EffectRequest::new(effect, &Default::default(), &Default::default(), &[])
+            .compile(&wxsl::stdlib_library())
+            .1
+            .unwrap();
     }
 }
 
@@ -41,12 +36,13 @@ fn glass(h: &probe::Harness, ior: f32, tint: [f32; 3]) -> Material {
     let out = graph.add_node("output.surface");
     graph.set_param(out, "ior", Value::F32(ior));
     graph.set_param(out, "base_color", Value::Vec3(tint));
-    Material::with_config(
+    Material::new(
         &graph,
         &h.registry,
         &MaterialConfig::default()
             .with_shadows(false, false)
             .with_tags(Tags::from_iter(["refractive"])),
+        &wxsl::core::lighting::LightingSet::default(),
     )
     .unwrap()
 }
@@ -59,12 +55,13 @@ fn sheet(h: &probe::Harness, tint: [f32; 3], transmission: f32, thickness: f32) 
     graph.set_param(out, "base_color", Value::Vec3(tint));
     graph.set_param(out, "transmission", Value::F32(transmission));
     graph.set_param(out, "thickness", Value::F32(thickness));
-    Material::with_config(
+    Material::new(
         &graph,
         &h.registry,
         &MaterialConfig::default()
             .with_shadows(false, false)
             .with_tags(Tags::from_iter(["refractive"])),
+        &wxsl::core::lighting::LightingSet::default(),
     )
     .unwrap()
 }
@@ -149,15 +146,7 @@ fn render(h: &mut probe::Harness, draws: &DrawList<'_>) -> Vec<u8> {
         ..Default::default()
     };
     h.renderer
-        .render(
-            &h.gpu.device,
-            &h.gpu.queue,
-            &RenderRequest {
-                view: h.target.view(),
-                environment: &env,
-                draws,
-            },
-        )
+        .render(&RenderRequest::new(h.target.view(), &env, draws))
         .unwrap();
     h.gpu.wait();
     h.target.read_rgba8(&h.gpu.device, &h.gpu.queue)
@@ -326,22 +315,14 @@ fn a_torus_and_a_sphere_need_three_crossings_six_interfaces() {
 
 #[test]
 fn peeled_torus_normals_alternate_entry_exit_on_all_four_interfaces() {
-    use wxsl::render::effect::{
-        Effect, EffectInput, EffectInputKind, EffectKind, EffectParameter, EffectShader,
-    };
+    use wxsl::render::effect::{Effect, EffectInput, EffectKind, EffectParameter, EffectShader};
     let Some(gpu) = probe::gpu() else { return };
     let mut h = probe::Harness::new(gpu);
     setup_count(&mut h, 2);
     let torus = Mesh::torus(&h.gpu.device, 1.15, 0.38);
     let clear = glass(&h, 1.5, [1.0; 3]);
     let draws = std::iter::once(DrawItem::new(&torus, &clear)).collect();
-    h.renderer.add_effect(Effect {
-        id: "test.optical_facing", label: "facing", description: "Measure interface orientation", kind: EffectKind::Screen { vertex_entry: "vertex", fragment_entry: "fragment" },
-        inputs: &[EffectInput { name: "image", kind: EffectInputKind::Image, description: "normal/depth array", history: 0 }], outputs: &[],
-        parameters: &[EffectParameter { name: "layer", default: Value::U32(0) }],
-        shader: EffectShader::Source { path: "test::optical_facing", wxsl: "import package::wxsl::bindings::{camera};\n@group(3) @binding(0) var image: texture_2d_array<f32>;\n@vertex fn vertex(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f { return vec4f(f32(i32(i & 1u) * 4 - 1), f32(i32(i >> 1u) * 4 - 1), 0.0, 1.0); }\n@fragment fn fragment(@builtin(position) p: vec4f) -> @location(0) vec4f { let n = textureLoad(image, vec2i(p.xy), i32(params.layer), 0); if dot(n.xyz, n.xyz) < 0.5 { return vec4f(0.5, 0.5, 0.5, 1.0); } let uv = p.xy / vec2f(textureDimensions(image)); let h = camera.inverse_view_proj * vec4f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, n.w, 1.0); let facing = dot(n.xyz, normalize(camera.position.xyz - h.xyz / h.w)); return select(vec4f(0.0, 1.0, 0.0, 1.0), vec4f(1.0, 0.0, 0.0, 1.0), (facing > 0.0)); }" },
-        downlevel: wxsl::render::effect::Downlevel::Portable,
-    });
+    h.renderer.add_effect(Effect::new("test.optical_facing", EffectKind::Screen { vertex_entry: "vertex", fragment_entry: "fragment" }, EffectShader::Source { path: "test::optical_facing", wxsl: "import package::wxsl::bindings::{camera};\n@group(3) @binding(0) var image: texture_2d_array<f32>;\n@vertex fn vertex(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f { return vec4f(f32(i32(i & 1u) * 4 - 1), f32(i32(i >> 1u) * 4 - 1), 0.0, 1.0); }\n@fragment fn fragment(@builtin(position) p: vec4f) -> @location(0) vec4f { let n = textureLoad(image, vec2i(p.xy), i32(params.layer), 0); if dot(n.xyz, n.xyz) < 0.5 { return vec4f(0.5, 0.5, 0.5, 1.0); } let uv = p.xy / vec2f(textureDimensions(image)); let h = camera.inverse_view_proj * vec4f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, n.w, 1.0); let facing = dot(n.xyz, normalize(camera.position.xyz - h.xyz / h.w)); return select(vec4f(0.0, 1.0, 0.0, 1.0), vec4f(1.0, 0.0, 0.0, 1.0), (facing > 0.0)); }" }).label("facing").description("Measure interface orientation").inputs(const { &[EffectInput::image("image", "normal/depth array")] }).parameters(const { &[EffectParameter::new("layer", Value::U32(0))] }));
     let mut graph = h.renderer.render_graph().clone();
     let normals = graph.resource_by_label("optical normals").unwrap();
     let tone = graph

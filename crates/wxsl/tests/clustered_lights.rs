@@ -80,6 +80,7 @@ impl Scene {
         let target = OffscreenTarget::new(&gpu.device, SIZE, SIZE);
         let renderer = Renderer::new(
             &gpu.device,
+            &gpu.queue,
             wxsl::stdlib_library(),
             TargetConfig::new(SIZE, SIZE, target.format()),
         )
@@ -87,10 +88,11 @@ impl Scene {
         let ground = Mesh::plane(&gpu.device, 8.0);
         let mut graph = Graph::new("lattice receiver");
         graph.add_node(abi::SURFACE_OUTPUT_ID);
-        let material = Material::with_config(
+        let material = Material::new(
             &graph,
             &wxsl::stdlib::registry(),
             &MaterialConfig::default(),
+            &wxsl::core::lighting::LightingSet::default(),
         )
         .expect("the graph compiles");
         Scene {
@@ -108,15 +110,7 @@ impl Scene {
                 .into_iter()
                 .collect();
         self.renderer
-            .render(
-                &self.gpu.device,
-                &self.gpu.queue,
-                &RenderRequest {
-                    view: self.target.view(),
-                    environment,
-                    draws: &draws,
-                },
-            )
+            .render(&RenderRequest::new(self.target.view(), environment, &draws))
             .expect("the frame renders");
         self.gpu.wait();
         self.target.read_rgba8(&self.gpu.device, &self.gpu.queue)
@@ -253,9 +247,7 @@ fn profiled_spots_match_between_grid_and_uniform() {
         dimension: Some(wgpu::TextureViewDimension::D2Array),
         ..Default::default()
     });
-    scene
-        .renderer
-        .set_light_cookies(&scene.gpu.device, Some(&view));
+    scene.renderer.set_light_cookies(Some(&view));
     for pipeline in [StockPipeline::Forward, StockPipeline::Deferred] {
         scene.renderer.set_pipeline(pipeline);
         for profiled in [false, true] {

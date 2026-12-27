@@ -34,6 +34,7 @@ fn a_stream_turns_from_its_start_colour_to_its_end_colour_and_dies_without_a_rat
     let target = OffscreenTarget::new(&gpu.device, size, size);
     let mut renderer = Renderer::new(
         &gpu.device,
+        &gpu.queue,
         wxsl::stdlib_library(),
         TargetConfig::new(size, size, target.format()),
     )

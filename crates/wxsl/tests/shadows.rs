@@ -22,7 +22,7 @@ use wxsl::core::graph::{Graph, Node};
 use wxsl::core::node::{NodeRegistry, Value, ValueType};
 use wxsl::render::gpu::{GpuContext, OffscreenTarget};
 use wxsl::render::material::{Material, MaterialConfig};
-use wxsl::render::pipeline::StockPipeline;
+use wxsl::render::StockPipeline;
 use wxsl::render::{
     Camera, DrawItem, DrawList, Environment, Light, Mesh, RenderRequest, Renderer, TargetConfig,
 };
@@ -172,6 +172,7 @@ impl Scene {
         let target = OffscreenTarget::new(&gpu.device, SIZE, SIZE);
         let renderer = Renderer::new(
             &gpu.device,
+            &gpu.queue,
             wxsl::stdlib_library(),
             TargetConfig::new(SIZE, SIZE, target.format()),
         )
@@ -189,7 +190,13 @@ impl Scene {
     }
 
     fn material(&self, graph: &Graph, options: &MaterialConfig) -> Material {
-        Material::with_config(graph, &self.registry, options).expect("the graph compiles")
+        Material::new(
+            graph,
+            &self.registry,
+            options,
+            &wxsl::core::lighting::LightingSet::default(),
+        )
+        .expect("the graph compiles")
     }
 
     /// Draw the ground with `ground` and the floating quad with `caster`,
@@ -227,15 +234,7 @@ impl Scene {
         }
         let draws: DrawList<'_> = items.into_iter().collect();
         self.renderer
-            .render(
-                &self.gpu.device,
-                &self.gpu.queue,
-                &RenderRequest {
-                    view: self.target.view(),
-                    environment,
-                    draws: &draws,
-                },
-            )
+            .render(&RenderRequest::new(self.target.view(), environment, &draws))
             .expect("the frame renders");
         self.gpu.wait();
         self.target.read_rgba8(&self.gpu.device, &self.gpu.queue)
@@ -246,15 +245,7 @@ impl Scene {
     fn render_items(&mut self, environment: &Environment, items: Vec<DrawItem<'_>>) -> Vec<u8> {
         let draws: DrawList<'_> = items.into_iter().collect();
         self.renderer
-            .render(
-                &self.gpu.device,
-                &self.gpu.queue,
-                &RenderRequest {
-                    view: self.target.view(),
-                    environment,
-                    draws: &draws,
-                },
-            )
+            .render(&RenderRequest::new(self.target.view(), environment, &draws))
             .expect("the frame renders");
         self.gpu.wait();
         self.target.read_rgba8(&self.gpu.device, &self.gpu.queue)
@@ -538,6 +529,7 @@ fn point_shadow_has_no_lit_gap_at_a_cube_face_edge() {
     scene.target = OffscreenTarget::new(&scene.gpu.device, size, size);
     scene.renderer = Renderer::new(
         &scene.gpu.device,
+        &scene.gpu.queue,
         wxsl::stdlib_library(),
         TargetConfig::new(size, size, scene.target.format()),
     )
@@ -561,15 +553,11 @@ fn point_shadow_has_no_lit_gap_at_a_cube_face_edge() {
         .collect();
         scene
             .renderer
-            .render(
-                &scene.gpu.device,
-                &scene.gpu.queue,
-                &RenderRequest {
-                    view: scene.target.view(),
-                    environment,
-                    draws: &draws,
-                },
-            )
+            .render(&RenderRequest::new(
+                scene.target.view(),
+                environment,
+                &draws,
+            ))
             .unwrap();
         scene.gpu.wait();
         scene.target.read_rgba8(&scene.gpu.device, &scene.gpu.queue)
@@ -690,9 +678,8 @@ fn a_disc_light_lights_like_its_point_from_one_side_within_its_range() {
             model: Some(model.to_string()),
             ..MaterialConfig::default()
         };
-        let ground =
-            Material::with_lighting(&graph, &scene.registry, &config, scene.renderer.lighting())
-                .expect("the graph compiles");
+        let ground = Material::new(&graph, &scene.registry, &config, scene.renderer.lighting())
+            .expect("the graph compiles");
         for pipeline in [StockPipeline::Forward, StockPipeline::Deferred] {
             scene.renderer.set_pipeline(pipeline);
             let mut env = lit(false);
@@ -965,9 +952,7 @@ fn spotlight_cone_cookie_and_shadow_agree_on_both_paths() {
         },
         cookie.size(),
     );
-    scene
-        .renderer
-        .set_light_cookies(&scene.gpu.device, Some(&view));
+    scene.renderer.set_light_cookies(Some(&view));
     for pipeline in [StockPipeline::Forward, StockPipeline::Deferred] {
         scene.renderer.set_pipeline(pipeline);
         let open = scene.render(&env, &ground, None);
@@ -995,7 +980,7 @@ fn spotlight_cone_cookie_and_shadow_agree_on_both_paths() {
             brightness(&ambient, outside),
             "outside cone is unlit"
         );
-        let misses = scene.renderer.cache_stats().misses;
+        let misses = scene.renderer.compile_stats().variants;
         let pipelines = scene.renderer.pipeline_count();
         scene.gpu.queue.write_texture(
             cookie.as_image_copy(),
@@ -1012,7 +997,7 @@ fn spotlight_cone_cookie_and_shadow_agree_on_both_paths() {
             black_image, ambient,
             "all-black cookie masks the whole spot"
         );
-        assert_eq!(scene.renderer.cache_stats().misses, misses);
+        assert_eq!(scene.renderer.compile_stats().variants, misses);
         assert_eq!(scene.renderer.pipeline_count(), pipelines);
         // Restore the mask for the next pipeline.
         scene.gpu.queue.write_texture(
@@ -1191,14 +1176,13 @@ fn a_material_that_receives_no_shadow_does_not_compile_the_lookup() {
         receiving.wxsl(abi::MaterialStage::FORWARD_LIT),
         ignoring.wxsl(abi::MaterialStage::FORWARD_LIT)
     );
-    let device = &scene.gpu.device;
     let with_lookup = scene
         .renderer
-        .material_wgsl_for(device, &receiving, abi::MaterialStage::FORWARD_LIT)
+        .material_wgsl_for(&receiving, abi::MaterialStage::FORWARD_LIT)
         .expect("the material compiles");
     let without = scene
         .renderer
-        .material_wgsl_for(device, &ignoring, abi::MaterialStage::FORWARD_LIT)
+        .material_wgsl_for(&ignoring, abi::MaterialStage::FORWARD_LIT)
         .expect("the material compiles");
     assert!(with_lookup.contains(abi::SHADOW_FACTOR_FN));
     assert!(
@@ -1364,15 +1348,7 @@ fn a_caster_outside_the_cameras_view_is_culled_from_it_and_still_casts() {
             .collect();
         scene
             .renderer
-            .render(
-                &scene.gpu.device,
-                &scene.gpu.queue,
-                &RenderRequest {
-                    view: scene.target.view(),
-                    environment: &lit(true),
-                    draws: &draws,
-                },
-            )
+            .render(&RenderRequest::new(scene.target.view(), &lit(true), &draws))
             .expect("the frame renders");
         scene.gpu.wait();
         let (mut camera_draws, mut shadow_draws) = (0, 0);

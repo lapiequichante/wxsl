@@ -302,7 +302,7 @@ impl Editor {
         count
     }
 
-    fn poll_shaders(&mut self, device: &wgpu::Device) {
+    fn poll_shaders(&mut self) {
         let Some(watch) = self.watch.as_mut() else {
             return;
         };
@@ -317,7 +317,6 @@ impl Editor {
             .unwrap_or_default();
         let count = changes.len();
         let landed = self.preview.reload(
-            device,
             changes
                 .into_iter()
                 .map(|change| (change.module, change.source)),
@@ -378,7 +377,7 @@ impl Editor {
         // asks of the material is checked against the library with the
         // module in it, so a graph already using the node cannot be
         // broken by the save.
-        if !self.preview.reload(device, [(path.clone(), source)]) {
+        if !self.preview.reload([(path.clone(), source)]) {
             let errors = self.preview.reload_errors().join("\n");
             self.message = "the function breaks the graph · see problems".to_string();
             self.functions
@@ -579,6 +578,10 @@ impl Editor {
                         .iter()
                         .filter(|(_, available)| *available)
                         .map(|(view, _)| view.label().to_string())
+                        .collect(),
+                    surface_style: style_label(self.preview.surface_style()).to_string(),
+                    surface_styles: surface_styles()
+                        .map(|name| style_label(name).to_string())
                         .collect(),
                     stepping: self.preview.stepping().map(|view| StepSummary {
                         passes: view.passes,
@@ -821,7 +824,7 @@ impl Editor {
 
         if time >= self.next_poll {
             self.next_poll = time + 0.5;
-            self.poll_shaders(device);
+            self.poll_shaders();
         }
         self.sync(device, queue);
         if let Some(at) = self.probe_request.take() {
@@ -841,7 +844,7 @@ impl Editor {
                     .scene
                     .environment(viewport.width() / viewport.height(), time as f32);
                 self.preview
-                    .render_scene(device, queue, &resources.draw_list(), &environment)?;
+                    .render_scene(&resources.draw_list(), &environment)?;
             }
             _ => {
                 self.preview
@@ -944,13 +947,21 @@ impl Editor {
     /// describe the latest edit.
     pub fn sync(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
         if let Some(pipeline) = self.pending_pipeline.take() {
-            self.choose_pipeline(device, pipeline);
+            self.choose_pipeline(pipeline);
         }
         if self.dirty {
             let macros = self.graph.macros().clone();
             self.preview
                 .rebuild(device, &self.graph, &self.registry, &macros);
             self.dirty = false;
+        }
+        // A style or a route the preview just enabled: what was compiled
+        // against the set before it no longer draws.
+        if self.preview.take_relit() {
+            let macros = self.graph.macros().clone();
+            self.preview
+                .rebuild(device, &self.graph, &self.registry, &macros);
+            self.scene.retint_materials();
         }
         // The pipeline canvas's compile-on-edit loop: an edit last frame —
         // or the canvas having just been opened — compiles here, against
@@ -1494,16 +1505,16 @@ impl Editor {
             }
         }
         if requests.use_document {
-            self.choose_pipeline(device, None);
+            self.choose_pipeline(None);
         }
         if let Some(pipeline) = requests.pipeline {
-            self.choose_pipeline(device, Some(pipeline));
+            self.choose_pipeline(Some(pipeline));
         }
         if let Some(step) = requests.step {
             let _ = self.step(step);
         }
         if let Some(compare) = requests.compare {
-            match self.preview.set_compare(device, compare) {
+            match self.preview.set_compare(compare) {
                 Ok(()) => {
                     self.message = match compare {
                         Some(pipeline) => format!("A/B: B is {pipeline}"),
@@ -1518,6 +1529,9 @@ impl Editor {
         }
         if let Some(view) = requests.debug_view {
             let _ = self.show_debug_view(view);
+        }
+        if let Some(style) = requests.surface_style {
+            let _ = self.show_surface_style(style);
         }
         if let Some(mesh) = requests.mesh {
             self.preview.set_mesh(device, mesh);
@@ -1579,7 +1593,7 @@ impl Editor {
 impl Editor {
     /// Preview through a stock pipeline, or with `None` through the
     /// pipeline canvas's document.
-    fn choose_pipeline(&mut self, device: &wgpu::Device, pipeline: Option<StockPipeline>) {
+    fn choose_pipeline(&mut self, pipeline: Option<StockPipeline>) {
         let Some(pipeline) = pipeline else {
             self.material_uses_document = true;
             self.pipeline
@@ -1602,7 +1616,7 @@ impl Editor {
         if stage == Some(unshown) {
             let _ = self.show_debug_view(DebugChoice::Shaded);
         }
-        self.preview.set_pipeline(device, pipeline);
+        self.preview.set_pipeline(pipeline);
         self.message = match self.preview.swap_progress() {
             Some(progress) => format!("pipeline: {pipeline} ({progress})"),
             None => format!("pipeline: {pipeline}"),
@@ -1645,6 +1659,16 @@ impl Editor {
         result
     }
 
+    /// Draw every surface in `style`, or each in its own.
+    fn show_surface_style(&mut self, style: &'static str) -> Result<(), String> {
+        let result = self.preview.set_surface_style(style);
+        self.message = match &result {
+            Ok(()) => format!("style: {}", style_label(style)),
+            Err(error) => error.clone(),
+        };
+        result
+    }
+
     /// Start, move or stop pass stepping, saying where it landed.
     fn step(&mut self, step: StepRequest) -> Result<(), RenderError> {
         let result = match step {
@@ -1678,6 +1702,17 @@ pub(crate) enum StepRequest {
     Stop,
 }
 
+/// The styles the view menu and `set_surface_style` offer.
+pub(crate) fn surface_styles() -> impl Iterator<Item = &'static str> {
+    let styles = wxsl_core::style::STYLES.iter().map(|style| style.name);
+    [wxsl_core::style::PHOTOREAL].into_iter().chain(styles)
+}
+
+/// A style's name without its package.
+pub(crate) fn style_label(name: &str) -> &str {
+    name.rsplit('.').next().unwrap_or(name)
+}
+
 /// What one frame's widgets asked the editor to do.
 ///
 /// Collected rather than applied in place, because a widget deep in a panel
@@ -1691,6 +1726,8 @@ pub(crate) struct Requests {
     pub(crate) use_document: bool,
     /// Show this debug view.
     pub(crate) debug_view: Option<DebugChoice>,
+    /// Draw every surface in this style.
+    pub(crate) surface_style: Option<&'static str>,
     /// Put the A/B split up with this B-side pipeline, or take it down.
     pub(crate) compare: Option<Option<StockPipeline>>,
     /// Move the A/B split's edge to this fraction of the preview's width.

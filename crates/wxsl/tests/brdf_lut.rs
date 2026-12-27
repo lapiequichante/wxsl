@@ -1,26 +1,20 @@
 //! Environment BRDF selection: independent hemisphere integration, runtime
 //! switching and equality of compute and fragment bakes for every model.
 use glam::Vec3;
-use wxsl::render::effect::{ibl::BrdfLut, Downlevel, Effect, EffectKind, EffectShader};
+use wxsl::render::effect::{ibl::BrdfLut, Effect, EffectKind, EffectShader};
 use wxsl::render::{
     Attachment, DrawList, GpuContext, OffscreenTarget, PassDesc, RenderGraph, Renderer,
     TargetConfig,
 };
 mod probe;
 const SIZE: u32 = 64;
-const VIEW: Effect = Effect {
-    id: "test.brdf_view",
-    label: "BRDF view",
-    description: "Inspect the renderer's BRDF table",
-    kind: EffectKind::Screen {
+const VIEW: Effect = Effect::new(
+    "test.brdf_view",
+    EffectKind::Screen {
         vertex_entry: "vs",
         fragment_entry: "fs",
     },
-    inputs: &[],
-    outputs: &[],
-    parameters: &[],
-    downlevel: Downlevel::Portable,
-    shader: EffectShader::Source {
+    EffectShader::Source {
         path: "package::test::brdf_view",
         wxsl: r#"
 import package::wxsl::bindings::environment_brdf;
@@ -32,7 +26,9 @@ import package::wxsl::bindings::environment_brdf;
 }
 "#,
     },
-};
+)
+.label("BRDF view")
+.description("Inspect the renderer's BRDF table");
 
 // Uniform solid-angle quadrature over light directions, independent of the
 // bake's GGX half-vector importance sampling and its Jacobian.
@@ -70,6 +66,7 @@ fn images(gpu: &GpuContext) -> Vec<Vec<u8>> {
     let target = OffscreenTarget::new(&gpu.device, SIZE, SIZE);
     let mut renderer = Renderer::new(
         &gpu.device,
+        &gpu.queue,
         wxsl::stdlib_library(),
         TargetConfig::new(SIZE, SIZE, target.format()),
     )

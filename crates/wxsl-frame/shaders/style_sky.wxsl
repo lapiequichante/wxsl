@@ -6,6 +6,7 @@
 //! of light one flat band covers. Zero leaves either out.
 
 import package::color::luminance::luminance;
+import package::lighting::styles::graphite::graphite_stroke;
 import package::wxsl::bindings::{point_sampler, camera, scene, environment_lut_sampler};
 
 @group(3) @binding(0) var color_image: texture_2d<f32>;
@@ -81,5 +82,12 @@ fn style_sky_fs(@builtin(position) position: vec4f) -> @location(0) vec4f {
     }
     let depth = textureSampleLevel(depth_image, point_sampler, uv, 0.0).x;
     let behind = textureLoad(color_image, vec2i(position.xy), 0);
+    if params.graphite > 0.0 && depth >= 1.0 {
+        // Keep the sky light enough to see the pencil, even at night.
+        let pencil = graphite_stroke(position.xy, vec2f(0.966, -0.259));
+        let paper = mix(0.35, 1.65, level / (level + 0.4));
+        let pressure = mix(0.74, 0.38, saturate(level));
+        light = vec3f(paper * (1.0 - pencil * pressure * saturate(params.graphite)));
+    }
     return select(behind, vec4f(light, 1.0), depth >= 1.0);
 }

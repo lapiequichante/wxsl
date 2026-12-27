@@ -263,7 +263,7 @@ impl Emitter<'_> {
                             &crate::lighting::Dispatch::Direct(
                                 *self.options.material.lighting.model(),
                             ),
-                            self.options.material.lighting.set().styles(),
+                            self.options.material.lighting.styles(),
                             self.options.material.lighting.features(),
                             // This module declares the macros in effect itself;
                             // a second declaration would not compile.
@@ -297,7 +297,7 @@ impl Emitter<'_> {
                             &crate::lighting::Dispatch::Direct(
                                 *self.options.material.lighting.model(),
                             ),
-                            self.options.material.lighting.set().styles(),
+                            self.options.material.lighting.styles(),
                             self.options.material.lighting.features(),
                             false,
                         );
@@ -896,15 +896,12 @@ impl Emitter<'_> {
             for (field, expr) in &surface.inputs {
                 let _ = writeln!(out, "    surface.{field} = {expr};");
             }
-            // The frame's style has the last word on the surface.
-            out.push_str(&crate::style::switch(
-                options.material.lighting.set().styles(),
-                |style| {
-                    style
-                        .surface
-                        .map(|hook| format!("return {hook}(surface, {});", abi::CONTEXT_VAR))
-                },
-            ));
+            // The surface's style has the last word on the surface.
+            out.push_str(&options.material.lighting.styles().switch(|style| {
+                style
+                    .surface
+                    .map(|hook| format!("return {hook}(surface, {});", abi::CONTEXT_VAR))
+            }));
             out.push_str("    return surface;\n}\n");
         }
 

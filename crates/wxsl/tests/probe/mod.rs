@@ -164,6 +164,7 @@ impl Harness {
         let target = OffscreenTarget::new(&gpu.device, SIZE, SIZE);
         let mut renderer = Renderer::new(
             &gpu.device,
+            &gpu.queue,
             wxsl::stdlib_library(),
             TargetConfig::new(SIZE, SIZE, target.format()),
         )
@@ -186,7 +187,7 @@ impl Harness {
     }
 
     pub fn bindings(&mut self, material: &Material) -> MaterialBindings {
-        self.renderer.material_bindings(&self.gpu.device, material)
+        self.renderer.material_bindings(material)
     }
 
     /// Draw one plane with this material and read the centre pixel.
@@ -244,15 +245,7 @@ pub fn render_list_in(
     environment: &Environment,
 ) -> Result<Vec<u8>, wxsl::render::RenderError> {
     let scope = gpu.device.push_error_scope(wgpu::ErrorFilter::Validation);
-    let result = renderer.render(
-        &gpu.device,
-        &gpu.queue,
-        &RenderRequest {
-            view: target.view(),
-            environment,
-            draws,
-        },
-    );
+    let result = renderer.render(&RenderRequest::new(target.view(), environment, draws));
     gpu.wait();
     let validation = pollster::block_on(scope.pop());
     let image = match (result, validation) {

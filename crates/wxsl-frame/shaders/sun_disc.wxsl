@@ -12,7 +12,7 @@
 //! the scene's exposure and environment scale, as the background is, and
 //! added onto the target (an additive pass).
 
-import package::wxsl::bindings::{camera, scene, point_sampler};
+import package::wxsl::bindings::{camera, scene, point_sampler, sight};
 
 @group(3) @binding(0) var depth_image: texture_2d<f32>;
 
@@ -30,7 +30,7 @@ fn fragment(@builtin(position) position: vec4f) -> @location(0) vec4f {
     let uv = position.xy / size;
     let ndc = vec4f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 1.0, 1.0);
     let far = camera.inverse_view_proj * ndc;
-    let view = normalize(far.xyz / far.w - camera.position);
+    let view = sight(far.xyz / far.w);
     let angle = acos(clamp(dot(view, normalize(params.direction.xyz)), -1.0, 1.0));
     // Keep the whole disc evaluation uniform. On Metal, an early return
     // for occluded pixels can invalidate fwidth in neighbouring sky

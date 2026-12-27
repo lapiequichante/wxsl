@@ -1,25 +1,25 @@
 //! Glare: what a camera's lens adds to the bright parts of the frame
 //! beyond the bloom's soft glow.
 //!
-//! A [`Star`](crate::effect::glare::Star) is diffraction on the aperture: thin rays through each
+//! A [`Star`] is diffraction on the aperture: thin rays through each
 //! highlight, the same pattern for every light, a brighter one showing
 //! more of its faint rays and showing them longer; or, for an anamorphic
-//! lens, one long horizontal streak. A [`Flare`](crate::effect::glare::Flare) is light reflected
+//! lens, one long horizontal streak. A [`Flare`] is light reflected
 //! between the lens' surfaces: ghosts of each highlight on the line
 //! through the image centre and, for one light whose direction is known
 //! (the sun), a flare drawn from its place on screen, hidden as the scene
-//! hides it. [`append`](crate::effect::glare::append) adds either or both onto the frame, after the
+//! hides it. [`append`] adds either or both onto the frame, after the
 //! bloom and before the display transform.
 //!
-//! Both are drawn from the frame's own highlights, [`EXTRACT`](crate::effect::glare::EXTRACT)ed at half
+//! Both are drawn from the frame's own highlights, [`EXTRACT`]ed at half
 //! resolution with a plain average: the bloom's pyramid weighs a single
 //! bright texel down so that it neither flickers nor glows square, which
 //! would take from the glare the small, intense lights it is for.
-//! [`CELLS`](crate::effect::glare::CELLS) gathers them per cell of a grid, and [`STARBURST`](crate::effect::glare::STARBURST) draws a
-//! sprite of rays from each cell with light enough. [`STREAK`](crate::effect::glare::STREAK) blurs
+//! [`CELLS`] gathers them per cell of a grid, and [`STARBURST`] draws a
+//! sprite of rays from each cell with light enough. [`STREAK`] blurs
 //! along one direction (an anamorphic streak, a side of a hexagon),
-//! [`GHOSTS`](crate::effect::glare::GHOSTS) mirrors the highlights about the centre, [`FLARE`](crate::effect::glare::FLARE) draws a
-//! known light's flare, and [`ADD`](crate::effect::glare::ADD) adds a glare onto the frame.
+//! [`GHOSTS`] mirrors the highlights about the centre, [`FLARE`] draws a
+//! known light's flare, and [`ADD`] adds a glare onto the frame.
 
 use super::{
     Downlevel, Effect, EffectInput, EffectInputKind, EffectKind, EffectParameter, EffectShader,

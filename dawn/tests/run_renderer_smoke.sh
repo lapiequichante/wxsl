@@ -30,6 +30,8 @@ cargo run -p wxsl-ffi --example bake_docs -- --out target/dawn-assets/shadow-atl
 target/dawn-render/pbr_cube_cpp --headless --assets target/dawn-assets/shadow-atlas \
     --out target/dawn-images/shadow-atlas --verify
 cargo run -p wxsl-ffi --example bake_docs -- --out target/dawn-assets/refraction \
-    --refraction --reference --width 320 --height 240
+    --refraction --reference --width 320 --height 240 \
+    --hdri resources/hdri/lakeside_sunrise_1k.hdr
 target/dawn-render/pbr_cube_cpp --headless --assets target/dawn-assets/refraction \
-    --out target/dawn-images/refraction --verify
+    --out target/dawn-images/refraction --verify \
+    --hdri resources/hdri/lakeside_sunrise_1k.hdr

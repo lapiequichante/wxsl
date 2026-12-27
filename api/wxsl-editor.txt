@@ -36,6 +36,8 @@ pub wxsl_editor::Answer::View::debug_views: alloc::vec::Vec<alloc::string::Strin
 pub wxsl_editor::Answer::View::mode: wxsl_editor::CanvasMode
 pub wxsl_editor::Answer::View::pipeline: alloc::string::String
 pub wxsl_editor::Answer::View::stepping: core::option::Option<wxsl_editor::StepSummary>
+pub wxsl_editor::Answer::View::surface_style: alloc::string::String
+pub wxsl_editor::Answer::View::surface_styles: alloc::vec::Vec<alloc::string::String>
 impl core::clone::Clone for wxsl_editor::Answer
 pub fn wxsl_editor::Answer::clone(&self) -> Self
 impl core::cmp::PartialEq for wxsl_editor::Answer
@@ -178,6 +180,8 @@ pub wxsl_editor::Command::SetSetting::document: wxsl_editor::Document
 pub wxsl_editor::Command::SetSetting::name: alloc::string::String
 pub wxsl_editor::Command::SetSetting::node: wxsl_core::graph::NodeId
 pub wxsl_editor::Command::SetSetting::value: alloc::string::String
+pub wxsl_editor::Command::SetSurfaceStyle
+pub wxsl_editor::Command::SetSurfaceStyle::style: alloc::string::String
 pub wxsl_editor::Command::SetTransform
 pub wxsl_editor::Command::SetTransform::instance: usize
 pub wxsl_editor::Command::SetTransform::transform: [f32; 16]
@@ -222,6 +226,7 @@ pub wxsl_editor::CommandError::NoSuchMaterial(usize)
 pub wxsl_editor::CommandError::NoSuchNode(wxsl_core::graph::NodeId)
 pub wxsl_editor::CommandError::NoSuchPipeline(alloc::string::String)
 pub wxsl_editor::CommandError::NoSuchResource(alloc::string::String)
+pub wxsl_editor::CommandError::NoSuchSurfaceStyle(alloc::string::String)
 pub wxsl_editor::CommandError::NotConnected(wxsl_core::graph::SocketRef)
 pub wxsl_editor::CommandError::NothingToRedo
 pub wxsl_editor::CommandError::NothingToUndo
@@ -692,30 +697,33 @@ pub fn wxsl_editor::Preview::pipeline(&self) -> wxsl_frame::pipeline::StockPipel
 pub fn wxsl_editor::Preview::pipeline_config(&self) -> &wxsl_frame::pipeline::PipelineConfig
 pub fn wxsl_editor::Preview::read_rgba8(&self, &wgpu::api::device::Device, &wgpu::api::queue::Queue) -> alloc::vec::Vec<u8>
 pub fn wxsl_editor::Preview::rebuild(&mut self, &wgpu::api::device::Device, &wxsl_core::graph::Graph, &wxsl_core::node::NodeRegistry, &wxsl_core::macros::MacroSet)
-pub fn wxsl_editor::Preview::reload(&mut self, &wgpu::api::device::Device, impl core::iter::traits::collect::IntoIterator<Item = (alloc::string::String, alloc::string::String)>) -> bool
+pub fn wxsl_editor::Preview::reload(&mut self, impl core::iter::traits::collect::IntoIterator<Item = (alloc::string::String, alloc::string::String)>) -> bool
 pub fn wxsl_editor::Preview::reload_errors(&self) -> &[alloc::string::String]
 pub fn wxsl_editor::Preview::render(&mut self, &wgpu::api::device::Device, &wgpu::api::queue::Queue, f32, f32) -> core::result::Result<(), wxsl_render::error::RenderError>
 pub fn wxsl_editor::Preview::render_graph(&self) -> &wxsl_render::graph::RenderGraph
 pub fn wxsl_editor::Preview::reset_runs(&mut self)
 pub fn wxsl_editor::Preview::restore_stock(&mut self)
 pub fn wxsl_editor::Preview::runs_document(&self) -> bool
-pub fn wxsl_editor::Preview::set_compare(&mut self, &wgpu::api::device::Device, core::option::Option<wxsl_frame::pipeline::StockPipeline>) -> core::result::Result<(), wxsl_render::error::RenderError>
+pub fn wxsl_editor::Preview::set_compare(&mut self, core::option::Option<wxsl_frame::pipeline::StockPipeline>) -> core::result::Result<(), wxsl_render::error::RenderError>
 pub fn wxsl_editor::Preview::set_debug_view(&mut self, i32)
 pub fn wxsl_editor::Preview::set_features(&mut self, &[&str]) -> core::result::Result<(), wxsl_render::error::RenderError>
 pub fn wxsl_editor::Preview::set_material_param(&mut self, &str, wxsl_core::node::Value) -> core::result::Result<(), wxsl_render::error::RenderError>
 pub fn wxsl_editor::Preview::set_mesh(&mut self, &wgpu::api::device::Device, wxsl_render::mesh::MeshKind)
 pub fn wxsl_editor::Preview::set_pass_param(&mut self, &str, &str, wxsl_core::node::Value) -> core::result::Result<(), wxsl_render::error::RenderError>
-pub fn wxsl_editor::Preview::set_pipeline(&mut self, &wgpu::api::device::Device, wxsl_frame::pipeline::StockPipeline)
+pub fn wxsl_editor::Preview::set_pipeline(&mut self, wxsl_frame::pipeline::StockPipeline)
+pub fn wxsl_editor::Preview::set_surface_style(&mut self, &str) -> core::result::Result<(), alloc::string::String>
 pub fn wxsl_editor::Preview::size(&self) -> (u32, u32)
 pub fn wxsl_editor::Preview::start_stepping(&mut self) -> core::result::Result<(), wxsl_render::error::RenderError>
 pub fn wxsl_editor::Preview::status(&self) -> &wxsl_editor::PreviewStatus
 pub fn wxsl_editor::Preview::step_to(&mut self, usize, core::option::Option<wxsl_frame::pass::ResourceId>) -> core::result::Result<(), wxsl_render::error::RenderError>
 pub fn wxsl_editor::Preview::stepping(&self) -> core::option::Option<wxsl_editor::StepView>
 pub fn wxsl_editor::Preview::stop_stepping(&mut self)
-pub fn wxsl_editor::Preview::swap_progress(&self) -> core::option::Option<wxsl_render::swap::SwapProgress>
+pub fn wxsl_editor::Preview::surface_style(&self) -> &'static str
+pub fn wxsl_editor::Preview::swap_progress(&self) -> core::option::Option<wxsl_render::swap::CompileProgress>
+pub fn wxsl_editor::Preview::take_relit(&mut self) -> bool
 pub fn wxsl_editor::Preview::texture(&self) -> wxsl_render::ui::draw::TextureId
 pub fn wxsl_editor::Preview::timed(&self) -> bool
-pub fn wxsl_editor::Preview::variant_stats(&self) -> (usize, wxsl_render::variants::CacheStats)
+pub fn wxsl_editor::Preview::variant_stats(&self) -> (usize, wxsl_render::stats::CompileStats)
 pub fn wxsl_editor::Preview::wgsl(&self) -> &str
 pub fn wxsl_editor::Preview::wxsl(&self) -> &str
 impl !core::marker::Freeze for wxsl_editor::Preview

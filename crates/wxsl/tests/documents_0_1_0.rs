@@ -130,6 +130,7 @@ fn draw(gpu: &GpuContext, pipeline: &str) -> Vec<u8> {
     let target = OffscreenTarget::new(&gpu.device, SIZE, SIZE);
     let mut renderer = Renderer::new(
         &gpu.device,
+        &gpu.queue,
         wxsl::stdlib_library(),
         TargetConfig::new(SIZE, SIZE, target.format()),
     )
@@ -172,15 +173,11 @@ fn draw(gpu: &GpuContext, pipeline: &str) -> Vec<u8> {
         .set("instance_tint", Value::Vec3([0.9, 1.0, 0.8]));
     let environment = wxsl::scene::environment(&scene, 1.0).expect("an environment");
     renderer
-        .render(
-            &gpu.device,
-            &gpu.queue,
-            &RenderRequest {
-                view: target.view(),
-                environment: &environment,
-                draws: &resources.draw_list(),
-            },
-        )
+        .render(&RenderRequest::new(
+            target.view(),
+            &environment,
+            &resources.draw_list(),
+        ))
         .expect("renders");
     gpu.wait();
     target.read_rgba8(&gpu.device, &gpu.queue)

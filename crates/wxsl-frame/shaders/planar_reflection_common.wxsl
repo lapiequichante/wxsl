@@ -1,6 +1,6 @@
 // Original planar mirror composite, common to both entries, each in its
 // own file after this one. All colours are linear HDR.
-import package::wxsl::bindings::{point_sampler, environment_lut_sampler, camera};
+import package::wxsl::bindings::{point_sampler, environment_lut_sampler, camera, sight};
 import package::wxsl::gbuffer::gbuffer_decode_normal;
 
 @group(3) @binding(0) var color_image: texture_2d<f32>;
@@ -30,7 +30,7 @@ fn compose(position: vec4f, bumped: vec3f) -> vec4f {
     if depth >= 1.0 || abs(dot(normal, world) + params.plane.w) > params.tolerance || alignment < 0.95 || dot(normal, camera.position) + params.plane.w <= 0.002 {
         return color;
     }
-    let eye = normalize(camera.position - world);
+    let eye = -sight(world);
     let ndv = clamp(dot(bumped, eye), 0.0, 1.0);
     let fresnel = params.reflectance + (1.0 - params.reflectance) * pow(1.0 - ndv, 5.0);
     // The bumped ray reaches what it reflects `distance` away. Mirrored through the

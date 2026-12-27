@@ -116,6 +116,7 @@ async fn create_state(window: Arc<Window>) -> Result<State, Box<dyn std::error::
     let size = window.inner_size();
     let mut renderer = Renderer::new(
         &gpu.device,
+        &gpu.queue,
         wxsl::stdlib_library(),
         TargetConfig::new(size.width.max(1), size.height.max(1), format),
     )?;
@@ -167,7 +168,7 @@ fn white_bindings(
     renderer: &mut Renderer,
     material: &Material,
 ) -> Result<MaterialBindings, Box<dyn std::error::Error>> {
-    let mut bindings = renderer.material_bindings(&gpu.device, material);
+    let mut bindings = renderer.material_bindings(material);
     let extent = wgpu::Extent3d {
         width: 1,
         height: 1,
@@ -227,7 +228,7 @@ fn configure(state: &mut State) {
             view_formats: vec![],
         },
     );
-    state.renderer.resize(&state.gpu.device, width, height);
+    state.renderer.resize(width, height);
 }
 
 fn render(state: &mut State) {
@@ -282,15 +283,10 @@ fn render(state: &mut State) {
             .with_bindings(&state.bindings)
             .with_attributes(&state.tints[3]),
     );
-    if let Err(error) = state.renderer.render(
-        &state.gpu.device,
-        &state.gpu.queue,
-        &RenderRequest {
-            view: &view,
-            environment: &environment,
-            draws: &draws,
-        },
-    ) {
+    if let Err(error) = state
+        .renderer
+        .render(&RenderRequest::new(&view, &environment, &draws))
+    {
         status(&format!("cannot render: {error}"));
     }
     state.gpu.queue.present(frame);

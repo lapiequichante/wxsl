@@ -8,7 +8,7 @@
 //! in that reflection, faded at the frame's edge and towards
 //! `params.distance`. Glass is a mirror: nothing is blurred.
 
-import package::wxsl::bindings::{point_sampler, camera, scene, environment_lut_sampler};
+import package::wxsl::bindings::{point_sampler, camera, scene, environment_lut_sampler, sight};
 import package::wxsl::ssr_trace::{ssr_trace, ssr_fade};
 
 @group(3) @binding(0) var color_image: texture_2d<f32>;
@@ -55,7 +55,7 @@ fn fragment(@builtin(position) position: vec4f) -> @location(0) vec4f {
     let ndc = vec4f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, front.w, 1.0);
     let unprojected = camera.inverse_view_proj * ndc;
     let world = unprojected.xyz / unprojected.w;
-    let view = normalize(world - camera.position);
+    let view = sight(world);
     var normal = normalize(front.xyz);
     // A thin sheet's normal is turned toward the viewer, as the
     // composition turns it; its coverage weighs its reflection.

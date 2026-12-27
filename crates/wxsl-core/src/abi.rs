@@ -569,9 +569,9 @@ pub const BINDING_PREVIOUS_INSTANCES: u32 = 8;
 /// Edge length in texels of the environment-BRDF LUT.
 ///
 /// Four 64-texel quadrants: the top left holds the split-sum
-/// (scale, bias) and two of the LTC inverse's entries, the top right the
-/// other two. `wxsl-frame`'s `shaders/brdf_lut.wxsl` dispatch covers
-/// exactly this many texels.
+/// (scale, bias), which `wxsl-frame`'s `shaders/brdf_lut.wxsl` bakes, the
+/// top right the LTC inverse's entries, which the host copies from
+/// `wxsl_frame::effect::ibl::LTC_TABLE`.
 pub const ENVIRONMENT_LUT_SIZE: u32 = 128;
 
 /// How many lights the scene uniform carries.
@@ -883,6 +883,16 @@ pub fn abi_macros() -> Vec<MacroDef> {
             MacroValue::Flag(false),
             "Read instance rows from data textures, for devices without storage buffers.",
         ),
+        MacroDef::new(
+            FEATURE_PUNCTUAL_LIGHTS,
+            MacroValue::Flag(true),
+            "Shade under point and spot lights, and the light grid.",
+        ),
+        MacroDef::new(
+            FEATURE_AREA_LIGHTS,
+            MacroValue::Flag(true),
+            "Shade under area lights, light profiles and cookies.",
+        ),
     ]
 }
 
@@ -944,6 +954,14 @@ pub const FEATURE_PREVIOUS_FRAME: &str = "wxsl_previous_frame";
 /// material's choice: the renderer sets it from its device profile, over
 /// whatever a graph pins.
 pub const FEATURE_INSTANCE_TEXTURE: &str = "wxsl_instance_texture";
+/// Feature flag: point and spot lights are shaded, and the light grid read
+/// (see [`abi_macros`]). Off, a frame has directional lights only. The renderer
+/// turns this and [`FEATURE_AREA_LIGHTS`] off by the class of lights its host
+/// declares, for shaders quicker to compile.
+pub const FEATURE_PUNCTUAL_LIGHTS: &str = "wxsl_punctual_lights";
+/// Feature flag: area lights, light profiles and cookies are shaded (see
+/// [`abi_macros`]). Only with [`FEATURE_PUNCTUAL_LIGHTS`].
+pub const FEATURE_AREA_LIGHTS: &str = "wxsl_area_lights";
 
 /// Width, in `rgba32uint` texels, of an instance-row texture under
 /// [`FEATURE_INSTANCE_TEXTURE`]. Rows are packed end to end, so row `i`
@@ -2017,13 +2035,21 @@ pub fn context_node_id(field: &str) -> String {
 /// [`DEFAULT_SURFACE_FN`] provided, so a graph that only drives `base_color`
 /// is still a complete material.
 pub fn surface_output_def() -> NodeDefinition {
-    let mut builder = NodeDefinition::builder(SURFACE_OUTPUT_ID, "Surface output")
+    surface_output(
+        SURFACE_OUTPUT_ID,
+        "Surface output",
+        "The material a graph produces. Unconnected inputs keep their \
+         default: the geometric normal for `normal`, the value shown in \
+         the editor for the rest.",
+    )
+}
+
+/// A surface terminal under another id: a style's
+/// ([`crate::style::SurfaceStyle::output_def`]).
+pub(crate) fn surface_output(id: &str, label: &str, doc: &str) -> NodeDefinition {
+    let mut builder = NodeDefinition::builder(id, label)
         .category("output")
-        .doc(
-            "The material a graph produces. Unconnected inputs keep their \
-             default: the geometric normal for `normal`, the value shown in \
-             the editor for the rest.",
-        );
+        .doc(doc);
     for field in SURFACE_FIELDS {
         let mut socket = Socket::new(field.name, field.ty)
             .with_doc(field.doc)

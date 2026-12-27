@@ -15,10 +15,13 @@ use std::time::Duration;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct CompileStats {
-    /// Shader modules created on the device.
+    /// Shader variants compiled: a material for a stage, or an effect, under
+    /// one set of macros.
+    pub variants: u64,
+    /// Variants asked for again and served from the cache.
+    pub variant_hits: u64,
+    /// Shader modules created on the device, one for each WGSL text.
     pub modules: u64,
-    /// How many different WGSL texts those modules were created from.
-    pub distinct_wgsl: u64,
     /// Bytes of WGSL handed to the device.
     pub wgsl_bytes: u64,
     /// WXSL modules parsed, each time one was.

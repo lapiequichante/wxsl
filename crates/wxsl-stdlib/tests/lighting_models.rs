@@ -170,7 +170,23 @@ fn macro_flag_combinations() -> Vec<Vec<(String, bool)>> {
         }
         combinations = next;
     }
+    // Area lights are punctual ones first: no renderer pins the one alone.
+    let on = |flags: &[(String, bool)], name: &str| {
+        flags.iter().any(|(flag, value)| flag == name && *value)
+    };
+    combinations.retain(|flags| {
+        on(flags, abi::FEATURE_PUNCTUAL_LIGHTS) || !on(flags, abi::FEATURE_AREA_LIGHTS)
+    });
     combinations
+}
+
+/// Run `check` on every item, over a few threads.
+fn in_parallel<T: Sync>(items: &[T], check: impl Fn(&T) + Sync) {
+    std::thread::scope(|scope| {
+        for chunk in items.chunks(items.len().div_ceil(4)) {
+            scope.spawn(|| chunk.iter().for_each(&check));
+        }
+    });
 }
 
 /// The generated text declares exactly the ABI's feature macros — the
@@ -181,7 +197,7 @@ fn macro_flag_combinations() -> Vec<Vec<(String, bool)>> {
 fn the_abi_macros_are_exactly_the_flags_the_gate_crosses() {
     let macros = abi::abi_macros();
     let declared: Vec<&str> = macros.iter().map(|def| def.name.as_str()).collect();
-    assert_eq!(declared.len(), 6, "unexpected ABI macro count");
+    assert_eq!(declared.len(), 8, "unexpected ABI macro count");
     for name in declared {
         assert!(
             name.starts_with("wxsl_"),
@@ -246,13 +262,13 @@ fn every_model_module_compiles_standalone() {
 fn the_generated_shading_compiles_for_every_model_under_every_macro_combination() {
     for model in lighting::DEFAULT_MODELS {
         let generated = lighting::shade_surface(&Dispatch::Direct(*model));
-        for flags in macro_flag_combinations() {
+        in_parallel(&macro_flag_combinations(), |flags| {
             compile_generated_with(
                 &format!("direct {} ({flags:?})", model.name),
                 &generated,
-                &flags,
+                flags,
             );
-        }
+        });
     }
 }
 
@@ -282,7 +298,7 @@ fn the_generated_lighting_pass_compiles_for_every_set_and_macro_combination() {
         assert!(!source.contains("@group(0)"), "{name}");
         assert!(!source.contains("@group(1)"), "{name}");
         assert!(!source.contains("@group(2)"), "{name}");
-        for flags in &combinations {
+        in_parallel(&combinations, |flags| {
             let mut modules = library();
             let root = abi::LIGHTING_PASS_MODULE;
             modules.insert(root, source.clone());
@@ -296,7 +312,7 @@ fn the_generated_lighting_pass_compiles_for_every_set_and_macro_combination() {
                     diagnostics.render(&|path| modules.get(path).map(str::to_string))
                 )
             });
-        }
+        });
     }
 }
 

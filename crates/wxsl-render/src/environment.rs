@@ -4,6 +4,7 @@ use crate::pass::{PassView, ResourceId};
 use std::collections::BTreeMap;
 use wxsl_core::abi;
 use wxsl_core::resources::{texel_rows, texels_per_row};
+use wxsl_frame::effect::ibl;
 use wxsl_frame::shadow_cache::ShadowFrame;
 
 pub use wxsl_frame::environment::*;
@@ -321,11 +322,12 @@ impl FrameBindings {
             // The format the bake's `texture_storage_2d` declares — written
             // as an attachment instead by the fragment arm.
             format: wgpu::TextureFormat::Rgba16Float,
-            usage: if profile.compute {
-                wgpu::TextureUsages::STORAGE_BINDING | wgpu::TextureUsages::TEXTURE_BINDING
-            } else {
-                wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING
-            },
+            usage: wgpu::TextureUsages::TEXTURE_BINDING
+                | wgpu::TextureUsages::COPY_DST
+                | match profile.compute {
+                    true => wgpu::TextureUsages::STORAGE_BINDING,
+                    false => wgpu::TextureUsages::RENDER_ATTACHMENT,
+                },
             view_formats: &[],
             texture_binding_view_dimension: None,
         });
@@ -585,11 +587,34 @@ impl FrameBindings {
             .create_view(&wgpu::TextureViewDescriptor::default())
     }
 
-    /// Record that the table has been written, so the bake does not run
-    /// again. It is a pure function of its own coordinates, so once is
+    /// Finish the table a submitted bake has written: copy the LTC table
+    /// beside it, and record that the bake need not run again. It is a pure function of its own coordinates, so once is
     /// exactly right — the same reasoning the `once` execution policy
     /// applies to the pass form of this bake.
-    pub fn mark_environment_baked(&mut self) {
+    pub fn mark_environment_baked(&mut self, queue: &wgpu::Queue) {
+        let side = ibl::LTC_SIZE;
+        queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &self.environment_lut,
+                mip_level: 0,
+                origin: wgpu::Origin3d {
+                    x: side,
+                    ..Default::default()
+                },
+                aspect: wgpu::TextureAspect::All,
+            },
+            ibl::LTC_TABLE,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(side * 8),
+                rows_per_image: None,
+            },
+            wgpu::Extent3d {
+                width: side,
+                height: side,
+                depth_or_array_layers: 1,
+            },
+        );
         self.environment_lut_baked = true;
     }
 
@@ -704,6 +729,10 @@ impl FrameBindings {
     /// The style the next frames are in, an id the caller has checked.
     pub(crate) fn set_surface_style(&mut self, id: u32) {
         self.surface_style = id;
+    }
+
+    pub(crate) fn surface_style(&self) -> u32 {
+        self.surface_style
     }
 
     /// Set graph-owned radiance units; `None` selects the analytic fallback.

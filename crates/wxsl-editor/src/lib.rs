@@ -140,6 +140,7 @@ mod command;
 mod function;
 mod highlight;
 mod history;
+mod live;
 mod palette;
 mod pipeline;
 mod preview;

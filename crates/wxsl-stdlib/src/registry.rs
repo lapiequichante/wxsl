@@ -88,6 +88,11 @@ pub fn abi_nodes() -> Vec<NodeDefinition> {
     let mut defs = abi::context_node_defs();
     defs.extend(abi::vertex_context_node_defs());
     defs.push(abi::surface_output_def());
+    defs.extend(
+        wxsl_core::style::STYLES
+            .iter()
+            .map(|style| style.output_def()),
+    );
     defs.push(abi::vertex_output_def());
     defs.push(abi::discard_output_def());
     defs.push(abi::fragment_output_def());

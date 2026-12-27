@@ -16,7 +16,7 @@ use wxsl::core::lighting::{LightingSet, DEFAULT_MODELS, DEFAULT_MODEL_ID};
 use wxsl::core::node::{NodeRegistry, Value};
 use wxsl::render::gpu::{GpuContext, OffscreenTarget};
 use wxsl::render::material::{Material, MaterialConfig};
-use wxsl::render::pipeline::StockPipeline;
+use wxsl::render::StockPipeline;
 use wxsl::render::{Camera, DrawItem, DrawList, Environment, Light, Mesh, Renderer, TargetConfig};
 
 mod probe;
@@ -103,6 +103,7 @@ impl Scene {
         let target = OffscreenTarget::new(&gpu.device, SIZE, SIZE);
         let mut renderer = Renderer::new(
             &gpu.device,
+            &gpu.queue,
             wxsl::stdlib_library(),
             TargetConfig::new(SIZE, SIZE, target.format()),
         )
@@ -124,7 +125,7 @@ impl Scene {
     }
 
     fn material(&self, graph: &Graph, options: &MaterialConfig) -> Material {
-        Material::with_lighting(graph, &self.registry, options, self.renderer.lighting())
+        Material::new(graph, &self.registry, options, self.renderer.lighting())
             .expect("the graph compiles")
     }
 
@@ -383,7 +384,7 @@ fn sheen_transports_tint_and_roughness_in_direct_and_ambient_light() {
         &LightingSet::new([DEFAULT_MODELS[DEFAULT_MODEL_ID as usize], model]).unwrap(),
         &[],
     );
-    let wgsl = wxsl::render::variants::compile(
+    let wgsl = wxsl::render::compile(
         &wxsl::stdlib_library(),
         &[(abi::LIGHTING_PASS_MODULE, std::borrow::Cow::Owned(switched))],
         abi::LIGHTING_PASS_MODULE,
@@ -928,6 +929,7 @@ fn a_model_outside_the_set_is_reported_at_compile_time() {
     let target = OffscreenTarget::new(&gpu_context.device, SIZE, SIZE);
     let renderer = Renderer::new(
         &gpu_context.device,
+        &gpu_context.queue,
         wxsl::stdlib_library(),
         TargetConfig::new(SIZE, SIZE, target.format()),
     )
@@ -937,7 +939,7 @@ fn a_model_outside_the_set_is_reported_at_compile_time() {
     let registry = wxsl::stdlib::registry();
     let mut graph = Graph::new("misfiled");
     graph.add_node(abi::SURFACE_OUTPUT_ID);
-    let error = Material::with_lighting(&graph, &registry, &named("lambert"), &set)
+    let error = Material::new(&graph, &registry, &named("lambert"), &set)
         .expect_err("the single-model set has no lambert");
     let message = error.to_string();
     assert!(message.contains("lambert"), "{message}");

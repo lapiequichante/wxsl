@@ -253,6 +253,13 @@ fn an_agent_edits_compiles_looks_and_undoes_over_http() {
         assert_eq!(stepped["view"]["stepping"]["count"], 1);
         tool_json(&call(16, "view_step", json!({}))).unwrap();
 
+        // A style for every surface, then each its own again.
+        let view = tool_json(&call(17, "view_set", json!({"surface_style": "toon"}))).unwrap();
+        assert_eq!(view["view"]["surface_style"], "toon");
+        let refused = call(18, "view_set", json!({"surface_style": "cubist"}));
+        assert_eq!(refused["isError"], true);
+        tool_json(&call(19, "view_set", json!({"surface_style": "photoreal"}))).unwrap();
+
         // A frame view, a probe and the frame's counters.
         let view = tool_json(&call(40, "view_set", json!({"debug_view": "light count"}))).unwrap();
         assert_eq!(view["view"]["debug_view"], "light count");

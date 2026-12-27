@@ -1,7 +1,7 @@
 // Original bounded layered-depth ray marcher. Technique references:.
 // Normal/depth uses full precision: half-float device depth cannot distinguish
 // nearby interfaces. Colour is linear throughout; display encoding is downstream.
-import package::wxsl::bindings::{point_sampler, camera, scene, environment_lut_sampler};
+import package::wxsl::bindings::{point_sampler, camera, scene, environment_lut_sampler, sight};
 
 @group(3) @binding(0) var scene_image: texture_2d<f32>;
 @group(3) @binding(1) var scene_depth: texture_2d<f32>;
@@ -69,7 +69,7 @@ struct Hit {
 // Signed camera-depth separation in world units, not non-linear device depth.
 fn separation(p: vec3f, uv: vec2f, depth: f32) -> f32 {
     let surface = unproject(uv, depth);
-    let eye_ray = normalize(surface - camera.position.xyz);
+    let eye_ray = sight(surface);
     return dot(p - surface, eye_ray);
 }
 
@@ -181,7 +181,7 @@ fn fallback_exit(hit: Hit, ray: vec3f) -> Hit {
     let uv = project(hit.position).xy;
     let material = optics(hit.layer, hit.pixel);
     if material.w <= 0.0 { return Hit(-1, hit.position, hit.pixel, 0.0); }
-    let view = normalize(hit.position - camera.position.xyz);
+    let view = sight(hit.position);
     for (var layer = hit.layer + 1; layer < i32(textureNumLayers(normal_layers)); layer += 1) {
         let exit = normal_depth(layer, hit.pixel);
         let optical = optics(layer, hit.pixel);
@@ -201,7 +201,7 @@ fn fragment(@builtin(position) position: vec4f) -> @location(0) vec4f {
     if dot(first.xyz, first.xyz) < 0.5 { return textureLoad(scene_image, pixel, 0); }
     let uv = position.xy / vec2f(textureDimensions(normal_layers));
     var point = unproject(uv, first.w);
-    var ray = normalize(point - camera.position.xyz);
+    var ray = sight(point);
     var throughput = vec3f(1.0);
     var radiance = vec3f(0.0);
     var medium = 1.0;

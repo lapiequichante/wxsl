@@ -5,7 +5,7 @@
 //! Writes the reflected radiance times how much it is trusted, and that
 //! trust in alpha: 0 where nothing reflects or the ray found nothing.
 
-import package::wxsl::bindings::{point_sampler, camera};
+import package::wxsl::bindings::{point_sampler, camera, sight};
 import package::wxsl::gbuffer::gbuffer_decode_normal;
 import package::wxsl::ssr_trace::{ssr_trace, ssr_reflected, ssr_fade};
 
@@ -34,7 +34,7 @@ fn fragment(@builtin(position) position: vec4f) -> @location(0) vec4f {
     let unprojected = camera.inverse_view_proj * ndc;
     let world = unprojected.xyz / unprojected.w;
     let normal = gbuffer_decode_normal(packed.xy);
-    let ray = reflect(normalize(world - camera.position), normal);
+    let ray = reflect(sight(world), normal);
     let origin = world + normal * 0.02;
     let hit = ssr_trace(depth_image, origin, ray, params.distance, vec3f(params.steps, params.stride, params.growth));
     if hit.w <= 0.0 {

@@ -159,6 +159,7 @@ modules! {
     // The surface styles, rows of `wxsl_core::style::STYLES`.
     "package::lighting::styles::clay" => "lighting/styles/clay.wxsl",
     "package::lighting::styles::film" => "lighting/styles/film.wxsl",
+    "package::lighting::styles::graphite" => "lighting/styles/graphite.wxsl",
     "package::lighting::styles::low_poly" => "lighting/styles/low_poly.wxsl",
     "package::lighting::styles::toon" => "lighting/styles/toon.wxsl",
     "package::lighting::models::lambert" => "lighting/models/lambert.wxsl",

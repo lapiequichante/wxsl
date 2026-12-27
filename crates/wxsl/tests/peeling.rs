@@ -135,8 +135,13 @@ fn surface(
         .with_tags(Tags::from_iter([tag]))
         .with_shadows(false, false)
         .with_max_layers(max_layers);
-    wxsl::render::Material::with_config(&graph, &harness.registry, &config)
-        .expect("the surface compiles")
+    wxsl::render::Material::new(
+        &graph,
+        &harness.registry,
+        &config,
+        &wxsl::core::lighting::LightingSet::default(),
+    )
+    .expect("the surface compiles")
 }
 
 /// Stand the plane up on Z and move it. Nearer to the camera at z = 3 is

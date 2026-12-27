@@ -5,7 +5,7 @@
 //! and cyan, chosen by the same rule the shadow lookup uses. Grey where no
 //! tile covers the surface (outside the light's shadow box), or no
 //! directional light casts a shadow; black where nothing was drawn.
-import package::wxsl::bindings::{camera, point_sampler, scene, LIGHT_KIND_DIRECTIONAL, WXSL_MAX_LIGHTS};
+import package::wxsl::bindings::{camera, point_sampler, scene, view_depth, LIGHT_KIND_DIRECTIONAL, WXSL_MAX_LIGHTS};
 import package::color::linear_to_srgb::linear_to_srgb;
 
 @group(3) @binding(0) var depth: texture_2d<f32>;
@@ -47,7 +47,7 @@ fn view_cascades_fs(@builtin(position) position: vec4f) -> @location(0) vec4f {
             continue;
         }
         // Camera view depth, the metric the slices were fitted in.
-        let reach = (camera.view_proj * vec4f(point, 1.0)).w;
+        let reach = view_depth(point);
         var cascade = light.tile_count - 1u;
         for (var t = 0u; t + 1u < light.tile_count; t = t + 1u) {
             if reach < scene.shadow_tiles[light.tile_first + t].split {

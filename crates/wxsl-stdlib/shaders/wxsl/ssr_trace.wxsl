@@ -17,19 +17,27 @@ const SSR_MIN_STEP: f32 = 0.002;
 const SSR_MAX_STEP: f32 = 20.0;
 
 // Where the clip-space point `clip` lands on the frame, uv in xy, and its
-// view depth (clip w) in z.
-fn ssr_screen(clip: vec4f) -> vec3f {
+// depth in z: clip w, or for an orthographic camera, whose w is always 1,
+// what is past the near plane. `range` is 0 for a perspective camera
+// ([`ssr_range`]).
+fn ssr_screen(clip: vec4f, range: f32) -> vec3f {
     let ndc = clip.xy / clip.w;
-    return vec3f(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5, clip.w);
+    return vec3f(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5, select(clip.w, clip.z * range, range > 0.0));
+}
+
+// How far an orthographic camera's far plane is from its near one, 0 for a
+// perspective camera.
+fn ssr_range() -> f32 {
+    return select(0.0, length(camera.inverse_view_proj[2].xyz), camera.orthographic > 0.5);
 }
 
 // How far behind the depth the point at `screen` ([`ssr_screen`]) is
 // (negative in front). `unproject` is the inverse view-projection's w row,
 // all a view depth needs of it.
-fn ssr_behind(depth_image: texture_2d<f32>, unproject: vec4f, screen: vec3f) -> f32 {
+fn ssr_behind(depth_image: texture_2d<f32>, unproject: vec4f, range: f32, screen: vec3f) -> f32 {
     let depth = textureSampleLevel(depth_image, point_sampler, screen.xy, 0.0).x;
     let ndc = vec4f(screen.x * 2.0 - 1.0, 1.0 - screen.y * 2.0, depth, 1.0);
-    return screen.z - 1.0 / dot(unproject, ndc);
+    return screen.z - select(1.0 / dot(unproject, ndc), depth * range, range > 0.0);
 }
 
 // March `ray` from `origin` for at most `distance` metres, in steps of
@@ -43,7 +51,8 @@ fn ssr_trace(depth_image: texture_2d<f32>, origin: vec3f, ray: vec3f, distance: 
     let along = camera.view_proj * vec4f(ray, 0.0);
     let inverse = camera.inverse_view_proj;
     let unproject = vec4f(inverse[0].w, inverse[1].w, inverse[2].w, inverse[3].w);
-    var here = ssr_screen(start);
+    let range = ssr_range();
+    var here = ssr_screen(start, range);
     var before = 0.0;
     var hit = -1.0;
     var stride = march.y;
@@ -56,18 +65,18 @@ fn ssr_trace(depth_image: texture_2d<f32>, origin: vec3f, ray: vec3f, distance: 
             break;
         }
         let span = 0.01 * here.z;
-        let ahead = ssr_screen(start + along * (t + span));
+        let ahead = ssr_screen(start + along * (t + span), range);
         let pixels = length((ahead.xy - here.xy) * size) / span;
         step = clamp(stride / max(pixels, 1e-4), SSR_MIN_STEP, SSR_MAX_STEP);
         t += step;
         if t > distance {
             break;
         }
-        here = ssr_screen(start + along * t);
+        here = ssr_screen(start + along * t, range);
         if any(here.xy < vec2f(0.0)) || any(here.xy > vec2f(1.0)) {
             break;
         }
-        let behind = ssr_behind(depth_image, unproject, here);
+        let behind = ssr_behind(depth_image, unproject, range, here);
         // Behind the depth by less than a step: through a surface. By
         // more, behind something in front of the ray: march on.
         if behind > 0.0 && behind < step * 2.0 + 0.05 {
@@ -84,13 +93,13 @@ fn ssr_trace(depth_image: texture_2d<f32>, origin: vec3f, ray: vec3f, distance: 
     var far = hit;
     for (var i = 0; i < SSR_REFINE; i++) {
         let middle = 0.5 * (near + far);
-        if ssr_behind(depth_image, unproject, ssr_screen(start + along * middle)) > 0.0 {
+        if ssr_behind(depth_image, unproject, range, ssr_screen(start + along * middle, range)) > 0.0 {
             far = middle;
         } else {
             near = middle;
         }
     }
-    return vec4f(ssr_screen(start + along * far).xy, far, 1.0);
+    return vec4f(ssr_screen(start + along * far, range).xy, far, 1.0);
 }
 
 // How much a hit at `uv`, `t` metres along a ray of reach `distance`, is
@@ -108,7 +117,12 @@ const SSR_MAX_BLUR: f32 = 24.0;
 // the ray, on a plus of four taps about it.
 fn ssr_reflected(color_image: texture_2d<f32>, hit: vec4f, origin: vec3f, ray: vec3f, roughness: f32) -> vec3f {
     let size = vec2f(textureDimensions(color_image));
-    let w = (camera.view_proj * vec4f(origin + ray * hit.z, 1.0)).w;
+    // What the frame's height covers there: about the depth, or the
+    // orthographic view's height.
+    var w = (camera.view_proj * vec4f(origin + ray * hit.z, 1.0)).w;
+    if camera.orthographic > 0.5 {
+        w = 2.0 * length(camera.inverse_view_proj[1].xyz);
+    }
     let blur = min(roughness * 0.5 * hit.z / max(w, 1e-3) * size.y, SSR_MAX_BLUR);
     let centre = hit.xy * size;
     var reflected = vec3f(0.0);

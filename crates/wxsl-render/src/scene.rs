@@ -277,12 +277,14 @@ impl SceneResources {
             .collect();
 
         let mut materials: Vec<Material> = Vec::with_capacity(scene.materials.len());
+        let mut seen = std::collections::HashMap::new();
         for (index, entry) in scene.materials.iter().enumerate() {
             // A material generated already for an identical entry is
             // cloned, not generated again.
-            let same = scene.materials[..index]
-                .iter()
-                .position(|earlier| earlier.graph == entry.graph && earlier.config == entry.config);
+            let same = seen
+                .entry(format!("{:?}{:?}", entry.graph, entry.config))
+                .or_insert(index);
+            let same = (*same != index).then_some(*same);
             if let Some(same) = same {
                 materials.push(materials[same].clone());
                 continue;
@@ -290,7 +292,7 @@ impl SceneResources {
             materials.push(
                 // The document's own configuration, with the one field a
                 // document cannot author filled in from the pipeline's plan.
-                Material::with_lighting(
+                Material::new(
                     &entry.graph,
                     registry,
                     &entry.config.clone().with_features(features.to_vec()),
@@ -419,21 +421,16 @@ impl SceneResources {
             .collect::<Result<_, LoadError>>()?;
 
         self.bindings = (0..self.materials.len())
-            .map(|index| self.bind(device, renderer, index))
+            .map(|index| self.bind(renderer, index))
             .collect::<Result<_, _>>()?;
         Ok(())
     }
 
     /// Material `index`'s bind group: its declared values, overridden by
     /// what the document binds.
-    fn bind(
-        &self,
-        device: &wgpu::Device,
-        renderer: &mut Renderer,
-        index: usize,
-    ) -> Result<MaterialBindings, LoadError> {
+    fn bind(&self, renderer: &mut Renderer, index: usize) -> Result<MaterialBindings, LoadError> {
         let (material, document) = (&self.materials[index], &self.material_bindings[index]);
-        let mut bindings = renderer.material_bindings(device, material);
+        let mut bindings = renderer.material_bindings(material);
         let failed = |error| LoadError::Bindings {
             material: material.name.clone(),
             error,
@@ -468,7 +465,6 @@ impl SceneResources {
     #[allow(clippy::too_many_arguments)]
     pub fn set_material(
         &mut self,
-        device: &wgpu::Device,
         renderer: &mut Renderer,
         index: usize,
         entry: &wxsl_core::scene::MaterialEntry,
@@ -482,7 +478,7 @@ impl SceneResources {
                 reason: format!("no material {index} in the loaded scene"),
             }));
         }
-        let material = Material::with_lighting(
+        let material = Material::new(
             &entry.graph,
             registry,
             &entry.config.clone().with_features(features.to_vec()),
@@ -496,7 +492,7 @@ impl SceneResources {
         let old_bindings =
             std::mem::replace(&mut self.material_bindings[index], entry.bindings.clone());
         if index < self.bindings.len() {
-            match self.bind(device, renderer, index) {
+            match self.bind(renderer, index) {
                 Ok(bindings) => self.bindings[index] = bindings,
                 Err(error) => {
                     self.materials[index] = old;
@@ -711,7 +707,7 @@ pub fn environment(scene: &Scene, aspect: f32) -> Option<Environment> {
                 eye,
                 target: eye + world.transform_vector3(glam::Vec3::NEG_Z),
                 up: world.transform_vector3(glam::Vec3::Y),
-                fov_y: camera.fov_y,
+                projection: camera.projection,
                 aspect,
                 near: camera.near,
                 far: camera.far,

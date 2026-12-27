@@ -63,6 +63,7 @@ fn watch(gpu: &GpuContext) -> Arc<Mutex<Vec<String>>> {
 fn renderer(gpu: &GpuContext, target: &OffscreenTarget) -> Renderer {
     Renderer::new(
         &gpu.device,
+        &gpu.queue,
         wxsl::stdlib_library(),
         TargetConfig::new(SIZE, SIZE, target.format()),
     )
@@ -77,15 +78,7 @@ fn render(
     environment: &Environment,
 ) -> Vec<u8> {
     renderer
-        .render(
-            &gpu.device,
-            &gpu.queue,
-            &RenderRequest {
-                view: target.view(),
-                environment,
-                draws,
-            },
-        )
+        .render(&RenderRequest::new(target.view(), environment, draws))
         .expect("the frame renders");
     gpu.wait();
     target.read_rgba8(&gpu.device, &gpu.queue)
@@ -106,7 +99,7 @@ fn white_bindings(
     renderer: &mut Renderer,
     material: &Material,
 ) -> MaterialBindings {
-    let mut bindings = renderer.material_bindings(&gpu.device, material);
+    let mut bindings = renderer.material_bindings(material);
     let extent = wgpu::Extent3d {
         width: 1,
         height: 1,

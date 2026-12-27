@@ -19,7 +19,7 @@
 //! are this file's four bindings; `strength` is a parameter of the
 //! descriptor.
 
-import package::wxsl::bindings::{camera, point_sampler};
+import package::wxsl::bindings::{camera, point_sampler, view_depth};
 
 @group(3) @binding(0) var color_image: texture_2d<f32>;
 @group(3) @binding(1) var velocity_image: texture_2d<f32>;
@@ -52,6 +52,10 @@ fn depth_at(pixel: vec2i, size: vec2f) -> vec2f {
     let uv = (vec2f(pixel) + 0.5) / size;
     let world = camera.inverse_view_proj * vec4f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, depth, 1.0);
     let point = vec4f(world.xyz / world.w, 1.0);
+    if camera.orthographic > 0.5 {
+        // Going nearer changes nothing an orthographic view shows.
+        return vec2f(view_depth(point.xyz), 0.0);
+    }
     let now = (camera.view_proj * point).w;
     return vec2f(now, now - (camera.previous_view_proj * point).w);
 }

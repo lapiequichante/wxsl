@@ -1,7 +1,8 @@
-//! The screen half of the surface styles (`wxsl_core::style`): ink outlines
-//! for a toon, the pixels of pixel art, and a sky to match either.
+//! The screen half of the surface styles (`wxsl_core::style`): ink outlines,
+//! paper grain, the pixels of pixel art and a sky to match.
 //!
-//! [`sky`] goes over the background. [`outline`] goes over the shaded frame, before the tonemap; [`pixelate`]
+//! [`sky`] goes over the background. [`outline`] and [`paper`] go over the
+//! shaded frame before the tonemap. [`pixelate`]
 //! goes after it, because a palette is made of display colours.
 
 use super::{
@@ -63,9 +64,43 @@ pub const OUTLINE: Effect = Effect {
     downlevel: Downlevel::Portable,
 };
 
+/// A monochrome drawing on warm paper, with grain fixed to the sheet.
+pub const PAPER: Effect = Effect {
+    id: "wxsl.paper",
+    label: "paper",
+    description: "Finish a graphite drawing with paper grain and fine lines at changes in value.",
+    kind: EffectKind::Screen {
+        vertex_entry: "paper_vs",
+        fragment_entry: "paper_fs",
+    },
+    inputs: &[EffectInput {
+        name: "color",
+        kind: EffectInputKind::Image,
+        description: "The complete frame in linear radiance.",
+        history: 0,
+    }],
+    outputs: &[],
+    parameters: &[
+        EffectParameter {
+            name: "grain",
+            default: Value::F32(0.18),
+        },
+        EffectParameter {
+            name: "strength",
+            default: Value::F32(0.6),
+        },
+    ],
+    shader: EffectShader::Source {
+        path: "package::wxsl::paper",
+        wxsl: include_str!("../../shaders/paper.wxsl"),
+    },
+    downlevel: Downlevel::Portable,
+};
+
 /// One flat colour per `size` pixels square, in a palette of `levels`
-/// lightnesses, ordered-dithered by `dither`. Reads and writes display
-/// values.
+/// lightnesses, ordered-dithered by `dither`. A `palette` of 1 to 3 is one of
+/// sixteen drawn colours instead (ember, meadow, dusk). Reads and writes
+/// display values.
 pub const PIXELATE: Effect = Effect {
     id: "wxsl.pixelate",
     label: "pixelate",
@@ -94,6 +129,10 @@ pub const PIXELATE: Effect = Effect {
             name: "dither",
             default: Value::F32(0.6),
         },
+        EffectParameter {
+            name: "palette",
+            default: Value::F32(0.0),
+        },
     ],
     shader: EffectShader::Source {
         path: "package::wxsl::pixelate",
@@ -108,7 +147,7 @@ pub const PIXELATE: Effect = Effect {
 pub const SKY: Effect = Effect {
     id: "wxsl.style_sky",
     label: "stylized sky",
-    description: "Redraw the background in flat bands or facets.",
+    description: "Redraw the background in flat bands, facets or graphite strokes.",
     kind: EffectKind::Screen {
         vertex_entry: "style_sky_vs",
         fragment_entry: "style_sky_fs",
@@ -141,6 +180,10 @@ pub const SKY: Effect = Effect {
         },
         EffectParameter {
             name: "facets",
+            default: Value::F32(0.0),
+        },
+        EffectParameter {
+            name: "graphite",
             default: Value::F32(0.0),
         },
     ],
@@ -191,6 +234,17 @@ pub fn outline(
             .with_reads([Read::current(color), Read::current(depth)])
             .with_parameter("width", Value::F32(width)),
     );
+}
+
+/// Finish `color` on paper in the pass labelled `name`.
+pub fn paper(graph: &mut FrameGraph, color: ResourceId, name: &str) -> ResourceId {
+    let into = graph.resource(ResourceDesc::color(name, TextureFormat::Rgba16Float));
+    graph.pass(
+        PassDesc::screen(name, PAPER.id)
+            .with_color(Attachment::clear(into, Color::TRANSPARENT))
+            .with_reads([Read::current(color)]),
+    );
+    into
 }
 
 /// The displayed `image` in pixels of `size`, into `into`, by the pass

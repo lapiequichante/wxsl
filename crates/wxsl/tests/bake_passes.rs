@@ -134,7 +134,7 @@ fn material_and_table(
 ) -> (Material, MaterialBindings) {
     let registry = wxsl::stdlib::registry();
     let graph = bake_material();
-    let material = Material::with_lighting(
+    let material = Material::new(
         &graph,
         &registry,
         &MaterialConfig {
@@ -145,7 +145,7 @@ fn material_and_table(
     )
     .expect("the bake material compiles under both arms of the toggle");
     let decl = graph.bake(TABLE).expect("the declaration is there");
-    let format = wxsl::render::pipeline::gbuffer_format(decl.precision);
+    let format = wxsl::render::gbuffer_format(decl.precision);
     let [width, height] = decl.size;
     let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
         label: Some("roughness bake table"),
@@ -177,7 +177,7 @@ fn material_and_table(
         min_filter: wgpu::FilterMode::Linear,
         ..Default::default()
     });
-    let mut bindings = renderer.material_bindings(&gpu.device, &material);
+    let mut bindings = renderer.material_bindings(&material);
     for resource in &material.interface().resources {
         let name = resource.name.as_str();
         if resource.bake.is_some() && resource.ty == wxsl::core::node::ValueType::Sampler {
@@ -198,6 +198,7 @@ fn setup(gpu: &GpuContext, policy: &str) -> (OffscreenTarget, Renderer) {
     let target = OffscreenTarget::new(&gpu.device, SIZE, SIZE);
     let mut renderer = Renderer::new(
         &gpu.device,
+        &gpu.queue,
         wxsl::stdlib_library(),
         TargetConfig::new(SIZE, SIZE, target.format()),
     )

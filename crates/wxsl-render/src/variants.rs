@@ -19,16 +19,17 @@
 //! silently ineffective rather than reported.
 
 use std::borrow::Cow;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use std::fmt::Write as _;
 
-use wxsl_core::abi::MaterialStage;
+use wxsl_core::abi::{MaterialStage, StageOutput};
 use wxsl_core::codegen;
 use wxsl_core::lighting::{ChannelRequest, LightingSet};
 use wxsl_core::macros::MacroSet;
 use wxsl_core::wxsl::stable_hash;
+use wxsl_frame::environment::LightClass;
 
 use crate::effect::{Effect, EffectShader};
 use crate::error::RenderError;
@@ -83,34 +84,22 @@ pub struct ShaderVariant {
     pub label: String,
 }
 
-/// How often the cache has been hit and missed.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct CacheStats {
-    /// Requests served from the cache.
-    pub hits: u64,
-    /// Requests that had to compile.
-    pub misses: u64,
-}
-
 /// The variant cache.
 #[derive(Default)]
 pub struct ShaderVariants {
     entries: HashMap<VariantKey, Arc<ShaderVariant>>,
-    stats: CacheStats,
     /// The module half of the renderer's [`CompileStats`].
     compiled: CompileStats,
-    /// Hashes of every WGSL text a module was created from.
-    texts: HashSet<u64>,
+    /// The first variant of every WGSL text, by its hash. Many materials'
+    /// depth and shadow stages are one text, and share one module.
+    texts: HashMap<u64, Arc<ShaderVariant>>,
     /// Macros the device profile pins over every variant.
     pins: MacroSet,
+    /// Which lights the variants that shade are compiled for.
+    lights: LightClass,
 }
 
 impl ShaderVariants {
-    /// An empty cache.
-    pub fn new() -> Self {
-        Self::default()
-    }
-
     /// An empty cache whose every variant compiles with `pins` bound over
     /// its own macros — the device profile's, which no graph
     /// can override.
@@ -121,9 +110,45 @@ impl ShaderVariants {
         }
     }
 
-    /// The macros pinned over every variant.
-    pub fn pins(&self) -> &MacroSet {
-        &self.pins
+    /// Compile the variants that shade for `lights` from now on.
+    pub(crate) fn set_light_class(&mut self, lights: LightClass) {
+        self.lights = lights;
+    }
+
+    pub(crate) fn light_class(&self) -> LightClass {
+        self.lights
+    }
+
+    /// What is pinned over a variant's macros: the light class only matters
+    /// to those that `shade`, and the others are shared by every class.
+    fn pins(&self, shade: bool) -> Cow<'_, MacroSet> {
+        if !shade || self.lights == LightClass::Full {
+            return Cow::Borrowed(&self.pins);
+        }
+        let mut pins = self.pins.clone();
+        pins.overlay(&self.lights.macros());
+        Cow::Owned(pins)
+    }
+
+    /// The request for `material`'s `stage`, as this cache would compile it.
+    pub(crate) fn material_request(
+        &self,
+        material: &Material,
+        stage: MaterialStage,
+    ) -> MaterialRequest {
+        MaterialRequest::new(material, stage).pinned(&self.pins(shades(stage)))
+    }
+
+    /// The request for `effect`, as this cache would compile it.
+    pub(crate) fn effect_as_pinned(
+        &self,
+        effect: Effect,
+        macros: &MacroSet,
+        set: &LightingSet,
+        features: &[ChannelRequest],
+    ) -> EffectRequest {
+        let pins = self.pins(effect.shader == EffectShader::Lighting);
+        EffectRequest::new(effect, macros, set, features).pinned(&pins)
     }
 
     /// The variant of `material` for `stage`, compiling it if it is not
@@ -138,11 +163,12 @@ impl ShaderVariants {
         // Looked up before the request is built: a request copies the
         // module's whole source, and a frame asks once per draw run per
         // pass.
-        let key = pinned_key(Self::material_key(material, stage), &self.pins);
+        let pins = self.pins(shades(stage));
+        let key = pinned_key(Self::material_key(material, stage), &pins);
         if let Some(existing) = self.hit(&key) {
             return Ok(existing);
         }
-        let request = MaterialRequest::new(material, stage).pinned(&self.pins);
+        let request = self.material_request(material, stage);
         self.get_or_compile(device, request.key, || request.compile(library))
     }
 
@@ -178,7 +204,7 @@ impl ShaderVariants {
         if let Some(existing) = self.entries.get(&key) {
             return Ok(Arc::clone(existing));
         }
-        self.stats.misses += 1;
+        self.compiled.variants += 1;
         self.create_module(device, key, label, wgsl)
     }
 
@@ -190,9 +216,18 @@ impl ShaderVariants {
         label: String,
         wgsl: String,
     ) -> Result<Arc<ShaderVariant>, RenderError> {
-        self.texts.insert(stable_hash(wgsl.as_bytes()));
+        let hash = stable_hash(wgsl.as_bytes());
+        if let Some(same) = self.texts.get(&hash).filter(|same| same.wgsl == wgsl) {
+            let variant = Arc::new(ShaderVariant {
+                key,
+                module: same.module.clone(),
+                wgsl,
+                label,
+            });
+            self.entries.insert(key, Arc::clone(&variant));
+            return Ok(variant);
+        }
         self.compiled.modules += 1;
-        self.compiled.distinct_wgsl = self.texts.len() as u64;
         self.compiled.wgsl_bytes += wgsl.len() as u64;
         let watch = Stopwatch::start();
         let module = build_module(device, key, label, wgsl);
@@ -200,6 +235,7 @@ impl ShaderVariants {
         self.compiled.module_time += time;
         self.compiled.blocking_time += time;
         let variant = Arc::new(module?);
+        self.texts.insert(hash, Arc::clone(&variant));
         self.entries.insert(key, Arc::clone(&variant));
         Ok(variant)
     }
@@ -227,11 +263,12 @@ impl ShaderVariants {
     ) -> Result<Arc<ShaderVariant>, RenderError> {
         // Before the request, which builds the module's text: the
         // lighting pass's is generated.
-        let key = pinned_key(Self::effect_key(&effect, macros, set, features), &self.pins);
+        let pins = self.pins(effect.shader == EffectShader::Lighting);
+        let key = pinned_key(Self::effect_key(&effect, macros, set, features), &pins);
         if let Some(existing) = self.hit(&key) {
             return Ok(existing);
         }
-        let request = EffectRequest::new(effect, macros, set, features).pinned(&self.pins);
+        let request = self.effect_as_pinned(effect, macros, set, features);
         self.get_or_compile(device, request.key, || request.compile(library))
     }
 
@@ -299,7 +336,7 @@ impl ShaderVariants {
         if let Some(existing) = self.hit(&key) {
             return Ok(existing);
         }
-        self.stats.misses += 1;
+        self.compiled.variants += 1;
         let watch = Stopwatch::start();
         let (label, wgsl) = build();
         self.compiled.blocking_time += watch.elapsed();
@@ -309,28 +346,13 @@ impl ShaderVariants {
     /// A cached variant, counted as a hit.
     fn hit(&mut self, key: &VariantKey) -> Option<Arc<ShaderVariant>> {
         let existing = Arc::clone(self.entries.get(key)?);
-        self.stats.hits += 1;
+        self.compiled.variant_hits += 1;
         Some(existing)
-    }
-
-    /// A cached variant, without compiling.
-    pub fn get(&self, key: &VariantKey) -> Option<&Arc<ShaderVariant>> {
-        self.entries.get(key)
     }
 
     /// Number of cached variants.
     pub fn len(&self) -> usize {
         self.entries.len()
-    }
-
-    /// Whether nothing is cached.
-    pub fn is_empty(&self) -> bool {
-        self.entries.is_empty()
-    }
-
-    /// Hit and miss counts since the cache was created.
-    pub fn stats(&self) -> CacheStats {
-        self.stats
     }
 
     /// The modules created since the cache was, and their cost.
@@ -341,6 +363,7 @@ impl ShaderVariants {
     /// Drop every cached variant, keeping the statistics.
     pub fn clear(&mut self) {
         self.entries.clear();
+        self.texts.clear();
     }
 }
 
@@ -348,7 +371,7 @@ impl ShaderVariants {
 ///
 /// Owned rather than borrowed so it can be sent to a worker thread: a
 /// background pipeline swap compiles these off the main thread and hands
-/// the WGSL back ([`crate::swap`]).
+/// the WGSL back (`crate::swap`).
 #[derive(Clone, Debug)]
 pub struct MaterialRequest {
     /// The cache key the result belongs under.
@@ -359,6 +382,15 @@ pub struct MaterialRequest {
     pub source: String,
     /// The macro values to bind.
     pub macros: MacroSet,
+}
+
+/// Whether `stage` can run the light loop. The G-buffer's does for a material
+/// shaded in it.
+fn shades(stage: MaterialStage) -> bool {
+    matches!(
+        stage.output(),
+        StageOutput::Color | StageOutput::PeelResolve | StageOutput::GBuffer
+    )
 }
 
 /// `macros` with `pins` bound over them, and `key` with the pins folded in
@@ -383,7 +415,7 @@ fn pinned_key(mut key: VariantKey, pins: &MacroSet) -> VariantKey {
 
 impl MaterialRequest {
     /// The same request with `pins` bound over its macros, and folded into
-    /// its key — see [`ShaderVariants::with_pins`].
+    /// its key — see `ShaderVariants::with_pins`.
     pub fn pinned(mut self, pins: &MacroSet) -> Self {
         (self.key, self.macros) = pin(self.key, &self.macros, pins);
         self
@@ -429,7 +461,7 @@ fn effect_macros(effect: &Effect, macros: &MacroSet) -> MacroSet {
 ///
 /// Owned rather than borrowed so it can be sent to a worker thread: a
 /// background pipeline swap compiles these off the main thread and hands
-/// the WGSL back ([`crate::swap`]).
+/// the WGSL back (`crate::swap`).
 #[derive(Clone, Debug)]
 pub struct EffectRequest {
     /// The cache key the result belongs under.
@@ -470,7 +502,7 @@ impl EffectRequest {
     }
 
     /// The same request with `pins` bound over its macros, and folded into
-    /// its key — see [`ShaderVariants::with_pins`].
+    /// its key — see `ShaderVariants::with_pins`.
     pub fn pinned(mut self, pins: &MacroSet) -> Self {
         (self.key, self.macros) = pin(self.key, &self.macros, pins);
         self
@@ -577,10 +609,7 @@ fn compile_source(
     macros: &MacroSet,
 ) -> Result<String, RenderError> {
     let watch = Stopwatch::start();
-    let mut modules = wxsl_lang::Modules::new();
-    for (path, source) in library.iter() {
-        modules.insert(path, source);
-    }
+    let mut modules = library.modules().clone();
     for (path, source) in extra {
         modules.insert(*path, source.as_ref());
     }
@@ -612,23 +641,21 @@ mod tests {
         // the declaration).
         let macros = MacroSet::new();
         let set = LightingSet::default();
-        let retuned = Effect {
-            parameters: &[
-                crate::effect::EffectParameter {
-                    name: "threshold",
-                    default: wxsl_core::node::Value::F32(0.5),
-                },
-                crate::effect::EffectParameter {
-                    name: "knee",
-                    default: wxsl_core::node::Value::F32(0.6),
-                },
-                crate::effect::EffectParameter {
-                    name: "strength",
-                    default: wxsl_core::node::Value::F32(0.85),
-                },
-            ],
-            ..crate::effect::BLOOM
-        };
+        let retuned = crate::effect::BLOOM.parameters(
+            const {
+                &[
+                    crate::effect::EffectParameter::new(
+                        "threshold",
+                        wxsl_core::node::Value::F32(0.5),
+                    ),
+                    crate::effect::EffectParameter::new("knee", wxsl_core::node::Value::F32(0.6)),
+                    crate::effect::EffectParameter::new(
+                        "strength",
+                        wxsl_core::node::Value::F32(0.85),
+                    ),
+                ]
+            },
+        );
         assert_eq!(
             ShaderVariants::effect_key(&crate::effect::BLOOM, &macros, &set, &[]),
             ShaderVariants::effect_key(&retuned, &macros, &set, &[]),

@@ -65,9 +65,9 @@
 //!
 //! The names re-exported at this root are the stable surface:
 //! the graph, nodes and registry, macros, the material configuration, the
-//! computed resource layouts, and the scene document. Everything reached only
-//! through a module path (`codegen`, `abi`, `lighting`, `stages`, `pipeline`,
-//! `host`, `template`, …) is unstable: documented, usable, and free to change
+//! lighting models and surface styles, the computed resource layouts, and the
+//! scene document. Everything reached only
+//! through a module path (`codegen`, `host`, `pipeline`, …) is unstable: documented, usable, and free to change
 //! in any minor version.
 
 #![forbid(unsafe_code)]
@@ -89,13 +89,20 @@ pub mod resources;
 pub mod scene;
 pub mod stages;
 pub mod style;
-pub mod template;
+mod template;
 pub mod wxsl;
 
+pub use abi::{MaterialStage, MAX_LIGHTS, SURFACE_OUTPUT_ID};
 pub use error::{CodegenError, GraphError, GraphErrors};
-pub use graph::{Edge, Graph, Node, NodeId, SocketRef};
+pub use graph::{AttributeDecl, Edge, Graph, Node, NodeId, SocketRef, StageConstraint};
+pub use lighting::{LightingModel, LightingSet, ModelExtra};
 pub use macros::{MacroDef, MacroKind, MacroSet, MacroValue};
 pub use material::{MaterialConfig, ResolvedMaterialConfig};
-pub use node::{NodeDefinition, NodeRegistry, Socket, Value, ValueType, WxslFunction};
+pub use node::{GraphDomain, NodeDefinition, NodeRegistry, Socket, Value, ValueType, WxslFunction};
+pub use reflection::PlanarReflection;
 pub use resources::{BufferLayout, FieldLayout, MaterialInterface, ResourceBinding, UserBlock};
-pub use scene::{Instance, MaterialEntry, MeshEntry, MeshSource, Scene, TagExpr, Tags};
+pub use scene::{
+    Instance, MaterialEntry, MeshEntry, MeshSource, Projection, SamplerEntry, Scene, SceneCamera,
+    SceneEnvironment, SceneLight, TagExpr, Tags, TextureEntry, TextureSource,
+};
+pub use style::{StyleLighting, SurfaceStyle};

@@ -33,6 +33,7 @@ fn compute_written_indirect_arguments_render_the_same_geometry_as_a_direct_draw(
     let target = OffscreenTarget::new(&gpu.device, probe::SIZE, probe::SIZE);
     let mut renderer = wxsl::render::Renderer::new(
         &gpu.device,
+        &gpu.queue,
         wxsl::stdlib_library(),
         TargetConfig::new(probe::SIZE, probe::SIZE, target.format()),
     )
@@ -52,30 +53,31 @@ fn compute_written_indirect_arguments_render_the_same_geometry_as_a_direct_draw(
         "the reference must draw geometry"
     );
 
-    renderer.add_effect(Effect {
-        id: "test.indirect_arguments",
-        label: "Indirect arguments",
-        description: "Write one indexed draw record",
-        inputs: &[],
-        outputs: &[EffectOutput {
-            name: "arguments",
-            shape: EffectOutputShape::Buffer,
-            description: "indexed draw record",
-        }],
-        parameters: &[EffectParameter {
-            name: "index_count",
-            default: Value::U32(0),
-        }],
-        kind: EffectKind::Compute {
-            entry: "fill_arguments",
-            workgroups: [1, 1, 1],
-        },
-        shader: EffectShader::Source {
-            path: "package::test::indirect_arguments",
-            wxsl: include_str!("probe/indirect.wxsl"),
-        },
-        downlevel: wxsl::render::effect::Downlevel::NativeOnly,
-    });
+    renderer.add_effect(
+        Effect::new(
+            "test.indirect_arguments",
+            EffectKind::Compute {
+                entry: "fill_arguments",
+                workgroups: [1, 1, 1],
+            },
+            EffectShader::Source {
+                path: "package::test::indirect_arguments",
+                wxsl: include_str!("probe/indirect.wxsl"),
+            },
+        )
+        .label("Indirect arguments")
+        .description("Write one indexed draw record")
+        .outputs(
+            const {
+                &[EffectOutput::new(
+                    "arguments",
+                    EffectOutputShape::Buffer,
+                    "indexed draw record",
+                )]
+            },
+        )
+        .parameters(const { &[EffectParameter::new("index_count", Value::U32(0))] }),
+    );
     let mut graph = RenderGraph::new(target.format());
     let args = graph.resource(ResourceDesc::buffer("arguments", 20));
     let depth = graph.resource(ResourceDesc::color("depth", DEPTH_FORMAT));
@@ -116,6 +118,7 @@ fn a_compute_written_buffer_reaches_a_screen_pass_through_the_pass_group() {
     let target = OffscreenTarget::new(&gpu.device, size, size);
     let mut renderer = wxsl::render::Renderer::new(
         &gpu.device,
+        &gpu.queue,
         wxsl::stdlib_library(),
         TargetConfig::new(size, size, target.format()),
     )
@@ -226,6 +229,7 @@ fn the_buffer_ramp_compiles_from_a_document_and_reaches_the_screen() {
 
     let mut renderer = wxsl::render::Renderer::new(
         &gpu.device,
+        &gpu.queue,
         wxsl::stdlib_library(),
         wxsl::render::TargetConfig::new(size, size, target.format()),
     )

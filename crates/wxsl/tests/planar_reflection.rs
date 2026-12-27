@@ -25,15 +25,10 @@ fn planar_composite_compiles_without_a_device() {
 }
 fn effect_request() {
     for effect in [planar::COMPOSITE, planar::COMPOSITE_MAPPED] {
-        wxsl::render::variants::EffectRequest::new(
-            effect,
-            &Default::default(),
-            &Default::default(),
-            &[],
-        )
-        .compile(&wxsl::stdlib_library())
-        .1
-        .unwrap();
+        wxsl::render::EffectRequest::new(effect, &Default::default(), &Default::default(), &[])
+            .compile(&wxsl::stdlib_library())
+            .1
+            .unwrap();
     }
 }
 

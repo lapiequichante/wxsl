@@ -83,10 +83,12 @@ pub fn structures() -> Vec<Structure> {
                 field("view_proj", "view_proj", Matrix),
                 field("inverse_view_proj", "inverse_view_proj", Matrix),
                 field("position", "position", Vector(3)),
-                field("_padding", "_pad0", F32),
+                // 0 for a perspective view, 1 for an orthographic one: a host
+                // that leaves it zero keeps the view it had.
+                field("orthographic", "orthographic", F32),
                 field("previous_view_proj", "previous_view_proj", Matrix),
                 field("previous_position", "previous_position", Vector(3)),
-                field("_padding1", "_pad1", F32),
+                field("previous_orthographic", "previous_orthographic", F32),
             ],
         },
         Structure {

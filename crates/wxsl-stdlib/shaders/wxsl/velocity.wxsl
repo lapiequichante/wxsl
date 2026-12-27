@@ -19,7 +19,8 @@
 
 import package::wxsl::bindings::{
     camera,
-    eye_position,
+    view_direction,
+    previous_view_direction,
     frame_time,
     previous_frame_time,
     previous_instance_row,
@@ -95,7 +96,7 @@ fn previous_vertex_context(input: VertexIn) -> VertexContext {
     out.world_normal = normal;
     out.world_tangent = tangent;
     out.world_bitangent = cross(normal, tangent) * input.tangent.w;
-    out.view_direction = normalize(camera.previous_position - world_origin() - out.world_position);
+    out.view_direction = previous_view_direction(out.world_position);
     out.uv = input.uv;
     out.time = previous_frame_time();
     return out;
@@ -141,7 +142,7 @@ fn velocity_surface_context(vertex: VelocityOut) -> SurfaceContext {
     ctx.world_normal = normalize(vertex.world_normal);
     ctx.world_tangent = normalize(vertex.world_tangent);
     ctx.world_bitangent = normalize(vertex.world_bitangent);
-    ctx.view_direction = normalize(eye_position() - vertex.world_position);
+    ctx.view_direction = view_direction(vertex.world_position);
     ctx.uv = vertex.uv;
     ctx.time = frame_time();
     return ctx;

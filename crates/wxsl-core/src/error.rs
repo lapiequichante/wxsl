@@ -622,6 +622,9 @@ pub enum CodegenError {
     /// and the pipeline's lighting set does not enable `wxsl.preshaded`,
     /// the route that stage's pixels need.
     FragmentNeedsPreshaded,
+    /// The graph's output node asks for a surface style the pipeline's
+    /// lighting set does not enable.
+    Lighting(crate::lighting::LightingError),
     /// A node definition's expression template referenced a socket the node
     /// does not declare. A bug in the node definition, not in the graph.
     BadTemplate {
@@ -681,6 +684,7 @@ impl fmt::Display for CodegenError {
                 "this is a {found} graph, and a {expected} graph is what compiles here"
             ),
             CodegenError::NoOutputNode => f.write_str("graph has no surface output node"),
+            CodegenError::Lighting(error) => error.fmt(f),
             CodegenError::FragmentNeedsPreshaded => f.write_str(
                 "the fragment output makes this material shade in the G-buffer pass, \
                  which needs `wxsl.preshaded` in the pipeline's lighting set",

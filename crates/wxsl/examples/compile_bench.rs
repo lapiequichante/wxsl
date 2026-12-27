@@ -11,6 +11,8 @@
 //! the shader library with a constant of its own, a factor within 1% of
 //! one. `--warm` leaves the library alone: from its second run on, it
 //! measures the cache.
+//!
+//! `--sun` compiles for directional lights only, all this scene has.
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime};
@@ -18,7 +20,8 @@ use std::time::{Duration, Instant, SystemTime};
 use serde_json::json;
 use wxsl::render::gpu::{GpuContext, OffscreenTarget};
 use wxsl::render::{
-    glam::Vec3, Light, RenderRequest, Renderer, ShaderLibrary, StockPipeline, TargetConfig,
+    glam::Vec3, Light, LightClass, RenderRequest, Renderer, ShaderLibrary, StockPipeline,
+    TargetConfig,
 };
 use wxsl::scene::SceneResources;
 
@@ -44,6 +47,7 @@ struct Options {
     model: PathBuf,
     pipeline: StockPipeline,
     warm: bool,
+    sun: bool,
     json: bool,
 }
 
@@ -53,6 +57,7 @@ fn options() -> Result<Options, String> {
             .join("../../resources/glb/CarConcept/CarConcept.glb"),
         pipeline: StockPipeline::Forward,
         warm: false,
+        sun: false,
         json: false,
     };
     for argument in std::env::args().skip(1) {
@@ -60,11 +65,12 @@ fn options() -> Result<Options, String> {
             "--forward" => options.pipeline = StockPipeline::Forward,
             "--deferred" => options.pipeline = StockPipeline::Deferred,
             "--warm" => options.warm = true,
+            "--sun" => options.sun = true,
             "--json" => options.json = true,
             flag if flag.starts_with("--") => {
                 return Err(format!(
                     "unknown option {flag}; usage: compile_bench \
-                     [--forward | --deferred] [--warm] [--json] [MODEL.glb]"
+                     [--forward | --deferred] [--warm] [--sun] [--json] [MODEL.glb]"
                 ))
             }
             path => options.model = PathBuf::from(path),
@@ -119,10 +125,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let target = OffscreenTarget::new(&gpu.device, SIZE, SIZE);
     let mut renderer = Renderer::new(
         &gpu.device,
+        &gpu.queue,
         library,
         TargetConfig::new(SIZE, SIZE, target.format()),
     )?;
     renderer.set_pipeline(options.pipeline);
+    if options.sun {
+        renderer.set_light_class(LightClass::Sun);
+    }
     renderer.set_lighting(imported.lighting()?)?;
 
     // Codegen, with the meshes and textures the scene uploads.
@@ -135,7 +145,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let started = Instant::now();
     for material in resources.materials() {
-        renderer.prepare(&gpu.device, material)?;
+        renderer.prepare(&[material])?;
     }
     let prepare = started.elapsed();
 
@@ -145,15 +155,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     for _ in 0..FRAMES {
         let draws = resources.draw_list();
         let started = Instant::now();
-        renderer.render(
-            &gpu.device,
-            &gpu.queue,
-            &RenderRequest {
-                view: target.view(),
-                environment: &environment,
-                draws: &draws,
-            },
-        )?;
+        renderer.render(&RenderRequest::new(target.view(), &environment, &draws))?;
         frames.push(ms(started.elapsed()));
         gpu.wait();
     }
@@ -179,7 +181,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "counts": {
             "module_parses": stats.module_parses,
             "modules": stats.modules,
-            "distinct_wgsl": stats.distinct_wgsl,
             "wgsl_bytes": stats.wgsl_bytes,
             "pipelines": stats.pipelines,
         },

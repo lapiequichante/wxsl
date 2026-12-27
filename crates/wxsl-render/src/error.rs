@@ -272,7 +272,7 @@ impl fmt::Display for RenderError {
             }
             RenderError::Lighting { material, error } => write!(
                 f,
-                "material `{material}`: {error} - a material's model must be one the                  enabled set names (see `Renderer::set_lighting` and `Material::with_lighting`)"
+                "material `{material}`: {error} - a material's model must be one the                  enabled set names (see `Renderer::set_lighting` and `Material::new`)"
             ),
             RenderError::NotConfigured => {
                 f.write_str("pipeline has no target yet: call `configure` first")

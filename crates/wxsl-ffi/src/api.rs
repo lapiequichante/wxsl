@@ -1,6 +1,7 @@
 //! Safe request handlers. All planning, layouts and compilation delegate to shared crates.
 
 use std::collections::BTreeMap;
+use std::sync::LazyLock;
 
 use serde::{de::DeserializeOwned, Deserialize};
 use serde_json::{json, Value};
@@ -180,6 +181,8 @@ fn parse<T: DeserializeOwned>(bytes: &[u8]) -> Result<T> {
 struct Config {
     target: TargetDesc,
     lighting_models: Vec<String>,
+    /// The surface styles compiled in beside the models.
+    surface_styles: Vec<String>,
     features: Vec<String>,
     macros: MacroSet,
     /// What the host's device can run; absent is the full
@@ -192,6 +195,7 @@ impl Default for Config {
         Self {
             target: TargetDesc::new(800, 600, TextureFormat::Rgba8Unorm),
             lighting_models: vec!["wxsl.pbr".into()],
+            surface_styles: Vec::new(),
             features: Vec::new(),
             macros: MacroSet::new(),
             profile: Profile::FULL,
@@ -215,7 +219,17 @@ impl Config {
                     .ok_or_else(|| invalid(format!("unknown lighting model `{name}`")))
             })
             .collect::<Result<Vec<_>>>()?;
-        let lighting = LightingSet::new(models).map_err(invalid)?;
+        let styles = self
+            .surface_styles
+            .iter()
+            .map(|name| {
+                wxsl_core::style::shipped(name)
+                    .ok_or_else(|| invalid(format!("unknown surface style `{name}`")))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        let lighting = LightingSet::new(models)
+            .and_then(|set| set.with_styles(styles))
+            .map_err(invalid)?;
         let names = self.features.iter().map(String::as_str).collect::<Vec<_>>();
         let features = lighting::feature_requests(&names).map_err(invalid)?;
         let config = PipelineConfig {
@@ -245,10 +259,13 @@ struct Library {
 
 impl Library {
     fn modules(&self) -> Result<wxsl_lang::Modules> {
-        let mut modules = wxsl_lang::Modules::new();
-        for (path, source) in wxsl_stdlib::MODULES {
-            modules.insert(*path, *source);
-        }
+        // Parsed once for the process, whatever number of requests it serves.
+        static SHIPPED: LazyLock<wxsl_lang::Modules> = LazyLock::new(|| {
+            let mut modules = wxsl_lang::Modules::new();
+            modules.insert_all(wxsl_stdlib::MODULES.iter().copied());
+            modules
+        });
+        let mut modules = SHIPPED.clone();
         for (path, source) in &self.modules {
             if wxsl_lang::ModulePath::parse(path).is_none() {
                 return Err(invalid(format!("invalid module path `{path}`")));

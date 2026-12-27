@@ -12,9 +12,7 @@
 //! are the shading passes' own (`lighting::debug_views`).
 
 use wxsl_core::node::Value;
-use wxsl_render::effect::{
-    Effect, EffectInput, EffectInputKind, EffectKind, EffectParameter, EffectShader,
-};
+use wxsl_render::effect::{Effect, EffectInput, EffectKind, EffectParameter, EffectShader};
 use wxsl_render::pass::{PassKind, PassView, ResourceId};
 use wxsl_render::types::{
     BlendComponent, BlendFactor, BlendOperation, BlendState, CompareFunction,
@@ -230,86 +228,59 @@ pub(crate) fn scene_depth(graph: &RenderGraph) -> Option<ResourceId> {
 const TARGET: Value = Value::Vec2([512.0, 512.0]);
 
 /// The light grid's count per cluster.
-const LIGHT_COUNT: Effect = Effect {
-    id: "editor.view_lights",
-    label: "light count",
-    description: "Show how many local lights each cluster lists (debug view).",
-    kind: EffectKind::Screen {
+static LIGHT_COUNT: Effect = Effect::new(
+    "editor.view_lights",
+    EffectKind::Screen {
         vertex_entry: "view_lights_vs",
         fragment_entry: "view_lights_fs",
     },
-    inputs: &[EffectInput {
-        name: "depth",
-        // `Image`, as for `inspect_depth`: the binding follows the format.
-        kind: EffectInputKind::Image,
-        description: "The scene's depth.",
-        history: 0,
-    }],
-    outputs: &[],
-    parameters: &[EffectParameter {
-        name: "view_size",
-        default: TARGET,
-    }],
-    shader: EffectShader::Source {
+    EffectShader::Source {
         path: "package::editor::view_lights",
         wxsl: include_str!("../shaders/view_lights.wxsl"),
     },
-    downlevel: wxsl_render::effect::Downlevel::Portable,
-};
+)
+.label("light count")
+.description("Show how many local lights each cluster lists (debug view).")
+.inputs(&[EffectInput::image(
+    "depth",
+    // `Image`, as for `inspect_depth`: the binding follows the format.
+    "The scene's depth.",
+)])
+.parameters(&[EffectParameter::new("view_size", TARGET)]);
 
 /// The shadow cascades.
-const CASCADES: Effect = Effect {
-    id: "editor.view_cascades",
-    label: "cascades",
-    description: "Show which shadow cascade covers each surface (debug view).",
-    kind: EffectKind::Screen {
+static CASCADES: Effect = Effect::new(
+    "editor.view_cascades",
+    EffectKind::Screen {
         vertex_entry: "view_cascades_vs",
         fragment_entry: "view_cascades_fs",
     },
-    inputs: &[EffectInput {
-        name: "depth",
-        kind: EffectInputKind::Image,
-        description: "The scene's depth.",
-        history: 0,
-    }],
-    outputs: &[],
-    parameters: &[EffectParameter {
-        name: "view_size",
-        default: TARGET,
-    }],
-    shader: EffectShader::Source {
+    EffectShader::Source {
         path: "package::editor::view_cascades",
         wxsl: include_str!("../shaders/view_cascades.wxsl"),
     },
-    downlevel: wxsl_render::effect::Downlevel::Portable,
-};
+)
+.label("cascades")
+.description("Show which shadow cascade covers each surface (debug view).")
+.inputs(&[EffectInput::image("depth", "The scene's depth.")])
+.parameters(&[EffectParameter::new("view_size", TARGET)]);
 
 /// The shadow atlas, its depth shown linearly.
-const ATLAS: Effect = Effect {
-    id: "editor.view_atlas",
-    label: "shadow atlas",
-    description: "Show the shadow atlas, its depth linear (debug view).",
-    kind: EffectKind::Screen {
+static ATLAS: Effect = Effect::new(
+    "editor.view_atlas",
+    EffectKind::Screen {
         vertex_entry: "view_atlas_vs",
         fragment_entry: "view_atlas_fs",
     },
-    inputs: &[EffectInput {
-        name: "atlas",
-        kind: EffectInputKind::Image,
-        description: "The shadow atlas.",
-        history: 0,
-    }],
-    outputs: &[],
-    parameters: &[EffectParameter {
-        name: "view_size",
-        default: TARGET,
-    }],
-    shader: EffectShader::Source {
+    EffectShader::Source {
         path: "package::editor::view_atlas",
         wxsl: include_str!("../shaders/view_atlas.wxsl"),
     },
-    downlevel: wxsl_render::effect::Downlevel::Portable,
-};
+)
+.label("shadow atlas")
+.description("Show the shadow atlas, its depth linear (debug view).")
+.inputs(&[EffectInput::image("atlas", "The shadow atlas.")])
+.parameters(&[EffectParameter::new("view_size", TARGET)]);
 
 /// Every effect the views and pass stepping register.
 pub(crate) const EFFECTS: [&Effect; 5] = [
@@ -323,7 +294,7 @@ pub(crate) const EFFECTS: [&Effect; 5] = [
 #[cfg(test)]
 mod tests {
     use super::*;
-    use wxsl_render::pipeline::PipelineConfig;
+    use wxsl_render::PipelineConfig;
     use wxsl_render::{StockPipeline, TargetConfig};
 
     #[test]

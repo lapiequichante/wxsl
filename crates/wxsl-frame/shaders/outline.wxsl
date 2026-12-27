@@ -4,7 +4,8 @@
 //! so its second difference is zero on a floor seen at any angle and large at
 //! a silhouette or a crease. The difference is measured relative to the
 //! nearest of the points, which makes the threshold a proportion of the depth
-//! rather than a distance.
+//! rather than a distance. In an orthographic view it is the depth itself that
+//! is linear, and the view's height the threshold is a proportion of.
 
 import package::wxsl::bindings::{camera, point_sampler};
 
@@ -24,18 +25,26 @@ fn outline_vs(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
 }
 
 // One over the view depth at `pixel`: the clip `w` the inverse projection
-// leaves undivided.
+// leaves undivided. The depth in heights of the view for an orthographic one.
 fn inverse_depth(pixel: vec2f, size: vec2f) -> f32 {
     let uv = clamp(pixel, vec2f(0.5), size - vec2f(0.5)) / size;
     let depth = textureSampleLevel(depth_image, point_sampler, uv, 0.0).x;
     let ndc = vec4f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, depth, 1.0);
+    if camera.orthographic > 0.5 {
+        return depth * length(camera.inverse_view_proj[2].xyz) / view_height();
+    }
     return max((camera.inverse_view_proj * ndc).w, 0.0);
+}
+
+fn view_height() -> f32 {
+    return 2.0 * length(camera.inverse_view_proj[1].xyz);
 }
 
 fn bend(pixel: vec2f, step: vec2f, here: f32, size: vec2f) -> f32 {
     let a = inverse_depth(pixel + step, size);
     let b = inverse_depth(pixel - step, size);
-    return abs(a + b - 2.0 * here) / max(max(a, b), max(here, 1e-9));
+    let scale = select(max(max(a, b), max(here, 1e-9)), 1.0, camera.orthographic > 0.5);
+    return abs(a + b - 2.0 * here) / scale;
 }
 
 @fragment
@@ -47,10 +56,13 @@ fn outline_fs(@builtin(position) position: vec4f) -> @location(0) vec4f {
     let reach = max(params.width * 0.5, 1.0);
     let across = bend(position.xy, vec2f(reach, 0.0), here, size);
     let down = bend(position.xy, vec2f(0.0, reach), here, size);
-    let near = max(here, max(
+    var near = max(here, max(
         max(inverse_depth(position.xy + vec2f(reach, 0.0), size), inverse_depth(position.xy - vec2f(reach, 0.0), size)),
         max(inverse_depth(position.xy + vec2f(0.0, reach), size), inverse_depth(position.xy - vec2f(0.0, reach), size)),
     ));
+    if camera.orthographic > 0.5 {
+        near = 1.0 / view_height();
+    }
     let fade = saturate(near * params.reach - 1.0);
     let ink = smoothstep(FAINT, FULL, max(across, down)) * fade * saturate(params.strength);
     return vec4f(mix(color.rgb, params.color.rgb, ink), color.a);

@@ -170,7 +170,7 @@ impl MsdfCompute {
 
     /// The WGSL the compute pass compiled to.
     ///
-    /// Same reason [`crate::variants::ShaderVariant::wgsl`] is kept: when a
+    /// Same reason `crate::variants::ShaderVariant::wgsl` is kept: when a
     /// glyph comes out wrong, this is the only readable answer to what the
     /// GPU was actually running.
     pub fn wgsl(&self) -> &str {

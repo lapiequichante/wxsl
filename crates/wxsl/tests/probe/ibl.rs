@@ -1,9 +1,7 @@
 //! Shared analytic HDR bake fixture, exported unchanged to Dawn.
 use wxsl_core::node::Value;
 use wxsl_render::{
-    effect::{
-        ibl, Effect, EffectInput, EffectInputKind, EffectKind, EffectParameter, EffectShader,
-    },
+    effect::{ibl, Effect, EffectInput, EffectKind, EffectParameter, EffectShader},
     graph::RenderGraph,
     pass::{Attachment, Extent, PassDesc, Policy, Read, ResourceDesc},
     types::{Color, TextureFormat},
@@ -166,56 +164,32 @@ const KIND: EffectKind = EffectKind::Screen {
     vertex_entry: "vertex",
     fragment_entry: "fragment",
 };
-const INPUT: EffectInput = EffectInput {
-    name: "image",
-    kind: EffectInputKind::Image,
-    description: "Cube radiance",
-    history: 0,
-};
-pub const SOURCE: Effect = Effect {
-    id: "test.ibl_source",
-    label: "Analytic HDR source",
-    description: "Constant or directional HDR equirectangular fixture",
-    kind: KIND,
-    inputs: &[],
-    outputs: &[],
-    parameters: &[EffectParameter {
-        name: "directional",
-        default: Value::U32(0),
-    }],
-    shader: EffectShader::Source {
+const fn input(name: &'static str) -> EffectInput {
+    EffectInput::image(name, "Cube radiance")
+}
+pub const SOURCE: Effect = Effect::new(
+    "test.ibl_source",
+    KIND,
+    EffectShader::Source {
         path: "package::test::ibl_source",
         wxsl: include_str!("ibl_source.wxsl"),
     },
-    downlevel: wxsl_render::effect::Downlevel::Portable,
-};
-pub const VIEW: Effect = Effect {
-    id: "test.ibl_view",
-    label: "IBL bake probe",
-    description: "Cardinal directions at diffuse and specular endpoints",
-    kind: KIND,
-    inputs: &[
-        INPUT,
-        EffectInput {
-            name: "diffuse",
-            ..INPUT
-        },
-        EffectInput {
-            name: "specular",
-            ..INPUT
-        },
-    ],
-    outputs: &[],
-    parameters: &[EffectParameter {
-        name: "directional_uv",
-        default: Value::U32(0),
-    }],
-    shader: EffectShader::Source {
+)
+.label("Analytic HDR source")
+.description("Constant or directional HDR equirectangular fixture")
+.parameters(&[EffectParameter::new("directional", Value::U32(0))]);
+pub const VIEW: Effect = Effect::new(
+    "test.ibl_view",
+    KIND,
+    EffectShader::Source {
         path: "package::test::ibl_view",
         wxsl: include_str!("ibl_view.wxsl"),
     },
-    downlevel: wxsl_render::effect::Downlevel::Portable,
-};
+)
+.label("IBL bake probe")
+.description("Cardinal directions at diffuse and specular endpoints")
+.inputs(&[input("image"), input("diffuse"), input("specular")])
+.parameters(&[EffectParameter::new("directional_uv", Value::U32(0))]);
 pub fn effects() -> [Effect; 6] {
     [
         SOURCE,

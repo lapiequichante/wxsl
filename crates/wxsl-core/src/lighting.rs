@@ -56,7 +56,7 @@ use std::fmt::Write as _;
 
 use crate::abi::{self, GBufferPrecision, GBufferTarget};
 use crate::identity;
-use crate::style::{self, StyleLighting, SurfaceStyle};
+use crate::style::{self, StyleChoice, StyleLighting, SurfaceStyle};
 use crate::wxsl::stable_hash;
 
 /// The field name of the G-buffer target every model's data shares.
@@ -339,6 +339,7 @@ impl GBufferPlan {
 
 /// One lighting model: a registry entry, and the whole contract.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct LightingModel {
     /// The id written into the G-buffer and switched over. Unique within a
     /// set, and stable across sessions — a saved scene names models, so
@@ -373,6 +374,51 @@ pub struct LightingModel {
 }
 
 impl LightingModel {
+    /// The model `name`, whose `function` is in `module`.
+    pub const fn new(
+        id: u32,
+        name: &'static str,
+        module: &'static str,
+        function: &'static str,
+        doc: &'static str,
+    ) -> Self {
+        LightingModel {
+            id,
+            name,
+            module,
+            function,
+            ambient: None,
+            area: None,
+            extra: None,
+            feature: None,
+            doc,
+        }
+    }
+
+    /// Light the environment with its own function.
+    pub const fn ambient(mut self, ambient: &'static str) -> Self {
+        self.ambient = Some(ambient);
+        self
+    }
+
+    /// Answer rectangles and tubes with its own integral.
+    pub const fn area(mut self, area: &'static str) -> Self {
+        self.area = Some(area);
+        self
+    }
+
+    /// Ask for a G-buffer target.
+    pub const fn extra(mut self, extra: ModelExtra) -> Self {
+        self.extra = Some(extra);
+        self
+    }
+
+    /// Consume the channel of a [`FEATURES`] entry.
+    pub const fn feature(mut self, feature: &'static str) -> Self {
+        self.feature = Some(feature);
+        self
+    }
+
     /// The registry entry as a cache-key and label string.
     fn signature(&self) -> String {
         let mut signature = format!("{}:{}", self.name, self.id);
@@ -431,7 +477,15 @@ pub enum LightingError {
         /// Its id.
         id: u32,
     },
-    /// A frame asks for a style the set does not enable.
+    /// A model's id leaves no room for a style's beside it.
+    ModelBesideStyles {
+        /// The model's name.
+        name: String,
+        /// Its id.
+        id: u32,
+    },
+    /// A frame, a material or a graph asks for a style the set does not
+    /// enable.
     UnknownStyle {
         /// The name that was asked for.
         name: String,
@@ -501,8 +555,14 @@ impl fmt::Display for LightingError {
             LightingError::InvalidStyle { name, id } => write!(
                 f,
                 "surface style `{name}` (id {id}) needs a `package.name` name and an id of its \
-                 own; 0 and `{}` are the unstyled frame's",
+                 own under {}; 0 and `{}` are the unstyled frame's",
+                style::MAX_STYLES,
                 style::PHOTOREAL
+            ),
+            LightingError::ModelBesideStyles { name, id } => write!(
+                f,
+                "lighting model `{name}` has id {id}, and a set with surface styles needs ids \
+                 under {STYLE_STRIDE}"
             ),
             LightingError::UnknownStyle { name } => write!(
                 f,
@@ -659,6 +719,7 @@ impl LightingSet {
         for (index, style) in styles.iter().enumerate() {
             let taken = |other: &SurfaceStyle| other.id == style.id || other.name == style.name;
             if style.id == 0
+                || style.id >= style::MAX_STYLES
                 || style.name == style::PHOTOREAL
                 || !identity::is_namespaced(style.name)
                 || styles[index + 1..].iter().any(taken)
@@ -668,6 +729,16 @@ impl LightingSet {
                     id: style.id,
                 });
             }
+        }
+        // One channel of the G-buffer holds both ids.
+        if let (Some(model), false) = (
+            self.models.iter().find(|model| model.id >= STYLE_STRIDE),
+            styles.is_empty(),
+        ) {
+            return Err(LightingError::ModelBesideStyles {
+                name: model.name.to_string(),
+                id: model.id,
+            });
         }
         self.styles = styles;
         Ok(self)
@@ -741,6 +812,12 @@ impl LightingSet {
     pub fn default_model(&self) -> &LightingModel {
         // `new` rejects the empty set; `single` cannot build one.
         &self.models[0]
+    }
+
+    /// Whether the G-buffer stores an id per pixel: which model shades it,
+    /// and which style its material asked for.
+    pub(crate) fn stores_id(&self) -> bool {
+        self.dispatches() || !self.styles.is_empty()
     }
 
     /// Whether fragments must carry an id for the lighting pass to
@@ -972,6 +1049,14 @@ pub const DEFAULT_MODELS: &[LightingModel] = &[
     },
 ];
 
+/// What a style's id is multiplied by where the G-buffer stores it with a
+/// model's: a half float is exact up to 2048, so [`style::MAX_STYLES`]
+/// styles beside 64 models.
+const STYLE_STRIDE: u32 = 64;
+
+/// The variable of the lighting pass holding the style of its pixel.
+const PIXEL_STYLE: &str = "pixel_style";
+
 /// The id of the model [`default_set`] shades with, and the
 /// model a material that names none gets: the same Cook-Torrance model the
 /// ABI shaded with before models existed.
@@ -1004,6 +1089,9 @@ pub struct MaterialLighting {
     pub set: LightingSet,
     /// The id of this material's model, which must be in `set`.
     pub model: u32,
+    /// The id of the style this material asks for, which must be in `set`;
+    /// `None` leaves it to the graph's output node.
+    pub style: Option<u32>,
     /// The feature channels the surrounding pipeline carries, which the
     /// material's G-buffer struct must match — resolved together with the
     /// set, because a material compiled for one plan cannot be drawn under
@@ -1034,6 +1122,7 @@ impl MaterialLighting {
         Ok(MaterialLighting {
             set: set.clone(),
             model,
+            style: None,
             features: Vec::new(),
         })
     }
@@ -1058,6 +1147,17 @@ impl MaterialLighting {
         &self.set
     }
 
+    /// The set's styles, and how this material picks its own among them.
+    pub(crate) fn styles(&self) -> StyleChoice<'_> {
+        StyleChoice::of_material(self.set.styles(), self.style.unwrap_or(0))
+    }
+
+    /// What this material's pixels store beside their normal: `model`, and
+    /// the material's style above it.
+    pub(crate) fn stored_id(&self, model: u32) -> u32 {
+        self.style.unwrap_or(0) * STYLE_STRIDE + model
+    }
+
     /// The feature channels this material's G-buffer carries.
     pub fn features(&self) -> &[ChannelRequest] {
         &self.features
@@ -1072,6 +1172,7 @@ impl Default for MaterialLighting {
         MaterialLighting {
             set: default_single_set(),
             model: DEFAULT_MODEL_ID,
+            style: None,
             features: Vec::new(),
         }
     }
@@ -1125,7 +1226,7 @@ pub fn shade_surface(dispatch: &Dispatch) -> GeneratedLighting {
         Dispatch::Direct(_) => &[],
         Dispatch::Switch(set) => set.styles(),
     };
-    shade_surface_with(dispatch, styles, &[], true)
+    shade_surface_with(dispatch, StyleChoice::of_material(styles, 0), &[], true)
 }
 
 /// The `${NAME}`-holed templates the generators fill, embedded at compile
@@ -1158,9 +1259,9 @@ const DEBUG_SURFACE_TEMPLATE: &str = include_str!("../templates/lighting/debug_s
 /// registry entry names the feature reads the shared model target as
 /// `extra` under the feature's own macro — zeros when the plan does not
 /// carry it.
-pub fn shade_surface_with(
+pub(crate) fn shade_surface_with(
     dispatch: &Dispatch,
-    styles: &[SurfaceStyle],
+    styles: StyleChoice<'_>,
     features: &[ChannelRequest],
     declare_macros: bool,
 ) -> GeneratedLighting {
@@ -1171,20 +1272,20 @@ pub fn shade_surface_with(
 /// packing the reconstructed base surface.
 fn shade_surface_from(
     dispatch: &Dispatch,
-    styles: &[SurfaceStyle],
+    styles: StyleChoice<'_>,
     features: &[ChannelRequest],
     declare_macros: bool,
     stored_extra: bool,
 ) -> GeneratedLighting {
     // The preshaded route is not a surface to restyle.
     let styles = match dispatch {
-        Dispatch::Direct(model) if model.name == PRESHADED_MODEL => &[],
+        Dispatch::Direct(model) if model.name == PRESHADED_MODEL => StyleChoice::default(),
         _ => styles,
     };
     // Each function the shading calls starts with the styles that answer in
     // its place; without styles these are all empty.
     let styled = |statement: &dyn Fn(&StyleLighting) -> String| {
-        style::switch(styles, |style| style.lighting.as_ref().map(statement))
+        styles.switch(|style| style.lighting.as_ref().map(statement))
     };
     let light_styles = styled(&|hooks| format!("return {}(surface, ctx, light);", hooks.light));
     // No analytic integral: the light loop samples the light instead.
@@ -1465,7 +1566,7 @@ fn shade_surface_from(
         }
     };
 
-    for style in styles {
+    for style in styles.styles {
         if let Some(hooks) = &style.lighting {
             imports.push((style.module, hooks.light));
             imports.push((style.module, hooks.ambient));
@@ -1575,7 +1676,7 @@ pub fn pack_gbuffer(
         } else {
             ""
         },
-        id_param = if set.dispatches() {
+        id_param = if set.stores_id() {
             ", model_id: u32"
         } else {
             ""
@@ -1583,7 +1684,7 @@ pub fn pack_gbuffer(
         struct_name = abi::GBUFFER_STRUCT,
     );
     imports.push((abi::GBUFFER_MODULE, abi::ENCODE_NORMAL_FN));
-    let model_id = if set.dispatches() {
+    let model_id = if set.stores_id() {
         "f32(model_id)"
     } else {
         "0.0"
@@ -1958,7 +2059,10 @@ pub fn lighting_pass_source(set: &LightingSet, features: &[ChannelRequest]) -> S
     } else {
         Some(shade_surface_from(
             &dispatch,
-            set.styles(),
+            StyleChoice {
+                styles: set.styles(),
+                pick: PIXEL_STYLE.to_string(),
+            },
             features,
             true,
             true,
@@ -1985,7 +2089,7 @@ pub fn lighting_pass_source(set: &LightingSet, features: &[ChannelRequest]) -> S
     );
 
     out.push_str(
-        "import package::wxsl::bindings::{camera, eye_position, point_sampler, scene, world_origin};
+        "import package::wxsl::bindings::{camera, point_sampler, scene, view_direction, world_origin};
 ",
     );
     out.push_str(
@@ -2051,11 +2155,26 @@ pub fn lighting_pass_source(set: &LightingSet, features: &[ChannelRequest]) -> S
 
     // The id line exists only when the set dispatches. Half floats hold
     // small integers exactly, so the id needs no scale.
-    let model_id_line = if set.dispatches() {
-        "    out.model_id = u32(round(normal.w));\n".to_string()
-    } else {
-        String::new()
-    };
+    // Above it, the style the material asked for, which the frame's own
+    // replaces.
+    let styled = !passthrough && !set.styles().is_empty();
+    let mut model_id_line = String::new();
+    if styled {
+        let _ = writeln!(unpacked, "var<private> {PIXEL_STYLE}: u32;\n");
+        let _ = writeln!(
+            model_id_line,
+            "    let stored_id = u32(round(normal.w));\n    \
+             {PIXEL_STYLE} = select(scene.surface_style, stored_id / {STYLE_STRIDE}u, \
+             scene.surface_style == 0u);"
+        );
+    }
+    if set.dispatches() {
+        let id = match set.styles().is_empty() {
+            true => "u32(round(normal.w))".to_string(),
+            false => format!("u32(round(normal.w)) % {STYLE_STRIDE}u"),
+        };
+        let _ = writeln!(model_id_line, "    out.model_id = {id};");
+    }
     let extras_unpack = if plan.model_data() {
         format!("    out.{MODEL_DATA_FIELD} = {MODEL_DATA_FIELD};\n")
     } else {

@@ -1,4 +1,5 @@
 pub mod wxsl_frame
+pub use wxsl_frame::Projection
 pub mod wxsl_frame::effect
 pub mod wxsl_frame::effect::glare
 pub enum wxsl_frame::effect::glare::Flare
@@ -131,6 +132,8 @@ impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::effect::ibl::BakeOutpu
 pub const wxsl_frame::effect::ibl::BACKGROUND: wxsl_frame::effect::Effect
 pub const wxsl_frame::effect::ibl::DIFFUSE: wxsl_frame::effect::Effect
 pub const wxsl_frame::effect::ibl::EQUIRECT_TO_CUBE: wxsl_frame::effect::Effect
+pub const wxsl_frame::effect::ibl::LTC_SIZE: u32
+pub const wxsl_frame::effect::ibl::LTC_TABLE: &[u8]
 pub const wxsl_frame::effect::ibl::PROBE_FACE: wxsl_frame::effect::Effect
 pub const wxsl_frame::effect::ibl::RESAMPLE: wxsl_frame::effect::Effect
 pub const wxsl_frame::effect::ibl::SPECULAR: wxsl_frame::effect::Effect
@@ -235,9 +238,11 @@ pub fn wxsl_frame::effect::ssr::append_half(&mut wxsl_frame::graph::FrameGraph, 
 pub fn wxsl_frame::effect::ssr::gbuffer(&mut wxsl_frame::graph::FrameGraph, alloc::vec::Vec<wxsl_core::abi::GBufferTarget>, &str) -> core::result::Result<[wxsl_frame::pass::ResourceId; 2], alloc::string::String>
 pub mod wxsl_frame::effect::stylize
 pub const wxsl_frame::effect::stylize::OUTLINE: wxsl_frame::effect::Effect
+pub const wxsl_frame::effect::stylize::PAPER: wxsl_frame::effect::Effect
 pub const wxsl_frame::effect::stylize::PIXELATE: wxsl_frame::effect::Effect
 pub const wxsl_frame::effect::stylize::SKY: wxsl_frame::effect::Effect
 pub fn wxsl_frame::effect::stylize::outline(&mut wxsl_frame::graph::FrameGraph, wxsl_frame::pass::ResourceId, wxsl_frame::pass::ResourceId, wxsl_frame::pass::ResourceId, f32, &str)
+pub fn wxsl_frame::effect::stylize::paper(&mut wxsl_frame::graph::FrameGraph, wxsl_frame::pass::ResourceId, &str) -> wxsl_frame::pass::ResourceId
 pub fn wxsl_frame::effect::stylize::pixelate(&mut wxsl_frame::graph::FrameGraph, wxsl_frame::pass::ResourceId, wxsl_frame::pass::Attachment, f32, &str)
 pub fn wxsl_frame::effect::stylize::sky(&mut wxsl_frame::graph::FrameGraph, wxsl_frame::pass::ResourceId, wxsl_frame::pass::ResourceId, wxsl_frame::pass::ResourceId, [f32; 2], &str) -> wxsl_frame::pass::ResourceId
 pub mod wxsl_frame::effect::sun
@@ -364,7 +369,7 @@ impl core::marker::Unpin for wxsl_frame::effect::EffectShader
 impl core::marker::UnsafeUnpin for wxsl_frame::effect::EffectShader
 impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::effect::EffectShader
 impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::effect::EffectShader
-pub struct wxsl_frame::effect::Effect
+#[non_exhaustive] pub struct wxsl_frame::effect::Effect
 pub wxsl_frame::effect::Effect::description: &'static str
 pub wxsl_frame::effect::Effect::downlevel: wxsl_frame::effect::Downlevel
 pub wxsl_frame::effect::Effect::id: &'static str
@@ -376,17 +381,25 @@ pub wxsl_frame::effect::Effect::parameters: &'static [wxsl_frame::effect::Effect
 pub wxsl_frame::effect::Effect::shader: wxsl_frame::effect::EffectShader
 impl wxsl_frame::effect::Effect
 pub fn wxsl_frame::effect::Effect::declares(&self, &str) -> bool
+pub const fn wxsl_frame::effect::Effect::description(self, &'static str) -> Self
+pub const fn wxsl_frame::effect::Effect::downlevel(self, wxsl_frame::effect::Downlevel) -> Self
 pub fn wxsl_frame::effect::Effect::fits_pass_screen(&self) -> bool
 pub fn wxsl_frame::effect::Effect::from_bake(&'static str, &'static str, &'static str, &wxsl_core::graph::Graph, &str, &wxsl_core::macros::MacroSet, &wxsl_core::node::NodeRegistry) -> core::result::Result<wxsl_frame::effect::Effect, wxsl_core::error::CodegenError>
 pub fn wxsl_frame::effect::Effect::from_graph(&'static str, &'static str, &'static str, wxsl_core::graph::Graph, &wxsl_core::node::NodeRegistry) -> core::result::Result<wxsl_frame::effect::Effect, wxsl_core::error::CodegenError>
 pub fn wxsl_frame::effect::Effect::graph(&self) -> core::option::Option<&wxsl_core::graph::Graph>
 pub fn wxsl_frame::effect::Effect::initial_parameters(&self, &alloc::collections::btree::map::BTreeMap<alloc::string::String, wxsl_core::node::Value>) -> core::result::Result<alloc::vec::Vec<u8>, alloc::string::String>
+pub const fn wxsl_frame::effect::Effect::inputs(self, &'static [wxsl_frame::effect::EffectInput]) -> Self
 pub fn wxsl_frame::effect::Effect::is_compute(&self) -> bool
+pub const fn wxsl_frame::effect::Effect::label(self, &'static str) -> Self
 pub fn wxsl_frame::effect::Effect::module_source(&self, &wxsl_core::lighting::LightingSet, &[wxsl_core::lighting::ChannelRequest]) -> (&'static str, alloc::borrow::Cow<'static, str>)
+pub const fn wxsl_frame::effect::Effect::new(&'static str, wxsl_frame::effect::EffectKind, wxsl_frame::effect::EffectShader) -> Self
 pub fn wxsl_frame::effect::Effect::on(&self, &wxsl_frame::profile::Profile) -> alloc::borrow::Cow<'_, wxsl_frame::effect::Effect>
+pub const fn wxsl_frame::effect::Effect::outputs(self, &'static [wxsl_frame::effect::EffectOutput]) -> Self
 pub fn wxsl_frame::effect::Effect::param_layout(&self) -> wxsl_core::resources::BufferLayout
+pub const fn wxsl_frame::effect::Effect::parameters(self, &'static [wxsl_frame::effect::EffectParameter]) -> Self
 pub fn wxsl_frame::effect::Effect::params_header(&self) -> alloc::string::String
 pub fn wxsl_frame::effect::Effect::shader_macros(&self, &wxsl_core::macros::MacroSet) -> wxsl_core::macros::MacroSet
+pub const fn wxsl_frame::effect::Effect::variant(self, &'static str, wxsl_frame::effect::EffectKind) -> Self
 impl core::clone::Clone for wxsl_frame::effect::Effect
 pub fn wxsl_frame::effect::Effect::clone(&self) -> Self
 impl core::cmp::PartialEq for wxsl_frame::effect::Effect
@@ -401,11 +414,17 @@ impl core::marker::Unpin for wxsl_frame::effect::Effect
 impl core::marker::UnsafeUnpin for wxsl_frame::effect::Effect
 impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::effect::Effect
 impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::effect::Effect
-pub struct wxsl_frame::effect::EffectInput
+#[non_exhaustive] pub struct wxsl_frame::effect::EffectInput
 pub wxsl_frame::effect::EffectInput::description: &'static str
 pub wxsl_frame::effect::EffectInput::history: u32
 pub wxsl_frame::effect::EffectInput::kind: wxsl_frame::effect::EffectInputKind
 pub wxsl_frame::effect::EffectInput::name: &'static str
+impl wxsl_frame::effect::EffectInput
+pub const fn wxsl_frame::effect::EffectInput::buffer(&'static str, &'static str) -> Self
+pub const fn wxsl_frame::effect::EffectInput::depth(&'static str, &'static str) -> Self
+pub const fn wxsl_frame::effect::EffectInput::history(self, u32) -> Self
+pub const fn wxsl_frame::effect::EffectInput::image(&'static str, &'static str) -> Self
+pub const fn wxsl_frame::effect::EffectInput::new(&'static str, wxsl_frame::effect::EffectInputKind, &'static str) -> Self
 impl core::clone::Clone for wxsl_frame::effect::EffectInput
 pub fn wxsl_frame::effect::EffectInput::clone(&self) -> Self
 impl core::cmp::Eq for wxsl_frame::effect::EffectInput
@@ -424,10 +443,12 @@ impl core::marker::Unpin for wxsl_frame::effect::EffectInput
 impl core::marker::UnsafeUnpin for wxsl_frame::effect::EffectInput
 impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::effect::EffectInput
 impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::effect::EffectInput
-pub struct wxsl_frame::effect::EffectOutput
+#[non_exhaustive] pub struct wxsl_frame::effect::EffectOutput
 pub wxsl_frame::effect::EffectOutput::description: &'static str
 pub wxsl_frame::effect::EffectOutput::name: &'static str
 pub wxsl_frame::effect::EffectOutput::shape: wxsl_frame::effect::EffectOutputShape
+impl wxsl_frame::effect::EffectOutput
+pub const fn wxsl_frame::effect::EffectOutput::new(&'static str, wxsl_frame::effect::EffectOutputShape, &'static str) -> Self
 impl core::clone::Clone for wxsl_frame::effect::EffectOutput
 pub fn wxsl_frame::effect::EffectOutput::clone(&self) -> Self
 impl core::cmp::Eq for wxsl_frame::effect::EffectOutput
@@ -446,10 +467,11 @@ impl core::marker::Unpin for wxsl_frame::effect::EffectOutput
 impl core::marker::UnsafeUnpin for wxsl_frame::effect::EffectOutput
 impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::effect::EffectOutput
 impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::effect::EffectOutput
-pub struct wxsl_frame::effect::EffectParameter
+#[non_exhaustive] pub struct wxsl_frame::effect::EffectParameter
 pub wxsl_frame::effect::EffectParameter::default: wxsl_core::node::Value
 pub wxsl_frame::effect::EffectParameter::name: &'static str
 impl wxsl_frame::effect::EffectParameter
+pub const fn wxsl_frame::effect::EffectParameter::new(&'static str, wxsl_core::node::Value) -> Self
 pub fn wxsl_frame::effect::EffectParameter::ty(&self) -> wxsl_core::node::ValueType
 impl core::clone::Clone for wxsl_frame::effect::EffectParameter
 pub fn wxsl_frame::effect::EffectParameter::clone(&self) -> Self
@@ -548,6 +570,37 @@ pub const wxsl_frame::effect::TAA_MODULE: &str
 pub const wxsl_frame::effect::TONEMAP: wxsl_frame::effect::Effect
 pub const wxsl_frame::effect::TONEMAP_MODULE: &str
 pub mod wxsl_frame::environment
+pub use wxsl_frame::environment::Projection
+pub enum wxsl_frame::environment::LightClass
+pub wxsl_frame::environment::LightClass::Full
+pub wxsl_frame::environment::LightClass::Punctual
+pub wxsl_frame::environment::LightClass::Sun
+impl wxsl_frame::environment::LightClass
+pub fn wxsl_frame::environment::LightClass::macros(self) -> wxsl_core::macros::MacroSet
+impl core::clone::Clone for wxsl_frame::environment::LightClass
+pub fn wxsl_frame::environment::LightClass::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_frame::environment::LightClass
+impl core::cmp::Ord for wxsl_frame::environment::LightClass
+pub fn wxsl_frame::environment::LightClass::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for wxsl_frame::environment::LightClass
+pub fn wxsl_frame::environment::LightClass::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for wxsl_frame::environment::LightClass
+pub fn wxsl_frame::environment::LightClass::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::default::Default for wxsl_frame::environment::LightClass
+pub fn wxsl_frame::environment::LightClass::default() -> Self
+impl core::fmt::Debug for wxsl_frame::environment::LightClass
+pub fn wxsl_frame::environment::LightClass::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for wxsl_frame::environment::LightClass
+pub fn wxsl_frame::environment::LightClass::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for wxsl_frame::environment::LightClass
+impl core::marker::StructuralPartialEq for wxsl_frame::environment::LightClass
+impl core::marker::Freeze for wxsl_frame::environment::LightClass
+impl core::marker::Send for wxsl_frame::environment::LightClass
+impl core::marker::Sync for wxsl_frame::environment::LightClass
+impl core::marker::Unpin for wxsl_frame::environment::LightClass
+impl core::marker::UnsafeUnpin for wxsl_frame::environment::LightClass
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::environment::LightClass
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::environment::LightClass
 pub enum wxsl_frame::environment::LightKind
 pub wxsl_frame::environment::LightKind::Directional
 pub wxsl_frame::environment::LightKind::Disc
@@ -596,9 +649,9 @@ pub struct wxsl_frame::environment::Camera
 pub wxsl_frame::environment::Camera::aspect: f32
 pub wxsl_frame::environment::Camera::eye: glam::f32::vec3::Vec3
 pub wxsl_frame::environment::Camera::far: f32
-pub wxsl_frame::environment::Camera::fov_y: f32
 pub wxsl_frame::environment::Camera::jitter: glam::f32::vec2::Vec2
 pub wxsl_frame::environment::Camera::near: f32
+pub wxsl_frame::environment::Camera::projection: wxsl_core::scene::Projection
 pub wxsl_frame::environment::Camera::target: glam::f32::vec3::Vec3
 pub wxsl_frame::environment::Camera::up: glam::f32::vec3::Vec3
 impl wxsl_frame::environment::Camera
@@ -622,7 +675,9 @@ impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::environment::Camera
 impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::environment::Camera
 #[repr(C)] pub struct wxsl_frame::environment::CameraUniform
 pub wxsl_frame::environment::CameraUniform::inverse_view_proj: [[f32; 4]; 4]
+pub wxsl_frame::environment::CameraUniform::orthographic: f32
 pub wxsl_frame::environment::CameraUniform::position: [f32; 3]
+pub wxsl_frame::environment::CameraUniform::previous_orthographic: f32
 pub wxsl_frame::environment::CameraUniform::previous_position: [f32; 3]
 pub wxsl_frame::environment::CameraUniform::previous_view_proj: [[f32; 4]; 4]
 pub wxsl_frame::environment::CameraUniform::view_proj: [[f32; 4]; 4]
@@ -665,6 +720,7 @@ pub wxsl_frame::environment::Environment::time: f32
 impl wxsl_frame::environment::Environment
 pub fn wxsl_frame::environment::Environment::advance(&mut self, f32)
 pub fn wxsl_frame::environment::Environment::grid_mapping(&self) -> wxsl_frame::light_grid::GridMapping
+pub fn wxsl_frame::environment::Environment::light_class(&self) -> wxsl_frame::environment::LightClass
 pub fn wxsl_frame::environment::Environment::light_grid(&self) -> wxsl_frame::light_grid::LightGrid
 pub fn wxsl_frame::environment::Environment::local_lights(&self) -> alloc::vec::Vec<&wxsl_frame::environment::Light>
 pub fn wxsl_frame::environment::Environment::local_point(&self, glam::f64::dvec3::DVec3) -> glam::f32::vec3::Vec3
@@ -2787,4 +2843,1618 @@ impl core::marker::Unpin for wxsl_frame::types::TextureUsages
 impl core::marker::UnsafeUnpin for wxsl_frame::types::TextureUsages
 impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::types::TextureUsages
 impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::types::TextureUsages
+pub enum wxsl_frame::BrdfLut
+pub wxsl_frame::BrdfLut::Disney
+pub wxsl_frame::BrdfLut::Filament
+pub wxsl_frame::BrdfLut::Ue4
+impl wxsl_frame::effect::ibl::BrdfLut
+pub fn wxsl_frame::effect::ibl::BrdfLut::macros(self) -> wxsl_core::macros::MacroSet
+impl core::clone::Clone for wxsl_frame::effect::ibl::BrdfLut
+pub fn wxsl_frame::effect::ibl::BrdfLut::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_frame::effect::ibl::BrdfLut
+impl core::cmp::PartialEq for wxsl_frame::effect::ibl::BrdfLut
+pub fn wxsl_frame::effect::ibl::BrdfLut::eq(&self, &Self) -> bool
+impl core::default::Default for wxsl_frame::effect::ibl::BrdfLut
+pub fn wxsl_frame::effect::ibl::BrdfLut::default() -> Self
+impl core::fmt::Debug for wxsl_frame::effect::ibl::BrdfLut
+pub fn wxsl_frame::effect::ibl::BrdfLut::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for wxsl_frame::effect::ibl::BrdfLut
+impl core::marker::StructuralPartialEq for wxsl_frame::effect::ibl::BrdfLut
+impl core::marker::Freeze for wxsl_frame::effect::ibl::BrdfLut
+impl core::marker::Send for wxsl_frame::effect::ibl::BrdfLut
+impl core::marker::Sync for wxsl_frame::effect::ibl::BrdfLut
+impl core::marker::Unpin for wxsl_frame::effect::ibl::BrdfLut
+impl core::marker::UnsafeUnpin for wxsl_frame::effect::ibl::BrdfLut
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::effect::ibl::BrdfLut
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::effect::ibl::BrdfLut
+pub enum wxsl_frame::CompareFunction
+pub wxsl_frame::CompareFunction::Always
+pub wxsl_frame::CompareFunction::Equal
+pub wxsl_frame::CompareFunction::Greater
+pub wxsl_frame::CompareFunction::GreaterEqual
+pub wxsl_frame::CompareFunction::Less
+pub wxsl_frame::CompareFunction::LessEqual
+pub wxsl_frame::CompareFunction::Never
+pub wxsl_frame::CompareFunction::NotEqual
+impl core::clone::Clone for wxsl_frame::types::CompareFunction
+pub fn wxsl_frame::types::CompareFunction::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_frame::types::CompareFunction
+impl core::cmp::PartialEq for wxsl_frame::types::CompareFunction
+pub fn wxsl_frame::types::CompareFunction::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wxsl_frame::types::CompareFunction
+pub fn wxsl_frame::types::CompareFunction::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for wxsl_frame::types::CompareFunction
+pub fn wxsl_frame::types::CompareFunction::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for wxsl_frame::types::CompareFunction
+impl core::marker::StructuralPartialEq for wxsl_frame::types::CompareFunction
+impl serde_core::ser::Serialize for wxsl_frame::types::CompareFunction
+pub fn wxsl_frame::types::CompareFunction::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for wxsl_frame::types::CompareFunction
+pub fn wxsl_frame::types::CompareFunction::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for wxsl_frame::types::CompareFunction
+impl core::marker::Send for wxsl_frame::types::CompareFunction
+impl core::marker::Sync for wxsl_frame::types::CompareFunction
+impl core::marker::Unpin for wxsl_frame::types::CompareFunction
+impl core::marker::UnsafeUnpin for wxsl_frame::types::CompareFunction
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::types::CompareFunction
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::types::CompareFunction
+pub enum wxsl_frame::Dimension
+pub wxsl_frame::Dimension::Cube
+pub wxsl_frame::Dimension::D2
+pub wxsl_frame::Dimension::D2Array
+pub wxsl_frame::Dimension::D3
+impl core::clone::Clone for wxsl_frame::pass::Dimension
+pub fn wxsl_frame::pass::Dimension::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_frame::pass::Dimension
+impl core::cmp::PartialEq for wxsl_frame::pass::Dimension
+pub fn wxsl_frame::pass::Dimension::eq(&self, &Self) -> bool
+impl core::default::Default for wxsl_frame::pass::Dimension
+pub fn wxsl_frame::pass::Dimension::default() -> Self
+impl core::fmt::Debug for wxsl_frame::pass::Dimension
+pub fn wxsl_frame::pass::Dimension::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for wxsl_frame::pass::Dimension
+pub fn wxsl_frame::pass::Dimension::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for wxsl_frame::pass::Dimension
+impl core::marker::StructuralPartialEq for wxsl_frame::pass::Dimension
+impl serde_core::ser::Serialize for wxsl_frame::pass::Dimension
+pub fn wxsl_frame::pass::Dimension::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl core::marker::Freeze for wxsl_frame::pass::Dimension
+impl core::marker::Send for wxsl_frame::pass::Dimension
+impl core::marker::Sync for wxsl_frame::pass::Dimension
+impl core::marker::Unpin for wxsl_frame::pass::Dimension
+impl core::marker::UnsafeUnpin for wxsl_frame::pass::Dimension
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::pass::Dimension
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::pass::Dimension
+pub enum wxsl_frame::Downlevel
+pub wxsl_frame::Downlevel::Fragment
+pub wxsl_frame::Downlevel::Fragment::fragment_entry: &'static str
+pub wxsl_frame::Downlevel::Fragment::shader: wxsl_frame::effect::EffectShader
+pub wxsl_frame::Downlevel::Fragment::vertex_entry: &'static str
+pub wxsl_frame::Downlevel::NativeOnly
+pub wxsl_frame::Downlevel::Portable
+impl core::clone::Clone for wxsl_frame::effect::Downlevel
+pub fn wxsl_frame::effect::Downlevel::clone(&self) -> Self
+impl core::cmp::PartialEq for wxsl_frame::effect::Downlevel
+pub fn wxsl_frame::effect::Downlevel::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wxsl_frame::effect::Downlevel
+pub fn wxsl_frame::effect::Downlevel::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for wxsl_frame::effect::Downlevel
+impl core::marker::Freeze for wxsl_frame::effect::Downlevel
+impl core::marker::Send for wxsl_frame::effect::Downlevel
+impl core::marker::Sync for wxsl_frame::effect::Downlevel
+impl core::marker::Unpin for wxsl_frame::effect::Downlevel
+impl core::marker::UnsafeUnpin for wxsl_frame::effect::Downlevel
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::effect::Downlevel
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::effect::Downlevel
+pub enum wxsl_frame::DrawSource
+pub wxsl_frame::DrawSource::Indirect
+pub wxsl_frame::DrawSource::Indirect::buffer: wxsl_frame::pass::ResourceId
+pub wxsl_frame::DrawSource::Indirect::count: u32
+pub wxsl_frame::DrawSource::Indirect::draw: usize
+pub wxsl_frame::DrawSource::Indirect::offset: u64
+pub wxsl_frame::DrawSource::Scene(wxsl_core::scene::TagExpr)
+impl core::clone::Clone for wxsl_frame::pass::DrawSource
+pub fn wxsl_frame::pass::DrawSource::clone(&self) -> Self
+impl core::fmt::Debug for wxsl_frame::pass::DrawSource
+pub fn wxsl_frame::pass::DrawSource::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for wxsl_frame::pass::DrawSource
+pub fn wxsl_frame::pass::DrawSource::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl core::marker::Freeze for wxsl_frame::pass::DrawSource
+impl core::marker::Send for wxsl_frame::pass::DrawSource
+impl core::marker::Sync for wxsl_frame::pass::DrawSource
+impl core::marker::Unpin for wxsl_frame::pass::DrawSource
+impl core::marker::UnsafeUnpin for wxsl_frame::pass::DrawSource
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::pass::DrawSource
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::pass::DrawSource
+pub enum wxsl_frame::EffectInputKind
+pub wxsl_frame::EffectInputKind::Buffer
+pub wxsl_frame::EffectInputKind::DepthImage
+pub wxsl_frame::EffectInputKind::GBuffer
+pub wxsl_frame::EffectInputKind::Image
+impl core::clone::Clone for wxsl_frame::effect::EffectInputKind
+pub fn wxsl_frame::effect::EffectInputKind::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_frame::effect::EffectInputKind
+impl core::cmp::PartialEq for wxsl_frame::effect::EffectInputKind
+pub fn wxsl_frame::effect::EffectInputKind::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wxsl_frame::effect::EffectInputKind
+pub fn wxsl_frame::effect::EffectInputKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for wxsl_frame::effect::EffectInputKind
+impl core::marker::StructuralPartialEq for wxsl_frame::effect::EffectInputKind
+impl serde_core::ser::Serialize for wxsl_frame::effect::EffectInputKind
+pub fn wxsl_frame::effect::EffectInputKind::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl core::marker::Freeze for wxsl_frame::effect::EffectInputKind
+impl core::marker::Send for wxsl_frame::effect::EffectInputKind
+impl core::marker::Sync for wxsl_frame::effect::EffectInputKind
+impl core::marker::Unpin for wxsl_frame::effect::EffectInputKind
+impl core::marker::UnsafeUnpin for wxsl_frame::effect::EffectInputKind
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::effect::EffectInputKind
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::effect::EffectInputKind
+pub enum wxsl_frame::EffectKind
+pub wxsl_frame::EffectKind::Compute
+pub wxsl_frame::EffectKind::Compute::entry: &'static str
+pub wxsl_frame::EffectKind::Compute::workgroups: [u32; 3]
+pub wxsl_frame::EffectKind::Screen
+pub wxsl_frame::EffectKind::Screen::fragment_entry: &'static str
+pub wxsl_frame::EffectKind::Screen::vertex_entry: &'static str
+pub wxsl_frame::EffectKind::Sprites
+pub wxsl_frame::EffectKind::Sprites::fragment_entry: &'static str
+pub wxsl_frame::EffectKind::Sprites::instances: u32
+pub wxsl_frame::EffectKind::Sprites::vertex_entry: &'static str
+pub wxsl_frame::EffectKind::Sprites::vertices: u32
+impl core::clone::Clone for wxsl_frame::effect::EffectKind
+pub fn wxsl_frame::effect::EffectKind::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_frame::effect::EffectKind
+impl core::cmp::PartialEq for wxsl_frame::effect::EffectKind
+pub fn wxsl_frame::effect::EffectKind::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wxsl_frame::effect::EffectKind
+pub fn wxsl_frame::effect::EffectKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for wxsl_frame::effect::EffectKind
+impl core::marker::StructuralPartialEq for wxsl_frame::effect::EffectKind
+impl serde_core::ser::Serialize for wxsl_frame::effect::EffectKind
+pub fn wxsl_frame::effect::EffectKind::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl core::marker::Freeze for wxsl_frame::effect::EffectKind
+impl core::marker::Send for wxsl_frame::effect::EffectKind
+impl core::marker::Sync for wxsl_frame::effect::EffectKind
+impl core::marker::Unpin for wxsl_frame::effect::EffectKind
+impl core::marker::UnsafeUnpin for wxsl_frame::effect::EffectKind
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::effect::EffectKind
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::effect::EffectKind
+pub enum wxsl_frame::EffectOutputShape
+pub wxsl_frame::EffectOutputShape::Buffer
+pub wxsl_frame::EffectOutputShape::StorageTexture
+impl core::clone::Clone for wxsl_frame::effect::EffectOutputShape
+pub fn wxsl_frame::effect::EffectOutputShape::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_frame::effect::EffectOutputShape
+impl core::cmp::PartialEq for wxsl_frame::effect::EffectOutputShape
+pub fn wxsl_frame::effect::EffectOutputShape::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wxsl_frame::effect::EffectOutputShape
+pub fn wxsl_frame::effect::EffectOutputShape::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for wxsl_frame::effect::EffectOutputShape
+impl core::marker::StructuralPartialEq for wxsl_frame::effect::EffectOutputShape
+impl serde_core::ser::Serialize for wxsl_frame::effect::EffectOutputShape
+pub fn wxsl_frame::effect::EffectOutputShape::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl core::marker::Freeze for wxsl_frame::effect::EffectOutputShape
+impl core::marker::Send for wxsl_frame::effect::EffectOutputShape
+impl core::marker::Sync for wxsl_frame::effect::EffectOutputShape
+impl core::marker::Unpin for wxsl_frame::effect::EffectOutputShape
+impl core::marker::UnsafeUnpin for wxsl_frame::effect::EffectOutputShape
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::effect::EffectOutputShape
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::effect::EffectOutputShape
+pub enum wxsl_frame::EffectShader
+pub wxsl_frame::EffectShader::Graph
+pub wxsl_frame::EffectShader::Graph::graph: alloc::rcs::arc::Arc<wxsl_core::graph::Graph>
+pub wxsl_frame::EffectShader::Graph::module: &'static str
+pub wxsl_frame::EffectShader::Graph::wxsl: alloc::rcs::arc::Arc<str>
+pub wxsl_frame::EffectShader::Lighting
+pub wxsl_frame::EffectShader::Source
+pub wxsl_frame::EffectShader::Source::path: &'static str
+pub wxsl_frame::EffectShader::Source::wxsl: &'static str
+impl wxsl_frame::effect::EffectShader
+pub fn wxsl_frame::effect::EffectShader::source(&self) -> core::option::Option<(&'static str, alloc::borrow::Cow<'static, str>)>
+impl core::clone::Clone for wxsl_frame::effect::EffectShader
+pub fn wxsl_frame::effect::EffectShader::clone(&self) -> Self
+impl core::cmp::PartialEq for wxsl_frame::effect::EffectShader
+pub fn wxsl_frame::effect::EffectShader::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wxsl_frame::effect::EffectShader
+pub fn wxsl_frame::effect::EffectShader::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for wxsl_frame::effect::EffectShader
+impl core::marker::Freeze for wxsl_frame::effect::EffectShader
+impl core::marker::Send for wxsl_frame::effect::EffectShader
+impl core::marker::Sync for wxsl_frame::effect::EffectShader
+impl core::marker::Unpin for wxsl_frame::effect::EffectShader
+impl core::marker::UnsafeUnpin for wxsl_frame::effect::EffectShader
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::effect::EffectShader
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::effect::EffectShader
+pub enum wxsl_frame::Extent
+pub wxsl_frame::Extent::Fixed
+pub wxsl_frame::Extent::Fixed::height: u32
+pub wxsl_frame::Extent::Fixed::width: u32
+pub wxsl_frame::Extent::Viewport
+pub wxsl_frame::Extent::Viewport::scale: f32
+impl wxsl_frame::pass::Extent
+pub fn wxsl_frame::pass::Extent::resolve(self, u32, u32) -> (u32, u32)
+pub fn wxsl_frame::pass::Extent::resolve_mip(self, u32, u32, u32) -> (u32, u32)
+impl core::clone::Clone for wxsl_frame::pass::Extent
+pub fn wxsl_frame::pass::Extent::clone(&self) -> Self
+impl core::cmp::PartialEq for wxsl_frame::pass::Extent
+pub fn wxsl_frame::pass::Extent::eq(&self, &Self) -> bool
+impl core::default::Default for wxsl_frame::pass::Extent
+pub fn wxsl_frame::pass::Extent::default() -> Self
+impl core::fmt::Debug for wxsl_frame::pass::Extent
+pub fn wxsl_frame::pass::Extent::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for wxsl_frame::pass::Extent
+impl core::marker::StructuralPartialEq for wxsl_frame::pass::Extent
+impl serde_core::ser::Serialize for wxsl_frame::pass::Extent
+pub fn wxsl_frame::pass::Extent::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl core::marker::Freeze for wxsl_frame::pass::Extent
+impl core::marker::Send for wxsl_frame::pass::Extent
+impl core::marker::Sync for wxsl_frame::pass::Extent
+impl core::marker::Unpin for wxsl_frame::pass::Extent
+impl core::marker::UnsafeUnpin for wxsl_frame::pass::Extent
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::pass::Extent
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::pass::Extent
+pub enum wxsl_frame::Incompatibility
+pub wxsl_frame::Incompatibility::Effect
+pub wxsl_frame::Incompatibility::Effect::effect: alloc::string::String
+pub wxsl_frame::Incompatibility::Effect::pass: alloc::string::String
+pub wxsl_frame::Incompatibility::Feature
+pub wxsl_frame::Incompatibility::Feature::feature: &'static str
+pub wxsl_frame::Incompatibility::Feature::macro_name: &'static str
+pub wxsl_frame::Incompatibility::Feature::material: alloc::string::String
+pub wxsl_frame::Incompatibility::Material
+pub wxsl_frame::Incompatibility::Material::material: alloc::string::String
+pub wxsl_frame::Incompatibility::Material::reason: alloc::string::String
+pub wxsl_frame::Incompatibility::Model
+pub wxsl_frame::Incompatibility::Model::material: alloc::string::String
+pub wxsl_frame::Incompatibility::Model::model: alloc::string::String
+pub wxsl_frame::Incompatibility::Plan
+pub wxsl_frame::Incompatibility::Plan::reason: alloc::string::String
+impl core::clone::Clone for wxsl_frame::setup::Incompatibility
+pub fn wxsl_frame::setup::Incompatibility::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_frame::setup::Incompatibility
+impl core::cmp::PartialEq for wxsl_frame::setup::Incompatibility
+pub fn wxsl_frame::setup::Incompatibility::eq(&self, &Self) -> bool
+impl core::error::Error for wxsl_frame::setup::Incompatibility
+impl core::fmt::Debug for wxsl_frame::setup::Incompatibility
+pub fn wxsl_frame::setup::Incompatibility::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for wxsl_frame::setup::Incompatibility
+pub fn wxsl_frame::setup::Incompatibility::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for wxsl_frame::setup::Incompatibility
+impl core::marker::Freeze for wxsl_frame::setup::Incompatibility
+impl core::marker::Send for wxsl_frame::setup::Incompatibility
+impl core::marker::Sync for wxsl_frame::setup::Incompatibility
+impl core::marker::Unpin for wxsl_frame::setup::Incompatibility
+impl core::marker::UnsafeUnpin for wxsl_frame::setup::Incompatibility
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::setup::Incompatibility
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::setup::Incompatibility
+pub enum wxsl_frame::LightClass
+pub wxsl_frame::LightClass::Full
+pub wxsl_frame::LightClass::Punctual
+pub wxsl_frame::LightClass::Sun
+impl wxsl_frame::environment::LightClass
+pub fn wxsl_frame::environment::LightClass::macros(self) -> wxsl_core::macros::MacroSet
+impl core::clone::Clone for wxsl_frame::environment::LightClass
+pub fn wxsl_frame::environment::LightClass::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_frame::environment::LightClass
+impl core::cmp::Ord for wxsl_frame::environment::LightClass
+pub fn wxsl_frame::environment::LightClass::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for wxsl_frame::environment::LightClass
+pub fn wxsl_frame::environment::LightClass::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for wxsl_frame::environment::LightClass
+pub fn wxsl_frame::environment::LightClass::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::default::Default for wxsl_frame::environment::LightClass
+pub fn wxsl_frame::environment::LightClass::default() -> Self
+impl core::fmt::Debug for wxsl_frame::environment::LightClass
+pub fn wxsl_frame::environment::LightClass::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for wxsl_frame::environment::LightClass
+pub fn wxsl_frame::environment::LightClass::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for wxsl_frame::environment::LightClass
+impl core::marker::StructuralPartialEq for wxsl_frame::environment::LightClass
+impl core::marker::Freeze for wxsl_frame::environment::LightClass
+impl core::marker::Send for wxsl_frame::environment::LightClass
+impl core::marker::Sync for wxsl_frame::environment::LightClass
+impl core::marker::Unpin for wxsl_frame::environment::LightClass
+impl core::marker::UnsafeUnpin for wxsl_frame::environment::LightClass
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::environment::LightClass
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::environment::LightClass
+pub enum wxsl_frame::LightKind
+pub wxsl_frame::LightKind::Directional
+pub wxsl_frame::LightKind::Disc
+pub wxsl_frame::LightKind::Point
+pub wxsl_frame::LightKind::Rectangle
+pub wxsl_frame::LightKind::Spot
+pub wxsl_frame::LightKind::Tube
+impl core::clone::Clone for wxsl_frame::environment::LightKind
+pub fn wxsl_frame::environment::LightKind::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_frame::environment::LightKind
+impl core::cmp::PartialEq for wxsl_frame::environment::LightKind
+pub fn wxsl_frame::environment::LightKind::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wxsl_frame::environment::LightKind
+pub fn wxsl_frame::environment::LightKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for wxsl_frame::environment::LightKind
+impl core::marker::StructuralPartialEq for wxsl_frame::environment::LightKind
+impl core::marker::Freeze for wxsl_frame::environment::LightKind
+impl core::marker::Send for wxsl_frame::environment::LightKind
+impl core::marker::Sync for wxsl_frame::environment::LightKind
+impl core::marker::Unpin for wxsl_frame::environment::LightKind
+impl core::marker::UnsafeUnpin for wxsl_frame::environment::LightKind
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::environment::LightKind
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::environment::LightKind
+pub enum wxsl_frame::PassKind
+pub wxsl_frame::PassKind::Compute
+pub wxsl_frame::PassKind::Compute::effect: alloc::string::String
+pub wxsl_frame::PassKind::Geometry
+pub wxsl_frame::PassKind::Geometry::source: wxsl_frame::pass::DrawSource
+pub wxsl_frame::PassKind::Geometry::stage: wxsl_core::abi::MaterialStage
+pub wxsl_frame::PassKind::Screen
+pub wxsl_frame::PassKind::Screen::effect: alloc::string::String
+impl core::clone::Clone for wxsl_frame::pass::PassKind
+pub fn wxsl_frame::pass::PassKind::clone(&self) -> Self
+impl core::fmt::Debug for wxsl_frame::pass::PassKind
+pub fn wxsl_frame::pass::PassKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for wxsl_frame::pass::PassKind
+pub fn wxsl_frame::pass::PassKind::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl core::marker::Freeze for wxsl_frame::pass::PassKind
+impl core::marker::Send for wxsl_frame::pass::PassKind
+impl core::marker::Sync for wxsl_frame::pass::PassKind
+impl core::marker::Unpin for wxsl_frame::pass::PassKind
+impl core::marker::UnsafeUnpin for wxsl_frame::pass::PassKind
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::pass::PassKind
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::pass::PassKind
+pub enum wxsl_frame::PassView
+pub wxsl_frame::PassView::Camera
+pub wxsl_frame::PassView::Probe
+pub wxsl_frame::PassView::Probe::face: u32
+pub wxsl_frame::PassView::Reflection
+pub wxsl_frame::PassView::Reflection::mirror: u32
+pub wxsl_frame::PassView::Shadow
+pub wxsl_frame::PassView::Shadow::tile: u32
+impl wxsl_frame::pass::PassView
+pub const wxsl_frame::pass::PassView::COUNT: usize
+pub const wxsl_frame::pass::PassView::MIRRORS: usize
+pub const wxsl_frame::pass::PassView::PROBE_FACES: usize
+pub fn wxsl_frame::pass::PassView::slot(self) -> usize
+impl core::clone::Clone for wxsl_frame::pass::PassView
+pub fn wxsl_frame::pass::PassView::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_frame::pass::PassView
+impl core::cmp::PartialEq for wxsl_frame::pass::PassView
+pub fn wxsl_frame::pass::PassView::eq(&self, &Self) -> bool
+impl core::default::Default for wxsl_frame::pass::PassView
+pub fn wxsl_frame::pass::PassView::default() -> Self
+impl core::fmt::Debug for wxsl_frame::pass::PassView
+pub fn wxsl_frame::pass::PassView::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for wxsl_frame::pass::PassView
+pub fn wxsl_frame::pass::PassView::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for wxsl_frame::pass::PassView
+impl core::marker::StructuralPartialEq for wxsl_frame::pass::PassView
+impl serde_core::ser::Serialize for wxsl_frame::pass::PassView
+pub fn wxsl_frame::pass::PassView::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl core::marker::Freeze for wxsl_frame::pass::PassView
+impl core::marker::Send for wxsl_frame::pass::PassView
+impl core::marker::Sync for wxsl_frame::pass::PassView
+impl core::marker::Unpin for wxsl_frame::pass::PassView
+impl core::marker::UnsafeUnpin for wxsl_frame::pass::PassView
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::pass::PassView
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::pass::PassView
+pub enum wxsl_frame::Penumbra
+pub wxsl_frame::Penumbra::Inside
+pub wxsl_frame::Penumbra::Outside
+impl core::clone::Clone for wxsl_frame::environment::Penumbra
+pub fn wxsl_frame::environment::Penumbra::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_frame::environment::Penumbra
+impl core::cmp::PartialEq for wxsl_frame::environment::Penumbra
+pub fn wxsl_frame::environment::Penumbra::eq(&self, &Self) -> bool
+impl core::default::Default for wxsl_frame::environment::Penumbra
+pub fn wxsl_frame::environment::Penumbra::default() -> Self
+impl core::fmt::Debug for wxsl_frame::environment::Penumbra
+pub fn wxsl_frame::environment::Penumbra::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for wxsl_frame::environment::Penumbra
+impl core::marker::StructuralPartialEq for wxsl_frame::environment::Penumbra
+impl core::marker::Freeze for wxsl_frame::environment::Penumbra
+impl core::marker::Send for wxsl_frame::environment::Penumbra
+impl core::marker::Sync for wxsl_frame::environment::Penumbra
+impl core::marker::Unpin for wxsl_frame::environment::Penumbra
+impl core::marker::UnsafeUnpin for wxsl_frame::environment::Penumbra
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::environment::Penumbra
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::environment::Penumbra
+pub enum wxsl_frame::Persistence
+pub wxsl_frame::Persistence::Persistent
+pub wxsl_frame::Persistence::Persistent::history: u32
+pub wxsl_frame::Persistence::Transient
+impl wxsl_frame::pass::Persistence
+pub fn wxsl_frame::pass::Persistence::ring_length(self) -> usize
+impl core::clone::Clone for wxsl_frame::pass::Persistence
+pub fn wxsl_frame::pass::Persistence::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_frame::pass::Persistence
+impl core::cmp::PartialEq for wxsl_frame::pass::Persistence
+pub fn wxsl_frame::pass::Persistence::eq(&self, &Self) -> bool
+impl core::default::Default for wxsl_frame::pass::Persistence
+pub fn wxsl_frame::pass::Persistence::default() -> Self
+impl core::fmt::Debug for wxsl_frame::pass::Persistence
+pub fn wxsl_frame::pass::Persistence::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for wxsl_frame::pass::Persistence
+pub fn wxsl_frame::pass::Persistence::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for wxsl_frame::pass::Persistence
+impl core::marker::StructuralPartialEq for wxsl_frame::pass::Persistence
+impl serde_core::ser::Serialize for wxsl_frame::pass::Persistence
+pub fn wxsl_frame::pass::Persistence::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl core::marker::Freeze for wxsl_frame::pass::Persistence
+impl core::marker::Send for wxsl_frame::pass::Persistence
+impl core::marker::Sync for wxsl_frame::pass::Persistence
+impl core::marker::Unpin for wxsl_frame::pass::Persistence
+impl core::marker::UnsafeUnpin for wxsl_frame::pass::Persistence
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::pass::Persistence
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::pass::Persistence
+pub enum wxsl_frame::PipelineError
+pub wxsl_frame::PipelineError::BadBufferSize
+pub wxsl_frame::PipelineError::BadBufferSize::node: alloc::string::String
+pub wxsl_frame::PipelineError::BadBufferSize::value: alloc::string::String
+pub wxsl_frame::PipelineError::BadNumber
+pub wxsl_frame::PipelineError::BadNumber::node: alloc::string::String
+pub wxsl_frame::PipelineError::BadNumber::setting: &'static str
+pub wxsl_frame::PipelineError::BadNumber::value: alloc::string::String
+pub wxsl_frame::PipelineError::BadTags
+pub wxsl_frame::PipelineError::BadTags::node: alloc::string::String
+pub wxsl_frame::PipelineError::BadTags::reason: alloc::string::String
+pub wxsl_frame::PipelineError::BadTags::value: alloc::string::String
+pub wxsl_frame::PipelineError::BloomPyramid
+pub wxsl_frame::PipelineError::BloomPyramid::node: alloc::string::String
+pub wxsl_frame::PipelineError::BloomPyramid::reason: alloc::string::String
+pub wxsl_frame::PipelineError::ChannelCollision
+pub wxsl_frame::PipelineError::ChannelCollision::error: alloc::string::String
+pub wxsl_frame::PipelineError::ChannelCollision::node: alloc::string::String
+pub wxsl_frame::PipelineError::ColorFromColorlessStage
+pub wxsl_frame::PipelineError::ColorFromColorlessStage::node: alloc::string::String
+pub wxsl_frame::PipelineError::ColorFromColorlessStage::stage: alloc::string::String
+pub wxsl_frame::PipelineError::ColorWithoutConsumer
+pub wxsl_frame::PipelineError::ColorWithoutConsumer::node: alloc::string::String
+pub wxsl_frame::PipelineError::DepthConflict
+pub wxsl_frame::PipelineError::DepthConflict::node: alloc::string::String
+pub wxsl_frame::PipelineError::DepthOutputWithoutDepth
+pub wxsl_frame::PipelineError::DepthOutputWithoutDepth::node: alloc::string::String
+pub wxsl_frame::PipelineError::Dof
+pub wxsl_frame::PipelineError::Dof::node: alloc::string::String
+pub wxsl_frame::PipelineError::Dof::reason: alloc::string::String
+pub wxsl_frame::PipelineError::EffectInputMismatch
+pub wxsl_frame::PipelineError::EffectInputMismatch::effect: alloc::string::String
+pub wxsl_frame::PipelineError::EffectInputMismatch::node: alloc::string::String
+pub wxsl_frame::PipelineError::EffectInputMismatch::reason: alloc::string::String
+pub wxsl_frame::PipelineError::Environment
+pub wxsl_frame::PipelineError::Environment::node: alloc::string::String
+pub wxsl_frame::PipelineError::Environment::reason: alloc::string::String
+pub wxsl_frame::PipelineError::GbufferWithoutGbuffer
+pub wxsl_frame::PipelineError::GbufferWithoutGbuffer::node: alloc::string::String
+pub wxsl_frame::PipelineError::ImageFromPass
+pub wxsl_frame::PipelineError::ImageFromPass::fed_by: alloc::string::String
+pub wxsl_frame::PipelineError::ImageFromPass::node: alloc::string::String
+pub wxsl_frame::PipelineError::ImportedTargetSized
+pub wxsl_frame::PipelineError::ImportedTargetSized::node: alloc::string::String
+pub wxsl_frame::PipelineError::ImportedTargetSized::setting: alloc::string::String
+pub wxsl_frame::PipelineError::ImportedTargetSized::value: alloc::string::String
+pub wxsl_frame::PipelineError::IntoFromPass
+pub wxsl_frame::PipelineError::IntoFromPass::node: alloc::string::String
+pub wxsl_frame::PipelineError::InvalidDocument(wxsl_core::error::GraphErrors)
+pub wxsl_frame::PipelineError::NativeOnly
+pub wxsl_frame::PipelineError::NativeOnly::effect: alloc::string::String
+pub wxsl_frame::PipelineError::NativeOnly::pass: alloc::string::String
+pub wxsl_frame::PipelineError::NativeOnly::profile: wxsl_frame::profile::Profile
+pub wxsl_frame::PipelineError::NoPresent
+pub wxsl_frame::PipelineError::NotPresentable
+pub wxsl_frame::PipelineError::NotPresentable::fed_by: alloc::string::String
+pub wxsl_frame::PipelineError::NotPresentable::node: alloc::string::String
+pub wxsl_frame::PipelineError::NotPresentable::wrote: core::option::Option<alloc::string::String>
+pub wxsl_frame::PipelineError::PassWithoutDepth
+pub wxsl_frame::PipelineError::PassWithoutDepth::node: alloc::string::String
+pub wxsl_frame::PipelineError::Peel
+pub wxsl_frame::PipelineError::Peel::node: alloc::string::String
+pub wxsl_frame::PipelineError::Peel::reason: alloc::string::String
+pub wxsl_frame::PipelineError::ShadowAtlasSize
+pub wxsl_frame::PipelineError::ShadowAtlasSize::node: alloc::string::String
+pub wxsl_frame::PipelineError::ShadowAtlasSize::size: u32
+pub wxsl_frame::PipelineError::TwoPresents
+pub wxsl_frame::PipelineError::TwoPresents::nodes: alloc::vec::Vec<alloc::string::String>
+pub wxsl_frame::PipelineError::TwoShadowSources
+pub wxsl_frame::PipelineError::TwoShadowSources::nodes: alloc::vec::Vec<alloc::string::String>
+pub wxsl_frame::PipelineError::TwoTargetWriters
+pub wxsl_frame::PipelineError::TwoTargetWriters::first: alloc::string::String
+pub wxsl_frame::PipelineError::TwoTargetWriters::second: alloc::string::String
+pub wxsl_frame::PipelineError::UnknownBlend
+pub wxsl_frame::PipelineError::UnknownBlend::blend: alloc::string::String
+pub wxsl_frame::PipelineError::UnknownBlend::node: alloc::string::String
+pub wxsl_frame::PipelineError::UnknownEffect
+pub wxsl_frame::PipelineError::UnknownEffect::effect: alloc::string::String
+pub wxsl_frame::PipelineError::UnknownEffect::known: alloc::vec::Vec<alloc::string::String>
+pub wxsl_frame::PipelineError::UnknownEffect::node: alloc::string::String
+pub wxsl_frame::PipelineError::UnknownLayers
+pub wxsl_frame::PipelineError::UnknownLayers::layers: alloc::string::String
+pub wxsl_frame::PipelineError::UnknownLayers::node: alloc::string::String
+pub wxsl_frame::PipelineError::UnknownPolicy
+pub wxsl_frame::PipelineError::UnknownPolicy::node: alloc::string::String
+pub wxsl_frame::PipelineError::UnknownPolicy::policy: alloc::string::String
+pub wxsl_frame::PipelineError::UnknownPrecision
+pub wxsl_frame::PipelineError::UnknownPrecision::node: alloc::string::String
+pub wxsl_frame::PipelineError::UnknownPrecision::precision: alloc::string::String
+pub wxsl_frame::PipelineError::UnknownSize
+pub wxsl_frame::PipelineError::UnknownSize::node: alloc::string::String
+pub wxsl_frame::PipelineError::UnknownSize::size: alloc::string::String
+pub wxsl_frame::PipelineError::UnknownSort
+pub wxsl_frame::PipelineError::UnknownSort::node: alloc::string::String
+pub wxsl_frame::PipelineError::UnknownSort::sort: alloc::string::String
+pub wxsl_frame::PipelineError::UnknownStage
+pub wxsl_frame::PipelineError::UnknownStage::node: alloc::string::String
+pub wxsl_frame::PipelineError::UnknownStage::stage: alloc::string::String
+pub wxsl_frame::PipelineError::VelocityTargetFormat
+pub wxsl_frame::PipelineError::VelocityTargetFormat::format: alloc::string::String
+pub wxsl_frame::PipelineError::VelocityTargetFormat::node: alloc::string::String
+pub wxsl_frame::PipelineError::WriteIntoPassOutput
+pub wxsl_frame::PipelineError::WriteIntoPassOutput::node: alloc::string::String
+impl core::clone::Clone for wxsl_frame::pipeline_doc::PipelineError
+pub fn wxsl_frame::pipeline_doc::PipelineError::clone(&self) -> Self
+impl core::cmp::PartialEq for wxsl_frame::pipeline_doc::PipelineError
+pub fn wxsl_frame::pipeline_doc::PipelineError::eq(&self, &Self) -> bool
+impl core::error::Error for wxsl_frame::pipeline_doc::PipelineError
+impl core::fmt::Debug for wxsl_frame::pipeline_doc::PipelineError
+pub fn wxsl_frame::pipeline_doc::PipelineError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for wxsl_frame::pipeline_doc::PipelineError
+pub fn wxsl_frame::pipeline_doc::PipelineError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for wxsl_frame::pipeline_doc::PipelineError
+impl core::marker::Freeze for wxsl_frame::pipeline_doc::PipelineError
+impl core::marker::Send for wxsl_frame::pipeline_doc::PipelineError
+impl core::marker::Sync for wxsl_frame::pipeline_doc::PipelineError
+impl core::marker::Unpin for wxsl_frame::pipeline_doc::PipelineError
+impl core::marker::UnsafeUnpin for wxsl_frame::pipeline_doc::PipelineError
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::pipeline_doc::PipelineError
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::pipeline_doc::PipelineError
+pub enum wxsl_frame::Policy
+pub wxsl_frame::Policy::OnDemand
+pub wxsl_frame::Policy::OnResize
+pub wxsl_frame::Policy::Once
+pub wxsl_frame::Policy::PerFrame
+impl wxsl_frame::pass::Policy
+pub fn wxsl_frame::pass::Policy::due(self, bool, bool, bool) -> bool
+pub fn wxsl_frame::pass::Policy::name(self) -> &'static str
+pub fn wxsl_frame::pass::Policy::parse(&str) -> core::option::Option<Self>
+impl core::clone::Clone for wxsl_frame::pass::Policy
+pub fn wxsl_frame::pass::Policy::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_frame::pass::Policy
+impl core::cmp::PartialEq for wxsl_frame::pass::Policy
+pub fn wxsl_frame::pass::Policy::eq(&self, &Self) -> bool
+impl core::default::Default for wxsl_frame::pass::Policy
+pub fn wxsl_frame::pass::Policy::default() -> Self
+impl core::fmt::Debug for wxsl_frame::pass::Policy
+pub fn wxsl_frame::pass::Policy::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for wxsl_frame::pass::Policy
+pub fn wxsl_frame::pass::Policy::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for wxsl_frame::pass::Policy
+pub fn wxsl_frame::pass::Policy::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for wxsl_frame::pass::Policy
+impl core::marker::StructuralPartialEq for wxsl_frame::pass::Policy
+impl serde_core::ser::Serialize for wxsl_frame::pass::Policy
+pub fn wxsl_frame::pass::Policy::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl core::marker::Freeze for wxsl_frame::pass::Policy
+impl core::marker::Send for wxsl_frame::pass::Policy
+impl core::marker::Sync for wxsl_frame::pass::Policy
+impl core::marker::Unpin for wxsl_frame::pass::Policy
+impl core::marker::UnsafeUnpin for wxsl_frame::pass::Policy
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::pass::Policy
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::pass::Policy
+pub enum wxsl_frame::ScheduleError
+pub wxsl_frame::ScheduleError::AttachmentNotATexture
+pub wxsl_frame::ScheduleError::AttachmentNotATexture::pass: alloc::string::String
+pub wxsl_frame::ScheduleError::AttachmentNotATexture::resource: alloc::string::String
+pub wxsl_frame::ScheduleError::Cycle
+pub wxsl_frame::ScheduleError::Cycle::pass: alloc::string::String
+pub wxsl_frame::ScheduleError::DepthFormatMismatch
+pub wxsl_frame::ScheduleError::DepthFormatMismatch::attached: core::option::Option<wxsl_frame::types::TextureFormat>
+pub wxsl_frame::ScheduleError::DepthFormatMismatch::pass: alloc::string::String
+pub wxsl_frame::ScheduleError::DepthFormatMismatch::state: core::option::Option<wxsl_frame::types::TextureFormat>
+pub wxsl_frame::ScheduleError::InvalidIndirectBuffer
+pub wxsl_frame::ScheduleError::InvalidIndirectBuffer::pass: alloc::string::String
+pub wxsl_frame::ScheduleError::InvalidIndirectBuffer::reason: alloc::string::String
+pub wxsl_frame::ScheduleError::InvalidIndirectBuffer::resource: alloc::string::String
+pub wxsl_frame::ScheduleError::InvalidTexture
+pub wxsl_frame::ScheduleError::InvalidTexture::reason: alloc::string::String
+pub wxsl_frame::ScheduleError::InvalidTexture::resource: alloc::string::String
+pub wxsl_frame::ScheduleError::InvalidTextureUse
+pub wxsl_frame::ScheduleError::InvalidTextureUse::pass: alloc::string::String
+pub wxsl_frame::ScheduleError::InvalidTextureUse::reason: alloc::string::String
+pub wxsl_frame::ScheduleError::InvalidTextureUse::resource: alloc::string::String
+pub wxsl_frame::ScheduleError::NeverWritten
+pub wxsl_frame::ScheduleError::NeverWritten::pass: alloc::string::String
+pub wxsl_frame::ScheduleError::NeverWritten::resource: alloc::string::String
+pub wxsl_frame::ScheduleError::NoSuchHistory
+pub wxsl_frame::ScheduleError::NoSuchHistory::available: u32
+pub wxsl_frame::ScheduleError::NoSuchHistory::history: u32
+pub wxsl_frame::ScheduleError::NoSuchHistory::pass: alloc::string::String
+pub wxsl_frame::ScheduleError::NoSuchHistory::resource: alloc::string::String
+pub wxsl_frame::ScheduleError::PolicyNeedsStableStorage
+pub wxsl_frame::ScheduleError::PolicyNeedsStableStorage::imported: bool
+pub wxsl_frame::ScheduleError::PolicyNeedsStableStorage::pass: alloc::string::String
+pub wxsl_frame::ScheduleError::PolicyNeedsStableStorage::policy: wxsl_frame::pass::Policy
+pub wxsl_frame::ScheduleError::PolicyNeedsStableStorage::resource: alloc::string::String
+pub wxsl_frame::ScheduleError::ReadsWhatItWrites
+pub wxsl_frame::ScheduleError::ReadsWhatItWrites::pass: alloc::string::String
+pub wxsl_frame::ScheduleError::ReadsWhatItWrites::resource: alloc::string::String
+pub wxsl_frame::ScheduleError::UnknownResource
+pub wxsl_frame::ScheduleError::UnknownResource::pass: alloc::string::String
+pub wxsl_frame::ScheduleError::UnknownResource::resource: wxsl_frame::pass::ResourceId
+pub wxsl_frame::ScheduleError::WrongColorTargetCount
+pub wxsl_frame::ScheduleError::WrongColorTargetCount::expected: usize
+pub wxsl_frame::ScheduleError::WrongColorTargetCount::found: usize
+pub wxsl_frame::ScheduleError::WrongColorTargetCount::pass: alloc::string::String
+impl core::clone::Clone for wxsl_frame::graph::ScheduleError
+pub fn wxsl_frame::graph::ScheduleError::clone(&self) -> Self
+impl core::cmp::PartialEq for wxsl_frame::graph::ScheduleError
+pub fn wxsl_frame::graph::ScheduleError::eq(&self, &Self) -> bool
+impl core::error::Error for wxsl_frame::graph::ScheduleError
+impl core::fmt::Debug for wxsl_frame::graph::ScheduleError
+pub fn wxsl_frame::graph::ScheduleError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for wxsl_frame::graph::ScheduleError
+pub fn wxsl_frame::graph::ScheduleError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for wxsl_frame::graph::ScheduleError
+impl core::marker::Freeze for wxsl_frame::graph::ScheduleError
+impl core::marker::Send for wxsl_frame::graph::ScheduleError
+impl core::marker::Sync for wxsl_frame::graph::ScheduleError
+impl core::marker::Unpin for wxsl_frame::graph::ScheduleError
+impl core::marker::UnsafeUnpin for wxsl_frame::graph::ScheduleError
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::graph::ScheduleError
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::graph::ScheduleError
+pub enum wxsl_frame::StockPipeline
+pub wxsl_frame::StockPipeline::Deferred
+pub wxsl_frame::StockPipeline::Forward
+impl wxsl_frame::pipeline::StockPipeline
+pub const wxsl_frame::pipeline::StockPipeline::ALL: &'static [wxsl_frame::pipeline::StockPipeline]
+pub fn wxsl_frame::pipeline::StockPipeline::document(&self) -> wxsl_core::graph::Graph
+pub fn wxsl_frame::pipeline::StockPipeline::graph(&self, &wxsl_frame::pipeline::PipelineConfig) -> wxsl_frame::graph::FrameGraph
+pub fn wxsl_frame::pipeline::StockPipeline::is_deferred(&self) -> bool
+pub fn wxsl_frame::pipeline::StockPipeline::name(&self) -> &'static str
+pub fn wxsl_frame::pipeline::StockPipeline::parse(&str) -> core::option::Option<Self>
+impl core::clone::Clone for wxsl_frame::pipeline::StockPipeline
+pub fn wxsl_frame::pipeline::StockPipeline::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_frame::pipeline::StockPipeline
+impl core::cmp::Ord for wxsl_frame::pipeline::StockPipeline
+pub fn wxsl_frame::pipeline::StockPipeline::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for wxsl_frame::pipeline::StockPipeline
+pub fn wxsl_frame::pipeline::StockPipeline::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for wxsl_frame::pipeline::StockPipeline
+pub fn wxsl_frame::pipeline::StockPipeline::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::default::Default for wxsl_frame::pipeline::StockPipeline
+pub fn wxsl_frame::pipeline::StockPipeline::default() -> Self
+impl core::fmt::Debug for wxsl_frame::pipeline::StockPipeline
+pub fn wxsl_frame::pipeline::StockPipeline::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for wxsl_frame::pipeline::StockPipeline
+pub fn wxsl_frame::pipeline::StockPipeline::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for wxsl_frame::pipeline::StockPipeline
+pub fn wxsl_frame::pipeline::StockPipeline::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for wxsl_frame::pipeline::StockPipeline
+impl core::marker::StructuralPartialEq for wxsl_frame::pipeline::StockPipeline
+impl core::marker::Freeze for wxsl_frame::pipeline::StockPipeline
+impl core::marker::Send for wxsl_frame::pipeline::StockPipeline
+impl core::marker::Sync for wxsl_frame::pipeline::StockPipeline
+impl core::marker::Unpin for wxsl_frame::pipeline::StockPipeline
+impl core::marker::UnsafeUnpin for wxsl_frame::pipeline::StockPipeline
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::pipeline::StockPipeline
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::pipeline::StockPipeline
+pub enum wxsl_frame::TextureFormat
+pub wxsl_frame::TextureFormat::Astc
+pub wxsl_frame::TextureFormat::Astc::block: wxsl_frame::types::AstcBlock
+pub wxsl_frame::TextureFormat::Astc::channel: wxsl_frame::types::AstcChannel
+pub wxsl_frame::TextureFormat::Bc1RgbaUnorm
+pub wxsl_frame::TextureFormat::Bc1RgbaUnormSrgb
+pub wxsl_frame::TextureFormat::Bc2RgbaUnorm
+pub wxsl_frame::TextureFormat::Bc2RgbaUnormSrgb
+pub wxsl_frame::TextureFormat::Bc3RgbaUnorm
+pub wxsl_frame::TextureFormat::Bc3RgbaUnormSrgb
+pub wxsl_frame::TextureFormat::Bc4RSnorm
+pub wxsl_frame::TextureFormat::Bc4RUnorm
+pub wxsl_frame::TextureFormat::Bc5RgSnorm
+pub wxsl_frame::TextureFormat::Bc5RgUnorm
+pub wxsl_frame::TextureFormat::Bc6hRgbFloat
+pub wxsl_frame::TextureFormat::Bc6hRgbUfloat
+pub wxsl_frame::TextureFormat::Bc7RgbaUnorm
+pub wxsl_frame::TextureFormat::Bc7RgbaUnormSrgb
+pub wxsl_frame::TextureFormat::Bgra8Unorm
+pub wxsl_frame::TextureFormat::Bgra8UnormSrgb
+pub wxsl_frame::TextureFormat::Depth16Unorm
+pub wxsl_frame::TextureFormat::Depth24Plus
+pub wxsl_frame::TextureFormat::Depth24PlusStencil8
+pub wxsl_frame::TextureFormat::Depth32Float
+pub wxsl_frame::TextureFormat::Depth32FloatStencil8
+pub wxsl_frame::TextureFormat::EacR11Snorm
+pub wxsl_frame::TextureFormat::EacR11Unorm
+pub wxsl_frame::TextureFormat::EacRg11Snorm
+pub wxsl_frame::TextureFormat::EacRg11Unorm
+pub wxsl_frame::TextureFormat::Etc2Rgb8A1Unorm
+pub wxsl_frame::TextureFormat::Etc2Rgb8A1UnormSrgb
+pub wxsl_frame::TextureFormat::Etc2Rgb8Unorm
+pub wxsl_frame::TextureFormat::Etc2Rgb8UnormSrgb
+pub wxsl_frame::TextureFormat::Etc2Rgba8Unorm
+pub wxsl_frame::TextureFormat::Etc2Rgba8UnormSrgb
+pub wxsl_frame::TextureFormat::NV12
+pub wxsl_frame::TextureFormat::P010
+pub wxsl_frame::TextureFormat::R16Float
+pub wxsl_frame::TextureFormat::R16Sint
+pub wxsl_frame::TextureFormat::R16Snorm
+pub wxsl_frame::TextureFormat::R16Uint
+pub wxsl_frame::TextureFormat::R16Unorm
+pub wxsl_frame::TextureFormat::R32Float
+pub wxsl_frame::TextureFormat::R32Sint
+pub wxsl_frame::TextureFormat::R32Uint
+pub wxsl_frame::TextureFormat::R64Uint
+pub wxsl_frame::TextureFormat::R8Sint
+pub wxsl_frame::TextureFormat::R8Snorm
+pub wxsl_frame::TextureFormat::R8Uint
+pub wxsl_frame::TextureFormat::R8Unorm
+pub wxsl_frame::TextureFormat::Rg11b10Ufloat
+pub wxsl_frame::TextureFormat::Rg16Float
+pub wxsl_frame::TextureFormat::Rg16Sint
+pub wxsl_frame::TextureFormat::Rg16Snorm
+pub wxsl_frame::TextureFormat::Rg16Uint
+pub wxsl_frame::TextureFormat::Rg16Unorm
+pub wxsl_frame::TextureFormat::Rg32Float
+pub wxsl_frame::TextureFormat::Rg32Sint
+pub wxsl_frame::TextureFormat::Rg32Uint
+pub wxsl_frame::TextureFormat::Rg8Sint
+pub wxsl_frame::TextureFormat::Rg8Snorm
+pub wxsl_frame::TextureFormat::Rg8Uint
+pub wxsl_frame::TextureFormat::Rg8Unorm
+pub wxsl_frame::TextureFormat::Rgb10a2Uint
+pub wxsl_frame::TextureFormat::Rgb10a2Unorm
+pub wxsl_frame::TextureFormat::Rgb9e5Ufloat
+pub wxsl_frame::TextureFormat::Rgba16Float
+pub wxsl_frame::TextureFormat::Rgba16Sint
+pub wxsl_frame::TextureFormat::Rgba16Snorm
+pub wxsl_frame::TextureFormat::Rgba16Uint
+pub wxsl_frame::TextureFormat::Rgba16Unorm
+pub wxsl_frame::TextureFormat::Rgba32Float
+pub wxsl_frame::TextureFormat::Rgba32Sint
+pub wxsl_frame::TextureFormat::Rgba32Uint
+pub wxsl_frame::TextureFormat::Rgba8Sint
+pub wxsl_frame::TextureFormat::Rgba8Snorm
+pub wxsl_frame::TextureFormat::Rgba8Uint
+pub wxsl_frame::TextureFormat::Rgba8Unorm
+pub wxsl_frame::TextureFormat::Rgba8UnormSrgb
+pub wxsl_frame::TextureFormat::Stencil8
+impl core::clone::Clone for wxsl_frame::types::TextureFormat
+pub fn wxsl_frame::types::TextureFormat::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_frame::types::TextureFormat
+impl core::cmp::PartialEq for wxsl_frame::types::TextureFormat
+pub fn wxsl_frame::types::TextureFormat::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wxsl_frame::types::TextureFormat
+pub fn wxsl_frame::types::TextureFormat::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for wxsl_frame::types::TextureFormat
+pub fn wxsl_frame::types::TextureFormat::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for wxsl_frame::types::TextureFormat
+impl core::marker::StructuralPartialEq for wxsl_frame::types::TextureFormat
+impl serde_core::ser::Serialize for wxsl_frame::types::TextureFormat
+pub fn wxsl_frame::types::TextureFormat::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for wxsl_frame::types::TextureFormat
+pub fn wxsl_frame::types::TextureFormat::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for wxsl_frame::types::TextureFormat
+impl core::marker::Send for wxsl_frame::types::TextureFormat
+impl core::marker::Sync for wxsl_frame::types::TextureFormat
+impl core::marker::Unpin for wxsl_frame::types::TextureFormat
+impl core::marker::UnsafeUnpin for wxsl_frame::types::TextureFormat
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::types::TextureFormat
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::types::TextureFormat
+pub struct wxsl_frame::Attachment
+pub wxsl_frame::Attachment::blend: core::option::Option<wxsl_frame::types::BlendState>
+pub wxsl_frame::Attachment::layer: u32
+pub wxsl_frame::Attachment::load: wxsl_frame::pass::Load
+pub wxsl_frame::Attachment::mip: u32
+pub wxsl_frame::Attachment::resource: wxsl_frame::pass::ResourceId
+pub wxsl_frame::Attachment::store: bool
+impl wxsl_frame::pass::Attachment
+pub fn wxsl_frame::pass::Attachment::clear(wxsl_frame::pass::ResourceId, wxsl_frame::types::Color) -> Self
+pub fn wxsl_frame::pass::Attachment::load(wxsl_frame::pass::ResourceId) -> Self
+pub fn wxsl_frame::pass::Attachment::with_blend(self, wxsl_frame::types::BlendState) -> Self
+pub fn wxsl_frame::pass::Attachment::with_layer(self, u32) -> Self
+pub fn wxsl_frame::pass::Attachment::with_mip(self, u32) -> Self
+impl core::clone::Clone for wxsl_frame::pass::Attachment
+pub fn wxsl_frame::pass::Attachment::clone(&self) -> Self
+impl core::cmp::PartialEq for wxsl_frame::pass::Attachment
+pub fn wxsl_frame::pass::Attachment::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wxsl_frame::pass::Attachment
+pub fn wxsl_frame::pass::Attachment::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for wxsl_frame::pass::Attachment
+impl core::marker::StructuralPartialEq for wxsl_frame::pass::Attachment
+impl serde_core::ser::Serialize for wxsl_frame::pass::Attachment
+pub fn wxsl_frame::pass::Attachment::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl core::marker::Freeze for wxsl_frame::pass::Attachment
+impl core::marker::Send for wxsl_frame::pass::Attachment
+impl core::marker::Sync for wxsl_frame::pass::Attachment
+impl core::marker::Unpin for wxsl_frame::pass::Attachment
+impl core::marker::UnsafeUnpin for wxsl_frame::pass::Attachment
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::pass::Attachment
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::pass::Attachment
+pub struct wxsl_frame::BlendState
+pub wxsl_frame::BlendState::alpha: wxsl_frame::types::BlendComponent
+pub wxsl_frame::BlendState::color: wxsl_frame::types::BlendComponent
+impl wxsl_frame::types::BlendState
+pub const wxsl_frame::types::BlendState::ALPHA_BLENDING: Self
+pub const wxsl_frame::types::BlendState::PREMULTIPLIED_ALPHA_BLENDING: Self
+pub const wxsl_frame::types::BlendState::REPLACE: Self
+impl core::clone::Clone for wxsl_frame::types::BlendState
+pub fn wxsl_frame::types::BlendState::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_frame::types::BlendState
+impl core::cmp::PartialEq for wxsl_frame::types::BlendState
+pub fn wxsl_frame::types::BlendState::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wxsl_frame::types::BlendState
+pub fn wxsl_frame::types::BlendState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for wxsl_frame::types::BlendState
+pub fn wxsl_frame::types::BlendState::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for wxsl_frame::types::BlendState
+impl core::marker::StructuralPartialEq for wxsl_frame::types::BlendState
+impl serde_core::ser::Serialize for wxsl_frame::types::BlendState
+pub fn wxsl_frame::types::BlendState::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for wxsl_frame::types::BlendState
+pub fn wxsl_frame::types::BlendState::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for wxsl_frame::types::BlendState
+impl core::marker::Send for wxsl_frame::types::BlendState
+impl core::marker::Sync for wxsl_frame::types::BlendState
+impl core::marker::Unpin for wxsl_frame::types::BlendState
+impl core::marker::UnsafeUnpin for wxsl_frame::types::BlendState
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::types::BlendState
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::types::BlendState
+pub struct wxsl_frame::Camera
+pub wxsl_frame::Camera::aspect: f32
+pub wxsl_frame::Camera::eye: glam::f32::vec3::Vec3
+pub wxsl_frame::Camera::far: f32
+pub wxsl_frame::Camera::jitter: glam::f32::vec2::Vec2
+pub wxsl_frame::Camera::near: f32
+pub wxsl_frame::Camera::projection: wxsl_core::scene::Projection
+pub wxsl_frame::Camera::target: glam::f32::vec3::Vec3
+pub wxsl_frame::Camera::up: glam::f32::vec3::Vec3
+impl wxsl_frame::environment::Camera
+pub fn wxsl_frame::environment::Camera::reflected(&self, wxsl_core::reflection::PlanarReflection) -> core::option::Option<wxsl_frame::environment::CameraUniform>
+pub fn wxsl_frame::environment::Camera::uniform(&self) -> wxsl_frame::environment::CameraUniform
+pub fn wxsl_frame::environment::Camera::uniform_with(&self, core::option::Option<&wxsl_frame::environment::Camera>) -> wxsl_frame::environment::CameraUniform
+pub fn wxsl_frame::environment::Camera::view_proj(&self) -> glam::Mat4
+impl core::clone::Clone for wxsl_frame::environment::Camera
+pub fn wxsl_frame::environment::Camera::clone(&self) -> Self
+impl core::default::Default for wxsl_frame::environment::Camera
+pub fn wxsl_frame::environment::Camera::default() -> Self
+impl core::fmt::Debug for wxsl_frame::environment::Camera
+pub fn wxsl_frame::environment::Camera::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for wxsl_frame::environment::Camera
+impl core::marker::Freeze for wxsl_frame::environment::Camera
+impl core::marker::Send for wxsl_frame::environment::Camera
+impl core::marker::Sync for wxsl_frame::environment::Camera
+impl core::marker::Unpin for wxsl_frame::environment::Camera
+impl core::marker::UnsafeUnpin for wxsl_frame::environment::Camera
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::environment::Camera
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::environment::Camera
+pub struct wxsl_frame::Capabilities
+pub wxsl_frame::Capabilities::effects: alloc::vec::Vec<alloc::string::String>
+pub wxsl_frame::Capabilities::lighting: wxsl_core::lighting::LightingSet
+pub wxsl_frame::Capabilities::plan: wxsl_core::lighting::GBufferPlan
+pub wxsl_frame::Capabilities::stages: alloc::vec::Vec<alloc::string::String>
+impl core::clone::Clone for wxsl_frame::setup::Capabilities
+pub fn wxsl_frame::setup::Capabilities::clone(&self) -> Self
+impl core::fmt::Debug for wxsl_frame::setup::Capabilities
+pub fn wxsl_frame::setup::Capabilities::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for wxsl_frame::setup::Capabilities
+impl core::marker::Send for wxsl_frame::setup::Capabilities
+impl core::marker::Sync for wxsl_frame::setup::Capabilities
+impl core::marker::Unpin for wxsl_frame::setup::Capabilities
+impl core::marker::UnsafeUnpin for wxsl_frame::setup::Capabilities
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::setup::Capabilities
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::setup::Capabilities
+pub struct wxsl_frame::Color
+pub wxsl_frame::Color::a: f64
+pub wxsl_frame::Color::b: f64
+pub wxsl_frame::Color::g: f64
+pub wxsl_frame::Color::r: f64
+impl wxsl_frame::types::Color
+pub const wxsl_frame::types::Color::BLACK: Self
+pub const wxsl_frame::types::Color::TRANSPARENT: Self
+impl core::clone::Clone for wxsl_frame::types::Color
+pub fn wxsl_frame::types::Color::clone(&self) -> Self
+impl core::cmp::PartialEq for wxsl_frame::types::Color
+pub fn wxsl_frame::types::Color::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wxsl_frame::types::Color
+pub fn wxsl_frame::types::Color::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for wxsl_frame::types::Color
+impl core::marker::StructuralPartialEq for wxsl_frame::types::Color
+impl serde_core::ser::Serialize for wxsl_frame::types::Color
+pub fn wxsl_frame::types::Color::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for wxsl_frame::types::Color
+pub fn wxsl_frame::types::Color::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for wxsl_frame::types::Color
+impl core::marker::Send for wxsl_frame::types::Color
+impl core::marker::Sync for wxsl_frame::types::Color
+impl core::marker::Unpin for wxsl_frame::types::Color
+impl core::marker::UnsafeUnpin for wxsl_frame::types::Color
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::types::Color
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::types::Color
+pub struct wxsl_frame::DepthAttachment
+pub wxsl_frame::DepthAttachment::clear: core::option::Option<f32>
+pub wxsl_frame::DepthAttachment::layer: u32
+pub wxsl_frame::DepthAttachment::mip: u32
+pub wxsl_frame::DepthAttachment::resource: wxsl_frame::pass::ResourceId
+pub wxsl_frame::DepthAttachment::store: bool
+impl wxsl_frame::pass::DepthAttachment
+pub fn wxsl_frame::pass::DepthAttachment::clear(wxsl_frame::pass::ResourceId, f32) -> Self
+pub fn wxsl_frame::pass::DepthAttachment::load(wxsl_frame::pass::ResourceId) -> Self
+pub fn wxsl_frame::pass::DepthAttachment::with_layer(self, u32) -> Self
+pub fn wxsl_frame::pass::DepthAttachment::with_mip(self, u32) -> Self
+impl core::clone::Clone for wxsl_frame::pass::DepthAttachment
+pub fn wxsl_frame::pass::DepthAttachment::clone(&self) -> Self
+impl core::cmp::PartialEq for wxsl_frame::pass::DepthAttachment
+pub fn wxsl_frame::pass::DepthAttachment::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wxsl_frame::pass::DepthAttachment
+pub fn wxsl_frame::pass::DepthAttachment::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for wxsl_frame::pass::DepthAttachment
+impl core::marker::StructuralPartialEq for wxsl_frame::pass::DepthAttachment
+impl serde_core::ser::Serialize for wxsl_frame::pass::DepthAttachment
+pub fn wxsl_frame::pass::DepthAttachment::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl core::marker::Freeze for wxsl_frame::pass::DepthAttachment
+impl core::marker::Send for wxsl_frame::pass::DepthAttachment
+impl core::marker::Sync for wxsl_frame::pass::DepthAttachment
+impl core::marker::Unpin for wxsl_frame::pass::DepthAttachment
+impl core::marker::UnsafeUnpin for wxsl_frame::pass::DepthAttachment
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::pass::DepthAttachment
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::pass::DepthAttachment
+pub struct wxsl_frame::DepthBias
+pub wxsl_frame::DepthBias::clamp: f32
+pub wxsl_frame::DepthBias::constant: i32
+pub wxsl_frame::DepthBias::slope_scale: f32
+impl wxsl_frame::pass::DepthBias
+pub const wxsl_frame::pass::DepthBias::NONE: wxsl_frame::pass::DepthBias
+pub const fn wxsl_frame::pass::DepthBias::slope(f32) -> wxsl_frame::pass::DepthBias
+impl core::clone::Clone for wxsl_frame::pass::DepthBias
+pub fn wxsl_frame::pass::DepthBias::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_frame::pass::DepthBias
+impl core::cmp::PartialEq for wxsl_frame::pass::DepthBias
+pub fn wxsl_frame::pass::DepthBias::eq(&self, &Self) -> bool
+impl core::default::Default for wxsl_frame::pass::DepthBias
+pub fn wxsl_frame::pass::DepthBias::default() -> Self
+impl core::fmt::Debug for wxsl_frame::pass::DepthBias
+pub fn wxsl_frame::pass::DepthBias::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for wxsl_frame::pass::DepthBias
+pub fn wxsl_frame::pass::DepthBias::hash<H: core::hash::Hasher>(&self, &mut H)
+impl core::marker::Copy for wxsl_frame::pass::DepthBias
+impl serde_core::ser::Serialize for wxsl_frame::pass::DepthBias
+pub fn wxsl_frame::pass::DepthBias::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl core::marker::Freeze for wxsl_frame::pass::DepthBias
+impl core::marker::Send for wxsl_frame::pass::DepthBias
+impl core::marker::Sync for wxsl_frame::pass::DepthBias
+impl core::marker::Unpin for wxsl_frame::pass::DepthBias
+impl core::marker::UnsafeUnpin for wxsl_frame::pass::DepthBias
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::pass::DepthBias
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::pass::DepthBias
+#[non_exhaustive] pub struct wxsl_frame::Effect
+pub wxsl_frame::Effect::description: &'static str
+pub wxsl_frame::Effect::downlevel: wxsl_frame::effect::Downlevel
+pub wxsl_frame::Effect::id: &'static str
+pub wxsl_frame::Effect::inputs: &'static [wxsl_frame::effect::EffectInput]
+pub wxsl_frame::Effect::kind: wxsl_frame::effect::EffectKind
+pub wxsl_frame::Effect::label: &'static str
+pub wxsl_frame::Effect::outputs: &'static [wxsl_frame::effect::EffectOutput]
+pub wxsl_frame::Effect::parameters: &'static [wxsl_frame::effect::EffectParameter]
+pub wxsl_frame::Effect::shader: wxsl_frame::effect::EffectShader
+impl wxsl_frame::effect::Effect
+pub fn wxsl_frame::effect::Effect::declares(&self, &str) -> bool
+pub const fn wxsl_frame::effect::Effect::description(self, &'static str) -> Self
+pub const fn wxsl_frame::effect::Effect::downlevel(self, wxsl_frame::effect::Downlevel) -> Self
+pub fn wxsl_frame::effect::Effect::fits_pass_screen(&self) -> bool
+pub fn wxsl_frame::effect::Effect::from_bake(&'static str, &'static str, &'static str, &wxsl_core::graph::Graph, &str, &wxsl_core::macros::MacroSet, &wxsl_core::node::NodeRegistry) -> core::result::Result<wxsl_frame::effect::Effect, wxsl_core::error::CodegenError>
+pub fn wxsl_frame::effect::Effect::from_graph(&'static str, &'static str, &'static str, wxsl_core::graph::Graph, &wxsl_core::node::NodeRegistry) -> core::result::Result<wxsl_frame::effect::Effect, wxsl_core::error::CodegenError>
+pub fn wxsl_frame::effect::Effect::graph(&self) -> core::option::Option<&wxsl_core::graph::Graph>
+pub fn wxsl_frame::effect::Effect::initial_parameters(&self, &alloc::collections::btree::map::BTreeMap<alloc::string::String, wxsl_core::node::Value>) -> core::result::Result<alloc::vec::Vec<u8>, alloc::string::String>
+pub const fn wxsl_frame::effect::Effect::inputs(self, &'static [wxsl_frame::effect::EffectInput]) -> Self
+pub fn wxsl_frame::effect::Effect::is_compute(&self) -> bool
+pub const fn wxsl_frame::effect::Effect::label(self, &'static str) -> Self
+pub fn wxsl_frame::effect::Effect::module_source(&self, &wxsl_core::lighting::LightingSet, &[wxsl_core::lighting::ChannelRequest]) -> (&'static str, alloc::borrow::Cow<'static, str>)
+pub const fn wxsl_frame::effect::Effect::new(&'static str, wxsl_frame::effect::EffectKind, wxsl_frame::effect::EffectShader) -> Self
+pub fn wxsl_frame::effect::Effect::on(&self, &wxsl_frame::profile::Profile) -> alloc::borrow::Cow<'_, wxsl_frame::effect::Effect>
+pub const fn wxsl_frame::effect::Effect::outputs(self, &'static [wxsl_frame::effect::EffectOutput]) -> Self
+pub fn wxsl_frame::effect::Effect::param_layout(&self) -> wxsl_core::resources::BufferLayout
+pub const fn wxsl_frame::effect::Effect::parameters(self, &'static [wxsl_frame::effect::EffectParameter]) -> Self
+pub fn wxsl_frame::effect::Effect::params_header(&self) -> alloc::string::String
+pub fn wxsl_frame::effect::Effect::shader_macros(&self, &wxsl_core::macros::MacroSet) -> wxsl_core::macros::MacroSet
+pub const fn wxsl_frame::effect::Effect::variant(self, &'static str, wxsl_frame::effect::EffectKind) -> Self
+impl core::clone::Clone for wxsl_frame::effect::Effect
+pub fn wxsl_frame::effect::Effect::clone(&self) -> Self
+impl core::cmp::PartialEq for wxsl_frame::effect::Effect
+pub fn wxsl_frame::effect::Effect::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wxsl_frame::effect::Effect
+pub fn wxsl_frame::effect::Effect::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for wxsl_frame::effect::Effect
+impl core::marker::Freeze for wxsl_frame::effect::Effect
+impl core::marker::Send for wxsl_frame::effect::Effect
+impl core::marker::Sync for wxsl_frame::effect::Effect
+impl core::marker::Unpin for wxsl_frame::effect::Effect
+impl core::marker::UnsafeUnpin for wxsl_frame::effect::Effect
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::effect::Effect
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::effect::Effect
+#[non_exhaustive] pub struct wxsl_frame::EffectInput
+pub wxsl_frame::EffectInput::description: &'static str
+pub wxsl_frame::EffectInput::history: u32
+pub wxsl_frame::EffectInput::kind: wxsl_frame::effect::EffectInputKind
+pub wxsl_frame::EffectInput::name: &'static str
+impl wxsl_frame::effect::EffectInput
+pub const fn wxsl_frame::effect::EffectInput::buffer(&'static str, &'static str) -> Self
+pub const fn wxsl_frame::effect::EffectInput::depth(&'static str, &'static str) -> Self
+pub const fn wxsl_frame::effect::EffectInput::history(self, u32) -> Self
+pub const fn wxsl_frame::effect::EffectInput::image(&'static str, &'static str) -> Self
+pub const fn wxsl_frame::effect::EffectInput::new(&'static str, wxsl_frame::effect::EffectInputKind, &'static str) -> Self
+impl core::clone::Clone for wxsl_frame::effect::EffectInput
+pub fn wxsl_frame::effect::EffectInput::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_frame::effect::EffectInput
+impl core::cmp::PartialEq for wxsl_frame::effect::EffectInput
+pub fn wxsl_frame::effect::EffectInput::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wxsl_frame::effect::EffectInput
+pub fn wxsl_frame::effect::EffectInput::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for wxsl_frame::effect::EffectInput
+impl core::marker::StructuralPartialEq for wxsl_frame::effect::EffectInput
+impl serde_core::ser::Serialize for wxsl_frame::effect::EffectInput
+pub fn wxsl_frame::effect::EffectInput::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl core::marker::Freeze for wxsl_frame::effect::EffectInput
+impl core::marker::Send for wxsl_frame::effect::EffectInput
+impl core::marker::Sync for wxsl_frame::effect::EffectInput
+impl core::marker::Unpin for wxsl_frame::effect::EffectInput
+impl core::marker::UnsafeUnpin for wxsl_frame::effect::EffectInput
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::effect::EffectInput
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::effect::EffectInput
+#[non_exhaustive] pub struct wxsl_frame::EffectOutput
+pub wxsl_frame::EffectOutput::description: &'static str
+pub wxsl_frame::EffectOutput::name: &'static str
+pub wxsl_frame::EffectOutput::shape: wxsl_frame::effect::EffectOutputShape
+impl wxsl_frame::effect::EffectOutput
+pub const fn wxsl_frame::effect::EffectOutput::new(&'static str, wxsl_frame::effect::EffectOutputShape, &'static str) -> Self
+impl core::clone::Clone for wxsl_frame::effect::EffectOutput
+pub fn wxsl_frame::effect::EffectOutput::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_frame::effect::EffectOutput
+impl core::cmp::PartialEq for wxsl_frame::effect::EffectOutput
+pub fn wxsl_frame::effect::EffectOutput::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wxsl_frame::effect::EffectOutput
+pub fn wxsl_frame::effect::EffectOutput::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for wxsl_frame::effect::EffectOutput
+impl core::marker::StructuralPartialEq for wxsl_frame::effect::EffectOutput
+impl serde_core::ser::Serialize for wxsl_frame::effect::EffectOutput
+pub fn wxsl_frame::effect::EffectOutput::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl core::marker::Freeze for wxsl_frame::effect::EffectOutput
+impl core::marker::Send for wxsl_frame::effect::EffectOutput
+impl core::marker::Sync for wxsl_frame::effect::EffectOutput
+impl core::marker::Unpin for wxsl_frame::effect::EffectOutput
+impl core::marker::UnsafeUnpin for wxsl_frame::effect::EffectOutput
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::effect::EffectOutput
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::effect::EffectOutput
+#[non_exhaustive] pub struct wxsl_frame::EffectParameter
+pub wxsl_frame::EffectParameter::default: wxsl_core::node::Value
+pub wxsl_frame::EffectParameter::name: &'static str
+impl wxsl_frame::effect::EffectParameter
+pub const fn wxsl_frame::effect::EffectParameter::new(&'static str, wxsl_core::node::Value) -> Self
+pub fn wxsl_frame::effect::EffectParameter::ty(&self) -> wxsl_core::node::ValueType
+impl core::clone::Clone for wxsl_frame::effect::EffectParameter
+pub fn wxsl_frame::effect::EffectParameter::clone(&self) -> Self
+impl core::cmp::PartialEq for wxsl_frame::effect::EffectParameter
+pub fn wxsl_frame::effect::EffectParameter::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wxsl_frame::effect::EffectParameter
+pub fn wxsl_frame::effect::EffectParameter::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for wxsl_frame::effect::EffectParameter
+impl core::marker::StructuralPartialEq for wxsl_frame::effect::EffectParameter
+impl serde_core::ser::Serialize for wxsl_frame::effect::EffectParameter
+pub fn wxsl_frame::effect::EffectParameter::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl core::marker::Freeze for wxsl_frame::effect::EffectParameter
+impl core::marker::Send for wxsl_frame::effect::EffectParameter
+impl core::marker::Sync for wxsl_frame::effect::EffectParameter
+impl core::marker::Unpin for wxsl_frame::effect::EffectParameter
+impl core::marker::UnsafeUnpin for wxsl_frame::effect::EffectParameter
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::effect::EffectParameter
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::effect::EffectParameter
+pub struct wxsl_frame::EffectRegistry
+impl wxsl_frame::effect::EffectRegistry
+pub fn wxsl_frame::effect::EffectRegistry::add(&mut self, wxsl_frame::effect::Effect)
+pub fn wxsl_frame::effect::EffectRegistry::empty() -> Self
+pub fn wxsl_frame::effect::EffectRegistry::get(&self, &str) -> core::option::Option<wxsl_frame::effect::Effect>
+pub fn wxsl_frame::effect::EffectRegistry::get_on(&self, wxsl_frame::profile::Profile, &str) -> core::option::Option<wxsl_frame::effect::Effect>
+pub fn wxsl_frame::effect::EffectRegistry::ids(&self) -> alloc::vec::Vec<alloc::string::String>
+pub fn wxsl_frame::effect::EffectRegistry::is_empty(&self) -> bool
+pub fn wxsl_frame::effect::EffectRegistry::iter(&self) -> impl core::iter::traits::iterator::Iterator<Item = &wxsl_frame::effect::Effect>
+pub fn wxsl_frame::effect::EffectRegistry::len(&self) -> usize
+pub fn wxsl_frame::effect::EffectRegistry::node_defs(&self) -> alloc::vec::Vec<wxsl_core::node::NodeDefinition>
+pub fn wxsl_frame::effect::EffectRegistry::shipped() -> Self
+pub fn wxsl_frame::effect::EffectRegistry::with(self, wxsl_frame::effect::Effect) -> Self
+impl core::clone::Clone for wxsl_frame::effect::EffectRegistry
+pub fn wxsl_frame::effect::EffectRegistry::clone(&self) -> Self
+impl core::default::Default for wxsl_frame::effect::EffectRegistry
+pub fn wxsl_frame::effect::EffectRegistry::default() -> Self
+impl core::fmt::Debug for wxsl_frame::effect::EffectRegistry
+pub fn wxsl_frame::effect::EffectRegistry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for wxsl_frame::effect::EffectRegistry
+pub fn wxsl_frame::effect::EffectRegistry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for wxsl_frame::effect::EffectRegistry
+impl core::marker::Send for wxsl_frame::effect::EffectRegistry
+impl core::marker::Sync for wxsl_frame::effect::EffectRegistry
+impl core::marker::Unpin for wxsl_frame::effect::EffectRegistry
+impl core::marker::UnsafeUnpin for wxsl_frame::effect::EffectRegistry
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::effect::EffectRegistry
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::effect::EffectRegistry
+pub struct wxsl_frame::Environment
+pub wxsl_frame::Environment::ambient_ground: glam::f32::vec3::Vec3
+pub wxsl_frame::Environment::ambient_sky: glam::f32::vec3::Vec3
+pub wxsl_frame::Environment::camera: wxsl_frame::environment::Camera
+pub wxsl_frame::Environment::cluster_lights: bool
+pub wxsl_frame::Environment::exposure: f32
+pub wxsl_frame::Environment::lights: alloc::vec::Vec<wxsl_frame::environment::Light>
+pub wxsl_frame::Environment::origin: glam::f64::dvec3::DVec3
+pub wxsl_frame::Environment::planar_reflections: alloc::vec::Vec<wxsl_core::reflection::PlanarReflection>
+pub wxsl_frame::Environment::previous_camera: core::option::Option<wxsl_frame::environment::Camera>
+pub wxsl_frame::Environment::previous_time: f32
+pub wxsl_frame::Environment::probe: core::option::Option<wxsl_frame::environment::LocalProbe>
+pub wxsl_frame::Environment::shadow_atlas_size: u32
+pub wxsl_frame::Environment::time: f32
+impl wxsl_frame::environment::Environment
+pub fn wxsl_frame::environment::Environment::advance(&mut self, f32)
+pub fn wxsl_frame::environment::Environment::grid_mapping(&self) -> wxsl_frame::light_grid::GridMapping
+pub fn wxsl_frame::environment::Environment::light_class(&self) -> wxsl_frame::environment::LightClass
+pub fn wxsl_frame::environment::Environment::light_grid(&self) -> wxsl_frame::light_grid::LightGrid
+pub fn wxsl_frame::environment::Environment::local_lights(&self) -> alloc::vec::Vec<&wxsl_frame::environment::Light>
+pub fn wxsl_frame::environment::Environment::local_point(&self, glam::f64::dvec3::DVec3) -> glam::f32::vec3::Vec3
+pub fn wxsl_frame::environment::Environment::local_transform(&self, glam::f64::dmat4::DMat4) -> glam::Mat4
+pub fn wxsl_frame::environment::Environment::look_from(&mut self, glam::f64::dvec3::DVec3, glam::f64::dvec3::DVec3)
+pub fn wxsl_frame::environment::Environment::shadow_tiles(&self) -> alloc::vec::Vec<wxsl_frame::environment::ShadowTileView>
+pub fn wxsl_frame::environment::Environment::tile_casts_shadow(&self, u32) -> bool
+pub fn wxsl_frame::environment::Environment::uniform(&self) -> wxsl_frame::environment::SceneUniform
+pub fn wxsl_frame::environment::Environment::uniform_lights(&self) -> alloc::vec::Vec<&wxsl_frame::environment::Light>
+pub fn wxsl_frame::environment::Environment::views(&self) -> alloc::vec::Vec<wxsl_frame::environment::CameraUniform>
+impl core::clone::Clone for wxsl_frame::environment::Environment
+pub fn wxsl_frame::environment::Environment::clone(&self) -> Self
+impl core::default::Default for wxsl_frame::environment::Environment
+pub fn wxsl_frame::environment::Environment::default() -> Self
+impl core::fmt::Debug for wxsl_frame::environment::Environment
+pub fn wxsl_frame::environment::Environment::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for wxsl_frame::environment::Environment
+impl core::marker::Send for wxsl_frame::environment::Environment
+impl core::marker::Sync for wxsl_frame::environment::Environment
+impl core::marker::Unpin for wxsl_frame::environment::Environment
+impl core::marker::UnsafeUnpin for wxsl_frame::environment::Environment
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::environment::Environment
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::environment::Environment
+pub struct wxsl_frame::FrameGraph
+impl wxsl_frame::graph::FrameGraph
+pub const wxsl_frame::graph::FrameGraph::STEP_INSPECT_PASS: &'static str
+pub const wxsl_frame::graph::FrameGraph::TARGET: wxsl_frame::pass::ResourceId
+pub fn wxsl_frame::graph::FrameGraph::declare_environment_maps(&mut self, wxsl_frame::pass::ResourceId, wxsl_frame::pass::ResourceId)
+pub fn wxsl_frame::graph::FrameGraph::declare_shadow_maps(&mut self, wxsl_frame::pass::ResourceDesc) -> wxsl_frame::pass::ResourceId
+pub fn wxsl_frame::graph::FrameGraph::environment_maps(&self) -> core::option::Option<[wxsl_frame::pass::ResourceId; 2]>
+pub fn wxsl_frame::graph::FrameGraph::environment_scale(&self) -> f32
+pub fn wxsl_frame::graph::FrameGraph::gbuffer_layout(&self) -> &[wxsl_core::abi::GBufferTarget]
+pub fn wxsl_frame::graph::FrameGraph::make_stable_storage(&mut self, wxsl_frame::pass::ResourceId)
+pub fn wxsl_frame::graph::FrameGraph::new(wxsl_frame::types::TextureFormat) -> Self
+pub fn wxsl_frame::graph::FrameGraph::pass(&mut self, wxsl_frame::pass::PassDesc) -> &mut Self
+pub fn wxsl_frame::graph::FrameGraph::pass_mut(&mut self, usize) -> core::option::Option<&mut wxsl_frame::pass::PassDesc>
+pub fn wxsl_frame::graph::FrameGraph::passes(&self) -> &[wxsl_frame::pass::PassDesc]
+pub fn wxsl_frame::graph::FrameGraph::resource(&mut self, wxsl_frame::pass::ResourceDesc) -> wxsl_frame::pass::ResourceId
+pub fn wxsl_frame::graph::FrameGraph::resource_by_label(&self, &str) -> core::option::Option<wxsl_frame::pass::ResourceId>
+pub fn wxsl_frame::graph::FrameGraph::resource_desc(&self, wxsl_frame::pass::ResourceId) -> core::option::Option<&wxsl_frame::pass::ResourceDesc>
+pub fn wxsl_frame::graph::FrameGraph::resources(&self) -> &[wxsl_frame::pass::ResourceDesc]
+pub fn wxsl_frame::graph::FrameGraph::schedule(&self) -> core::result::Result<wxsl_frame::graph::Schedule, wxsl_frame::graph::ScheduleError>
+pub fn wxsl_frame::graph::FrameGraph::set_environment_scale(&mut self, f32)
+pub fn wxsl_frame::graph::FrameGraph::set_gbuffer_layout(&mut self, alloc::vec::Vec<wxsl_core::abi::GBufferTarget>)
+pub fn wxsl_frame::graph::FrameGraph::shadow_maps(&self) -> core::option::Option<wxsl_frame::pass::ResourceId>
+pub fn wxsl_frame::graph::FrameGraph::stepped(&self, usize, core::option::Option<(wxsl_frame::pass::ResourceId, &str)>) -> core::result::Result<wxsl_frame::graph::FrameGraph, wxsl_frame::graph::ScheduleError>
+pub fn wxsl_frame::graph::FrameGraph::with_gbuffer_layout(self, alloc::vec::Vec<wxsl_core::abi::GBufferTarget>) -> Self
+impl core::clone::Clone for wxsl_frame::graph::FrameGraph
+pub fn wxsl_frame::graph::FrameGraph::clone(&self) -> Self
+impl core::fmt::Debug for wxsl_frame::graph::FrameGraph
+pub fn wxsl_frame::graph::FrameGraph::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for wxsl_frame::graph::FrameGraph
+pub fn wxsl_frame::graph::FrameGraph::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl core::marker::Freeze for wxsl_frame::graph::FrameGraph
+impl core::marker::Send for wxsl_frame::graph::FrameGraph
+impl core::marker::Sync for wxsl_frame::graph::FrameGraph
+impl core::marker::Unpin for wxsl_frame::graph::FrameGraph
+impl core::marker::UnsafeUnpin for wxsl_frame::graph::FrameGraph
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::graph::FrameGraph
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::graph::FrameGraph
+pub struct wxsl_frame::IesProfile
+impl wxsl_frame::ies::IesProfile
+pub fn wxsl_frame::ies::IesProfile::candela(&self, f32, f32) -> f32
+pub fn wxsl_frame::ies::IesProfile::max_candela(&self) -> f32
+pub fn wxsl_frame::ies::IesProfile::parse(&str) -> core::result::Result<Self, wxsl_frame::ies::IesError>
+pub fn wxsl_frame::ies::IesProfile::texels(&self, u32, u32) -> alloc::vec::Vec<f32>
+impl core::clone::Clone for wxsl_frame::ies::IesProfile
+pub fn wxsl_frame::ies::IesProfile::clone(&self) -> Self
+impl core::cmp::PartialEq for wxsl_frame::ies::IesProfile
+pub fn wxsl_frame::ies::IesProfile::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wxsl_frame::ies::IesProfile
+pub fn wxsl_frame::ies::IesProfile::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for wxsl_frame::ies::IesProfile
+impl core::marker::Freeze for wxsl_frame::ies::IesProfile
+impl core::marker::Send for wxsl_frame::ies::IesProfile
+impl core::marker::Sync for wxsl_frame::ies::IesProfile
+impl core::marker::Unpin for wxsl_frame::ies::IesProfile
+impl core::marker::UnsafeUnpin for wxsl_frame::ies::IesProfile
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::ies::IesProfile
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::ies::IesProfile
+pub struct wxsl_frame::InstanceRowSet
+impl wxsl_frame::environment::InstanceRowSet
+pub fn wxsl_frame::environment::InstanceRowSet::bytes(&self) -> &[u8]
+pub fn wxsl_frame::environment::InstanceRowSet::is_empty(&self) -> bool
+pub fn wxsl_frame::environment::InstanceRowSet::layout(&self) -> &wxsl_core::resources::BufferLayout
+pub fn wxsl_frame::environment::InstanceRowSet::len(&self) -> usize
+impl core::clone::Clone for wxsl_frame::environment::InstanceRowSet
+pub fn wxsl_frame::environment::InstanceRowSet::clone(&self) -> Self
+impl core::fmt::Debug for wxsl_frame::environment::InstanceRowSet
+pub fn wxsl_frame::environment::InstanceRowSet::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for wxsl_frame::environment::InstanceRowSet
+impl core::marker::Send for wxsl_frame::environment::InstanceRowSet
+impl core::marker::Sync for wxsl_frame::environment::InstanceRowSet
+impl core::marker::Unpin for wxsl_frame::environment::InstanceRowSet
+impl core::marker::UnsafeUnpin for wxsl_frame::environment::InstanceRowSet
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::environment::InstanceRowSet
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::environment::InstanceRowSet
+pub struct wxsl_frame::InstanceRows
+impl wxsl_frame::environment::InstanceRows
+pub fn wxsl_frame::environment::InstanceRows::is_empty(&self) -> bool
+pub fn wxsl_frame::environment::InstanceRows::new() -> Self
+pub fn wxsl_frame::environment::InstanceRows::reserve(&mut self, &wxsl_core::resources::BufferLayout, usize)
+pub fn wxsl_frame::environment::InstanceRows::row_mut(&mut self, &wxsl_core::resources::BufferLayout, usize) -> core::option::Option<&mut [u8]>
+pub fn wxsl_frame::environment::InstanceRows::sets(&self) -> impl core::iter::traits::iterator::Iterator<Item = (&str, &wxsl_frame::environment::InstanceRowSet)>
+impl core::clone::Clone for wxsl_frame::environment::InstanceRows
+pub fn wxsl_frame::environment::InstanceRows::clone(&self) -> Self
+impl core::default::Default for wxsl_frame::environment::InstanceRows
+pub fn wxsl_frame::environment::InstanceRows::default() -> Self
+impl core::fmt::Debug for wxsl_frame::environment::InstanceRows
+pub fn wxsl_frame::environment::InstanceRows::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for wxsl_frame::environment::InstanceRows
+impl core::marker::Send for wxsl_frame::environment::InstanceRows
+impl core::marker::Sync for wxsl_frame::environment::InstanceRows
+impl core::marker::Unpin for wxsl_frame::environment::InstanceRows
+impl core::marker::UnsafeUnpin for wxsl_frame::environment::InstanceRows
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::environment::InstanceRows
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::environment::InstanceRows
+pub struct wxsl_frame::Light
+pub wxsl_frame::Light::area_u: glam::f32::vec3::Vec3
+pub wxsl_frame::Light::area_v: glam::f32::vec3::Vec3
+pub wxsl_frame::Light::casts_shadow: bool
+pub wxsl_frame::Light::color: glam::f32::vec3::Vec3
+pub wxsl_frame::Light::cookie_layer: core::option::Option<u32>
+pub wxsl_frame::Light::intensity: f32
+pub wxsl_frame::Light::kind: wxsl_frame::environment::LightKind
+pub wxsl_frame::Light::penumbra: wxsl_frame::environment::Penumbra
+pub wxsl_frame::Light::position_or_direction: glam::f32::vec3::Vec3
+pub wxsl_frame::Light::profile_layer: core::option::Option<u32>
+pub wxsl_frame::Light::radius: f32
+pub wxsl_frame::Light::range: f32
+pub wxsl_frame::Light::shadow_cascade_split: f32
+pub wxsl_frame::Light::shadow_cascades: u32
+pub wxsl_frame::Light::shadow_caster_reach: f32
+pub wxsl_frame::Light::shadow_casters: wxsl_core::scene::TagExpr
+pub wxsl_frame::Light::shadow_distance: f32
+pub wxsl_frame::Light::shadow_extent: f32
+pub wxsl_frame::Light::shadow_near: f32
+pub wxsl_frame::Light::shadow_normal_bias: f32
+pub wxsl_frame::Light::shadow_taps: u32
+pub wxsl_frame::Light::spot_direction: glam::f32::vec3::Vec3
+pub wxsl_frame::Light::spot_inner_angle: f32
+pub wxsl_frame::Light::spot_outer_angle: f32
+pub wxsl_frame::Light::static_shadow: core::option::Option<glam::Mat4>
+impl wxsl_frame::environment::Light
+pub const wxsl_frame::environment::Light::DEFAULTS: wxsl_frame::environment::Light
+pub fn wxsl_frame::environment::Light::area_sample_positions(&self) -> [glam::f32::vec3::Vec3; 16]
+pub fn wxsl_frame::environment::Light::casting_shadow(self, f32) -> Self
+pub fn wxsl_frame::environment::Light::directional(glam::f32::vec3::Vec3, glam::f32::vec3::Vec3, f32) -> Self
+pub fn wxsl_frame::environment::Light::disc(glam::f32::vec3::Vec3, glam::f32::vec3::Vec3, f32, glam::f32::vec3::Vec3, f32) -> Self
+pub fn wxsl_frame::environment::Light::is_local(&self) -> bool
+pub fn wxsl_frame::environment::Light::point(glam::f32::vec3::Vec3, glam::f32::vec3::Vec3, f32) -> Self
+pub fn wxsl_frame::environment::Light::rectangle(glam::f32::vec3::Vec3, glam::f32::vec3::Vec3, glam::f32::vec3::Vec3, glam::f32::vec3::Vec3, f32) -> Self
+pub fn wxsl_frame::environment::Light::shadow_views(&self, &wxsl_frame::environment::Camera) -> alloc::vec::Vec<wxsl_frame::environment::ShadowView>
+pub fn wxsl_frame::environment::Light::spot(glam::f32::vec3::Vec3, glam::f32::vec3::Vec3, f32, f32, glam::f32::vec3::Vec3, f32) -> Self
+pub fn wxsl_frame::environment::Light::tube(glam::f32::vec3::Vec3, glam::f32::vec3::Vec3, f32, glam::f32::vec3::Vec3, f32) -> Self
+pub fn wxsl_frame::environment::Light::with_cascade_split(self, f32) -> Self
+pub fn wxsl_frame::environment::Light::with_cascades(self, u32) -> Self
+pub fn wxsl_frame::environment::Light::with_caster_reach(self, f32) -> Self
+pub fn wxsl_frame::environment::Light::with_cookie(self, u32) -> Self
+pub fn wxsl_frame::environment::Light::with_normal_bias(self, f32) -> Self
+pub fn wxsl_frame::environment::Light::with_penumbra(self, wxsl_frame::environment::Penumbra) -> Self
+pub fn wxsl_frame::environment::Light::with_profile(self, u32) -> Self
+pub fn wxsl_frame::environment::Light::with_range(self, f32) -> Self
+pub fn wxsl_frame::environment::Light::with_shadow_casters(self, wxsl_core::scene::TagExpr) -> Self
+pub fn wxsl_frame::environment::Light::with_shadow_near(self, f32) -> Self
+pub fn wxsl_frame::environment::Light::with_shadow_taps(self, u32) -> Self
+pub fn wxsl_frame::environment::Light::with_source_radius(self, f32) -> Self
+pub fn wxsl_frame::environment::Light::with_static_shadow(self, glam::Mat4) -> Self
+impl core::clone::Clone for wxsl_frame::environment::Light
+pub fn wxsl_frame::environment::Light::clone(&self) -> Self
+impl core::fmt::Debug for wxsl_frame::environment::Light
+pub fn wxsl_frame::environment::Light::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for wxsl_frame::environment::Light
+impl core::marker::Send for wxsl_frame::environment::Light
+impl core::marker::Sync for wxsl_frame::environment::Light
+impl core::marker::Unpin for wxsl_frame::environment::Light
+impl core::marker::UnsafeUnpin for wxsl_frame::environment::Light
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::environment::Light
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::environment::Light
+pub struct wxsl_frame::LocalProbe
+pub wxsl_frame::LocalProbe::center: glam::f32::vec3::Vec3
+pub wxsl_frame::LocalProbe::far: f32
+pub wxsl_frame::LocalProbe::near: f32
+impl wxsl_frame::environment::LocalProbe
+pub fn wxsl_frame::environment::LocalProbe::face_camera(&self, usize) -> wxsl_frame::environment::Camera
+impl core::clone::Clone for wxsl_frame::environment::LocalProbe
+pub fn wxsl_frame::environment::LocalProbe::clone(&self) -> Self
+impl core::cmp::PartialEq for wxsl_frame::environment::LocalProbe
+pub fn wxsl_frame::environment::LocalProbe::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wxsl_frame::environment::LocalProbe
+pub fn wxsl_frame::environment::LocalProbe::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for wxsl_frame::environment::LocalProbe
+impl core::marker::StructuralPartialEq for wxsl_frame::environment::LocalProbe
+impl core::marker::Freeze for wxsl_frame::environment::LocalProbe
+impl core::marker::Send for wxsl_frame::environment::LocalProbe
+impl core::marker::Sync for wxsl_frame::environment::LocalProbe
+impl core::marker::Unpin for wxsl_frame::environment::LocalProbe
+impl core::marker::UnsafeUnpin for wxsl_frame::environment::LocalProbe
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::environment::LocalProbe
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::environment::LocalProbe
+pub struct wxsl_frame::PassDesc
+pub wxsl_frame::PassDesc::color: alloc::vec::Vec<wxsl_frame::pass::Attachment>
+pub wxsl_frame::PassDesc::depth: core::option::Option<wxsl_frame::pass::DepthAttachment>
+pub wxsl_frame::PassDesc::environment: core::option::Option<[wxsl_frame::pass::ResourceId; 2]>
+pub wxsl_frame::PassDesc::kind: wxsl_frame::pass::PassKind
+pub wxsl_frame::PassDesc::label: alloc::string::String
+pub wxsl_frame::PassDesc::layers: wxsl_frame::pass::LayerFilter
+pub wxsl_frame::PassDesc::parameters: alloc::collections::btree::map::BTreeMap<alloc::string::String, wxsl_core::node::Value>
+pub wxsl_frame::PassDesc::policy: wxsl_frame::pass::Policy
+pub wxsl_frame::PassDesc::reads: alloc::vec::Vec<wxsl_frame::pass::Read>
+pub wxsl_frame::PassDesc::sort: wxsl_frame::pass::SortOrder
+pub wxsl_frame::PassDesc::state: wxsl_frame::pass::PassState
+pub wxsl_frame::PassDesc::view: wxsl_frame::pass::PassView
+pub wxsl_frame::PassDesc::viewport: core::option::Option<wxsl_frame::pass::ViewportRect>
+pub wxsl_frame::PassDesc::writes: alloc::vec::Vec<wxsl_frame::pass::ResourceId>
+impl wxsl_frame::pass::PassDesc
+pub fn wxsl_frame::pass::PassDesc::compute(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn wxsl_frame::pass::PassDesc::geometry(impl core::convert::Into<alloc::string::String>, wxsl_frame::pass::DrawSource, wxsl_core::abi::MaterialStage) -> Self
+pub fn wxsl_frame::pass::PassDesc::indirect_buffer(&self) -> core::option::Option<wxsl_frame::pass::ResourceId>
+pub fn wxsl_frame::pass::PassDesc::read_this_frame(&self) -> impl core::iter::traits::iterator::Iterator<Item = wxsl_frame::pass::ResourceId> + '_
+pub fn wxsl_frame::pass::PassDesc::screen(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn wxsl_frame::pass::PassDesc::with_color(self, wxsl_frame::pass::Attachment) -> Self
+pub fn wxsl_frame::pass::PassDesc::with_colors(self, impl core::iter::traits::collect::IntoIterator<Item = wxsl_frame::pass::Attachment>) -> Self
+pub fn wxsl_frame::pass::PassDesc::with_depth(self, wxsl_frame::pass::DepthAttachment) -> Self
+pub fn wxsl_frame::pass::PassDesc::with_environment(self, wxsl_frame::pass::ResourceId, wxsl_frame::pass::ResourceId) -> Self
+pub fn wxsl_frame::pass::PassDesc::with_layers(self, wxsl_frame::pass::LayerFilter) -> Self
+pub fn wxsl_frame::pass::PassDesc::with_parameter(self, impl core::convert::Into<alloc::string::String>, wxsl_core::node::Value) -> Self
+pub fn wxsl_frame::pass::PassDesc::with_policy(self, wxsl_frame::pass::Policy) -> Self
+pub fn wxsl_frame::pass::PassDesc::with_reads(self, impl core::iter::traits::collect::IntoIterator<Item = wxsl_frame::pass::Read>) -> Self
+pub fn wxsl_frame::pass::PassDesc::with_sort(self, wxsl_frame::pass::SortOrder) -> Self
+pub fn wxsl_frame::pass::PassDesc::with_state(self, wxsl_frame::pass::PassState) -> Self
+pub fn wxsl_frame::pass::PassDesc::with_view(self, wxsl_frame::pass::PassView) -> Self
+pub fn wxsl_frame::pass::PassDesc::with_viewport(self, wxsl_frame::pass::ViewportRect) -> Self
+pub fn wxsl_frame::pass::PassDesc::with_write(self, wxsl_frame::pass::ResourceId) -> Self
+pub fn wxsl_frame::pass::PassDesc::written(&self) -> impl core::iter::traits::iterator::Iterator<Item = wxsl_frame::pass::ResourceId> + '_
+impl core::clone::Clone for wxsl_frame::pass::PassDesc
+pub fn wxsl_frame::pass::PassDesc::clone(&self) -> Self
+impl core::fmt::Debug for wxsl_frame::pass::PassDesc
+pub fn wxsl_frame::pass::PassDesc::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for wxsl_frame::pass::PassDesc
+pub fn wxsl_frame::pass::PassDesc::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl core::marker::Freeze for wxsl_frame::pass::PassDesc
+impl core::marker::Send for wxsl_frame::pass::PassDesc
+impl core::marker::Sync for wxsl_frame::pass::PassDesc
+impl core::marker::Unpin for wxsl_frame::pass::PassDesc
+impl core::marker::UnsafeUnpin for wxsl_frame::pass::PassDesc
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::pass::PassDesc
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::pass::PassDesc
+pub struct wxsl_frame::PassState
+pub wxsl_frame::PassState::blend: core::option::Option<wxsl_frame::types::BlendState>
+pub wxsl_frame::PassState::cull_mode: core::option::Option<wxsl_frame::types::Face>
+pub wxsl_frame::PassState::depth_bias: wxsl_frame::pass::DepthBias
+pub wxsl_frame::PassState::depth_compare: wxsl_frame::types::CompareFunction
+pub wxsl_frame::PassState::depth_format: core::option::Option<wxsl_frame::types::TextureFormat>
+pub wxsl_frame::PassState::depth_write: bool
+impl wxsl_frame::pass::PassState
+pub const wxsl_frame::pass::PassState::FULLSCREEN: wxsl_frame::pass::PassState
+pub const wxsl_frame::pass::PassState::OPAQUE: wxsl_frame::pass::PassState
+pub fn wxsl_frame::pass::PassState::sides(self, bool) -> impl core::iter::traits::iterator::Iterator<Item = wxsl_frame::pass::PassState> + core::clone::Clone
+pub fn wxsl_frame::pass::PassState::with_blend(self, wxsl_frame::types::BlendState) -> Self
+pub fn wxsl_frame::pass::PassState::with_cull_mode(self, core::option::Option<wxsl_frame::types::Face>) -> Self
+pub fn wxsl_frame::pass::PassState::with_depth_bias(self, wxsl_frame::pass::DepthBias) -> Self
+pub fn wxsl_frame::pass::PassState::with_depth_format(self, core::option::Option<wxsl_frame::types::TextureFormat>) -> Self
+pub fn wxsl_frame::pass::PassState::with_depth_test(self, wxsl_frame::types::CompareFunction, bool) -> Self
+impl core::clone::Clone for wxsl_frame::pass::PassState
+pub fn wxsl_frame::pass::PassState::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_frame::pass::PassState
+impl core::cmp::PartialEq for wxsl_frame::pass::PassState
+pub fn wxsl_frame::pass::PassState::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wxsl_frame::pass::PassState
+pub fn wxsl_frame::pass::PassState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for wxsl_frame::pass::PassState
+pub fn wxsl_frame::pass::PassState::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for wxsl_frame::pass::PassState
+impl core::marker::StructuralPartialEq for wxsl_frame::pass::PassState
+impl serde_core::ser::Serialize for wxsl_frame::pass::PassState
+pub fn wxsl_frame::pass::PassState::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl core::marker::Freeze for wxsl_frame::pass::PassState
+impl core::marker::Send for wxsl_frame::pass::PassState
+impl core::marker::Sync for wxsl_frame::pass::PassState
+impl core::marker::Unpin for wxsl_frame::pass::PassState
+impl core::marker::UnsafeUnpin for wxsl_frame::pass::PassState
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::pass::PassState
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::pass::PassState
+pub struct wxsl_frame::PipelineConfig
+pub wxsl_frame::PipelineConfig::features: alloc::vec::Vec<wxsl_core::lighting::ChannelRequest>
+pub wxsl_frame::PipelineConfig::lighting: wxsl_core::lighting::LightingSet
+pub wxsl_frame::PipelineConfig::macros: wxsl_core::macros::MacroSet
+pub wxsl_frame::PipelineConfig::profile: wxsl_frame::profile::Profile
+pub wxsl_frame::PipelineConfig::shadow_atlas_size: u32
+pub wxsl_frame::PipelineConfig::shadow_depth_bias: wxsl_frame::pass::DepthBias
+pub wxsl_frame::PipelineConfig::target: wxsl_frame::pipeline::TargetDesc
+impl wxsl_frame::pipeline::PipelineConfig
+pub fn wxsl_frame::pipeline::PipelineConfig::gbuffer_layout(&self) -> alloc::vec::Vec<wxsl_core::abi::GBufferTarget>
+pub fn wxsl_frame::pipeline::PipelineConfig::new(impl core::convert::Into<wxsl_frame::pipeline::TargetDesc>) -> Self
+pub fn wxsl_frame::pipeline::PipelineConfig::plan(&self) -> core::result::Result<wxsl_core::lighting::GBufferPlan, wxsl_core::lighting::LightingError>
+impl core::clone::Clone for wxsl_frame::pipeline::PipelineConfig
+pub fn wxsl_frame::pipeline::PipelineConfig::clone(&self) -> Self
+impl core::fmt::Debug for wxsl_frame::pipeline::PipelineConfig
+pub fn wxsl_frame::pipeline::PipelineConfig::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for wxsl_frame::pipeline::PipelineConfig
+impl core::marker::Send for wxsl_frame::pipeline::PipelineConfig
+impl core::marker::Sync for wxsl_frame::pipeline::PipelineConfig
+impl core::marker::Unpin for wxsl_frame::pipeline::PipelineConfig
+impl core::marker::UnsafeUnpin for wxsl_frame::pipeline::PipelineConfig
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::pipeline::PipelineConfig
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::pipeline::PipelineConfig
+pub struct wxsl_frame::Profile
+pub wxsl_frame::Profile::compute: bool
+pub wxsl_frame::Profile::storage_buffers: bool
+impl wxsl_frame::profile::Profile
+pub const wxsl_frame::profile::Profile::FULL: wxsl_frame::profile::Profile
+pub const wxsl_frame::profile::Profile::WEBGL2: wxsl_frame::profile::Profile
+pub fn wxsl_frame::profile::Profile::is_full(&self) -> bool
+pub fn wxsl_frame::profile::Profile::macros(&self) -> wxsl_core::macros::MacroSet
+pub fn wxsl_frame::profile::Profile::name(&self) -> alloc::string::String
+impl core::clone::Clone for wxsl_frame::profile::Profile
+pub fn wxsl_frame::profile::Profile::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_frame::profile::Profile
+impl core::cmp::PartialEq for wxsl_frame::profile::Profile
+pub fn wxsl_frame::profile::Profile::eq(&self, &Self) -> bool
+impl core::default::Default for wxsl_frame::profile::Profile
+pub fn wxsl_frame::profile::Profile::default() -> Self
+impl core::fmt::Debug for wxsl_frame::profile::Profile
+pub fn wxsl_frame::profile::Profile::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for wxsl_frame::profile::Profile
+pub fn wxsl_frame::profile::Profile::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for wxsl_frame::profile::Profile
+pub fn wxsl_frame::profile::Profile::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for wxsl_frame::profile::Profile
+impl core::marker::StructuralPartialEq for wxsl_frame::profile::Profile
+impl serde_core::ser::Serialize for wxsl_frame::profile::Profile
+pub fn wxsl_frame::profile::Profile::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for wxsl_frame::profile::Profile
+pub fn wxsl_frame::profile::Profile::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for wxsl_frame::profile::Profile
+impl core::marker::Send for wxsl_frame::profile::Profile
+impl core::marker::Sync for wxsl_frame::profile::Profile
+impl core::marker::Unpin for wxsl_frame::profile::Profile
+impl core::marker::UnsafeUnpin for wxsl_frame::profile::Profile
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::profile::Profile
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::profile::Profile
+pub struct wxsl_frame::Read
+pub wxsl_frame::Read::history: u32
+pub wxsl_frame::Read::resource: wxsl_frame::pass::ResourceId
+impl wxsl_frame::pass::Read
+pub fn wxsl_frame::pass::Read::current(wxsl_frame::pass::ResourceId) -> Self
+pub fn wxsl_frame::pass::Read::previous(wxsl_frame::pass::ResourceId, u32) -> Self
+impl core::clone::Clone for wxsl_frame::pass::Read
+pub fn wxsl_frame::pass::Read::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_frame::pass::Read
+impl core::cmp::PartialEq for wxsl_frame::pass::Read
+pub fn wxsl_frame::pass::Read::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wxsl_frame::pass::Read
+pub fn wxsl_frame::pass::Read::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for wxsl_frame::pass::Read
+pub fn wxsl_frame::pass::Read::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for wxsl_frame::pass::Read
+impl core::marker::StructuralPartialEq for wxsl_frame::pass::Read
+impl serde_core::ser::Serialize for wxsl_frame::pass::Read
+pub fn wxsl_frame::pass::Read::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl core::marker::Freeze for wxsl_frame::pass::Read
+impl core::marker::Send for wxsl_frame::pass::Read
+impl core::marker::Sync for wxsl_frame::pass::Read
+impl core::marker::Unpin for wxsl_frame::pass::Read
+impl core::marker::UnsafeUnpin for wxsl_frame::pass::Read
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::pass::Read
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::pass::Read
+pub struct wxsl_frame::RenderSetup
+impl wxsl_frame::setup::RenderSetup
+pub fn wxsl_frame::setup::RenderSetup::capabilities(&self) -> core::result::Result<wxsl_frame::setup::Capabilities, wxsl_core::lighting::LightingError>
+pub fn wxsl_frame::setup::RenderSetup::check(&self, &wxsl_core::scene::Scene, &wxsl_core::node::NodeRegistry) -> alloc::vec::Vec<wxsl_frame::setup::Incompatibility>
+pub fn wxsl_frame::setup::RenderSetup::for_stock(wxsl_frame::pipeline::StockPipeline, wxsl_frame::effect::EffectRegistry, wxsl_frame::pipeline::PipelineConfig) -> Self
+pub fn wxsl_frame::setup::RenderSetup::new(wxsl_core::graph::Graph, wxsl_frame::effect::EffectRegistry, wxsl_frame::pipeline::PipelineConfig) -> Self
+impl core::clone::Clone for wxsl_frame::setup::RenderSetup
+pub fn wxsl_frame::setup::RenderSetup::clone(&self) -> Self
+impl core::fmt::Debug for wxsl_frame::setup::RenderSetup
+pub fn wxsl_frame::setup::RenderSetup::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for wxsl_frame::setup::RenderSetup
+impl core::marker::Send for wxsl_frame::setup::RenderSetup
+impl core::marker::Sync for wxsl_frame::setup::RenderSetup
+impl core::marker::Unpin for wxsl_frame::setup::RenderSetup
+impl core::marker::UnsafeUnpin for wxsl_frame::setup::RenderSetup
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::setup::RenderSetup
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::setup::RenderSetup
+pub struct wxsl_frame::ResourceDesc
+pub wxsl_frame::ResourceDesc::imported: bool
+pub wxsl_frame::ResourceDesc::label: alloc::string::String
+pub wxsl_frame::ResourceDesc::persistence: wxsl_frame::pass::Persistence
+pub wxsl_frame::ResourceDesc::shape: wxsl_frame::pass::ResourceShape
+impl wxsl_frame::pass::ResourceDesc
+pub fn wxsl_frame::pass::ResourceDesc::aliasable_with(&self, &wxsl_frame::pass::ResourceDesc) -> bool
+pub fn wxsl_frame::pass::ResourceDesc::buffer(impl core::convert::Into<alloc::string::String>, u64) -> Self
+pub fn wxsl_frame::pass::ResourceDesc::color(impl core::convert::Into<alloc::string::String>, wxsl_frame::types::TextureFormat) -> Self
+pub fn wxsl_frame::pass::ResourceDesc::imported(impl core::convert::Into<alloc::string::String>, wxsl_frame::types::TextureFormat) -> Self
+pub fn wxsl_frame::pass::ResourceDesc::persistent(self, u32) -> Self
+pub fn wxsl_frame::pass::ResourceDesc::texture(&self) -> core::option::Option<&wxsl_frame::pass::ResourceShape>
+pub fn wxsl_frame::pass::ResourceDesc::with_buffer_usage(self, wxsl_frame::types::BufferUsages) -> Self
+pub fn wxsl_frame::pass::ResourceDesc::with_dimension(self, wxsl_frame::pass::Dimension, u32) -> Self
+pub fn wxsl_frame::pass::ResourceDesc::with_extent(self, wxsl_frame::pass::Extent) -> Self
+pub fn wxsl_frame::pass::ResourceDesc::with_mip_levels(self, u32) -> Self
+pub fn wxsl_frame::pass::ResourceDesc::with_usage(self, wxsl_frame::types::TextureUsages) -> Self
+impl core::clone::Clone for wxsl_frame::pass::ResourceDesc
+pub fn wxsl_frame::pass::ResourceDesc::clone(&self) -> Self
+impl core::cmp::PartialEq for wxsl_frame::pass::ResourceDesc
+pub fn wxsl_frame::pass::ResourceDesc::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wxsl_frame::pass::ResourceDesc
+pub fn wxsl_frame::pass::ResourceDesc::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for wxsl_frame::pass::ResourceDesc
+impl serde_core::ser::Serialize for wxsl_frame::pass::ResourceDesc
+pub fn wxsl_frame::pass::ResourceDesc::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl core::marker::Freeze for wxsl_frame::pass::ResourceDesc
+impl core::marker::Send for wxsl_frame::pass::ResourceDesc
+impl core::marker::Sync for wxsl_frame::pass::ResourceDesc
+impl core::marker::Unpin for wxsl_frame::pass::ResourceDesc
+impl core::marker::UnsafeUnpin for wxsl_frame::pass::ResourceDesc
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::pass::ResourceDesc
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::pass::ResourceDesc
+pub struct wxsl_frame::ResourceId(_)
+impl wxsl_frame::pass::ResourceId
+pub fn wxsl_frame::pass::ResourceId::index(self) -> usize
+impl core::clone::Clone for wxsl_frame::pass::ResourceId
+pub fn wxsl_frame::pass::ResourceId::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_frame::pass::ResourceId
+impl core::cmp::Ord for wxsl_frame::pass::ResourceId
+pub fn wxsl_frame::pass::ResourceId::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for wxsl_frame::pass::ResourceId
+pub fn wxsl_frame::pass::ResourceId::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for wxsl_frame::pass::ResourceId
+pub fn wxsl_frame::pass::ResourceId::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::fmt::Debug for wxsl_frame::pass::ResourceId
+pub fn wxsl_frame::pass::ResourceId::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for wxsl_frame::pass::ResourceId
+pub fn wxsl_frame::pass::ResourceId::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for wxsl_frame::pass::ResourceId
+impl core::marker::StructuralPartialEq for wxsl_frame::pass::ResourceId
+impl serde_core::ser::Serialize for wxsl_frame::pass::ResourceId
+pub fn wxsl_frame::pass::ResourceId::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl core::marker::Freeze for wxsl_frame::pass::ResourceId
+impl core::marker::Send for wxsl_frame::pass::ResourceId
+impl core::marker::Sync for wxsl_frame::pass::ResourceId
+impl core::marker::Unpin for wxsl_frame::pass::ResourceId
+impl core::marker::UnsafeUnpin for wxsl_frame::pass::ResourceId
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::pass::ResourceId
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::pass::ResourceId
+pub struct wxsl_frame::Schedule
+impl wxsl_frame::graph::Schedule
+pub fn wxsl_frame::graph::Schedule::allocation(&self, wxsl_frame::pass::ResourceId) -> wxsl_frame::graph::Allocation
+pub fn wxsl_frame::graph::Schedule::order(&self) -> &[usize]
+pub fn wxsl_frame::graph::Schedule::slot(&self, wxsl_frame::pass::ResourceId, u64, u32) -> core::option::Option<usize>
+pub fn wxsl_frame::graph::Schedule::slots(&self) -> &[wxsl_frame::graph::SlotDesc]
+impl core::clone::Clone for wxsl_frame::graph::Schedule
+pub fn wxsl_frame::graph::Schedule::clone(&self) -> Self
+impl core::fmt::Debug for wxsl_frame::graph::Schedule
+pub fn wxsl_frame::graph::Schedule::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl serde_core::ser::Serialize for wxsl_frame::graph::Schedule
+pub fn wxsl_frame::graph::Schedule::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl core::marker::Freeze for wxsl_frame::graph::Schedule
+impl core::marker::Send for wxsl_frame::graph::Schedule
+impl core::marker::Sync for wxsl_frame::graph::Schedule
+impl core::marker::Unpin for wxsl_frame::graph::Schedule
+impl core::marker::UnsafeUnpin for wxsl_frame::graph::Schedule
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::graph::Schedule
+impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::graph::Schedule
 pub const wxsl_frame::HOST_HEADER: &str
+pub fn wxsl_frame::check_scene(&wxsl_core::scene::Scene, &wxsl_core::node::NodeRegistry, &wxsl_core::lighting::LightingSet, &[wxsl_core::lighting::ChannelRequest]) -> alloc::vec::Vec<wxsl_frame::setup::Incompatibility>
+pub fn wxsl_frame::compile_pipeline(&wxsl_core::graph::Graph, &wxsl_core::node::NodeRegistry, &wxsl_frame::effect::EffectRegistry, &wxsl_frame::pipeline::PipelineConfig) -> core::result::Result<wxsl_frame::graph::FrameGraph, wxsl_frame::pipeline_doc::PipelineError>
+pub fn wxsl_frame::document_registry(&wxsl_frame::effect::EffectRegistry) -> wxsl_core::node::NodeRegistry

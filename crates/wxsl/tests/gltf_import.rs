@@ -45,7 +45,7 @@ fn every_sample_model_material_compiles_under_its_lighting_set() {
         assert!(imported.scene.validate().is_empty(), "{file}");
         let lighting = imported.lighting().expect("a lighting set");
         for material in &imported.scene.materials {
-            Material::with_lighting(&material.graph, &registry, &material.config, &lighting)
+            Material::new(&material.graph, &registry, &material.config, &lighting)
                 .unwrap_or_else(|error| panic!("{file}: `{}`: {error}", material.name));
         }
     }
@@ -77,6 +77,7 @@ fn an_imported_glb_draws_its_texture_on_both_pipelines() {
         let target = OffscreenTarget::new(&gpu.device, SIZE, SIZE);
         let mut renderer = Renderer::new(
             &gpu.device,
+            &gpu.queue,
             wxsl::stdlib_library(),
             TargetConfig::new(SIZE, SIZE, target.format()),
         )
@@ -112,15 +113,11 @@ fn an_imported_glb_draws_its_texture_on_both_pipelines() {
             3.0,
         )];
         renderer
-            .render(
-                &gpu.device,
-                &gpu.queue,
-                &RenderRequest {
-                    view: target.view(),
-                    environment: &environment,
-                    draws: &resources.draw_list(),
-                },
-            )
+            .render(&RenderRequest::new(
+                target.view(),
+                &environment,
+                &resources.draw_list(),
+            ))
             .expect("renders");
         gpu.wait();
         let image = target.read_rgba8(&gpu.device, &gpu.queue);

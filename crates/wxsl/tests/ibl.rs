@@ -101,20 +101,15 @@ fn parameterized_ibl_shaders_compile_without_a_device() {
     let macros = wxsl::core::macros::MacroSet::new();
     let library = wxsl::stdlib_library();
     for effect in fixture::effects() {
-        wxsl::render::variants::EffectRequest::new(effect, &macros, &set, &[])
+        wxsl::render::EffectRequest::new(effect, &macros, &set, &[])
             .compile(&library)
             .1
             .unwrap();
     }
-    wxsl::render::variants::EffectRequest::new(
-        wxsl::render::effect::ibl::BACKGROUND,
-        &macros,
-        &set,
-        &[],
-    )
-    .compile(&library)
-    .1
-    .unwrap();
+    wxsl::render::EffectRequest::new(wxsl::render::effect::ibl::BACKGROUND, &macros, &set, &[])
+        .compile(&library)
+        .1
+        .unwrap();
 }
 
 #[test]
@@ -259,15 +254,7 @@ fn background_tracks_camera_rotation_not_translation_and_applies_exposure_once()
     let mut render = |env: &wxsl::render::Environment| {
         harness
             .renderer
-            .render(
-                &harness.gpu.device,
-                &harness.gpu.queue,
-                &RenderRequest {
-                    view: harness.target.view(),
-                    environment: env,
-                    draws: &draws,
-                },
-            )
+            .render(&RenderRequest::new(harness.target.view(), env, &draws))
             .unwrap();
         harness.gpu.wait();
         harness

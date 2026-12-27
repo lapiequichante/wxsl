@@ -11,35 +11,89 @@ an entry.
 ### Added
 
 - **Surface styles.** The same PBR materials rendered as a toon, low poly,
-  pixel art or clay: `LightingSet::with_styles` compiles
+  pixel art, clay or graphite: `LightingSet::with_styles` compiles
   `wxsl_core::style::STYLES` in, and `Renderer::set_surface_style` picks one
   per frame without compiling anything. `effect::stylize` has the passes
-  that go with them: `wxsl.outline`, `wxsl.pixelate` and `wxsl.style_sky`.
+  that go with them: `wxsl.outline`, `wxsl.paper`, `wxsl.pixelate`, with three
+  palettes, and `wxsl.style_sky`.
   A set without styles generates the shading code it did.
-- `Renderer::compile_stats` answers a `CompileStats`: shader modules,
-  distinct WGSL texts, WXSL module parses and native pipelines created, the
+- **A style per material**, by the output nodes `output.toon`, `output.low_poly`,
+  `output.pixel_art`, `output.clay` and `output.graphite`, or
+  `MaterialConfig::with_style`. The frame's style wins over it.
+- The editor's style menu and `set_surface_style` command, the `surface_style`
+  of the MCP `view_set` tool, and `surface_styles` in the C ABI's `config`.
+- **Orthographic cameras**: `Projection`, in `Camera` and in scene documents,
+  whose schema is now 3. Schema 2 is still read, and a glTF orthographic
+  camera is imported.
+- `Renderer::set_light_class`: `LightClass::Sun` and `Punctual` compile lit
+  shaders without the lights a scene does not have.
+- `MeshData::decimated`, a mesh of fewer, larger triangles.
+- The editor shows a value's edit at once, without compiling for the device.
+- `Renderer::compile_stats` answers a `CompileStats`: shader modules, WXSL
+  module parses and native pipelines created, the
   time each step took, and how much of it the calling thread waited for.
 - **Compiling ahead.** `ShaderLibrary::record_compiled` and `compiled` keep
   the WGSL a run compiles as a `CompiledShaders`, which reads and writes a
   file; `ShaderLibrary::use_compiled` starts from it.
 - **Preparing a frame.** `Renderer::prepare_frame` starts creating what a
-  frame needs without drawing it, `Renderer::preparing` reports progress, and
-  `Renderer::drop_pipelines` forgets the pipelines but not the shaders.
+  frame needs without drawing it, `Renderer::progress`, `is_ready` and
+  `wait_ready` say how far it has got, and `Renderer::drop_pipelines` forgets
+  the pipelines but not the shaders.
+- **Progressive rendering.** With `CompileMode::Progressive`,
+  `Renderer::render` never waits for a pipeline: it leaves out the draws that
+  need one still being created. The default, `Blocking`, draws whole frames.
 - `Modules::parse_count` and `ShaderLibrary::parse_count`: the WXSL module
   parses compiling against them has cost, readable without a device.
 
 ### Changed
 
+- **Breaking: the renderer keeps its device and queue.**
+  `Renderer::new(&device, &queue, library, target)`, and no method takes them
+  again; `SceneResources::set_material` takes the renderer's.
+- **Breaking:** `RenderRequest::new(&view, &environment, &draws)` instead of a
+  literal.
+- **Breaking:** `Renderer::prepare` takes every material at once and creates
+  their pipelines too.
+- **Breaking:** `poll_swap` is `Renderer::poll`, `swap_progress` is
+  `Renderer::progress` and `SwapProgress` is `CompileProgress`: they cover
+  everything compiled in the background. A requested pipeline now lands with
+  its native pipelines created.
+- **Breaking:** `cache_stats` and `CacheStats` are gone; `compile_stats` has
+  `variants` for the misses and `variant_hits` for the hits.
+- **Breaking:** the modules `pipeline`, `swap` and `variants` are private.
+  `compile`, `shader_module`, `MaterialRequest`, `EffectRequest` and the
+  G-buffer size functions are at the root.
+- **Breaking:** `Material::new(graph, registry, &config, &lighting)` replaces
+  `from_graph_with_macros`, `with_config` and `with_lighting`.
+- **Breaking:** `Camera` and `SceneCamera` have a `projection` instead of
+  `fov_y`.
+- **Breaking:** `Effect`, `EffectInput`, `EffectOutput`, `EffectParameter`,
+  `LightingModel` and `SurfaceStyle` are `#[non_exhaustive]`, with `const`
+  constructors.
+- **Breaking:** the syntax tree, `parse`, `emit` and `Span` are no longer at
+  the root of `wxsl-lang`. Modules that were only implementation are private,
+  and the types applications took from modules are at the roots.
+- [`docs/migration-0.2.md`](docs/migration-0.2.md) has the code for each break.
+- The area light table is 32 KB of data instead of a shader to compile.
 - A frame creates the pipelines it lacks on several threads (one on GL and in
   a browser), and does not bind again what the draw before had bound.
 - A geometry pass with nothing to draw nor clear, and a shadow pass whose tile
   no light claimed, are no longer recorded.
 - Soft shadows and the screen-space reflections' march do less work a sample,
   with the same result.
+- A `Modules` parses each source once and its clones share the tree, so
+  compiling many materials against one library costs a third of the time.
+  Shaders of one WGSL text share a module.
+- **Breaking:** a glTF material's UV transforms are parameters, `<texture>_uv_x`, `_uv_y`
+  and `_uv_offset`, instead of literals.
 - The mips of sRGB textures are computed through tables, with the same result.
 
 ### Fixed
 
+- Soft shadows in the deferred path no longer change a few pixels from one
+  frame to the next on Dawn and Metal.
+- A pipeline document can place an effect whose only image is not named
+  `image`, such as `wxsl.paper`.
 - The first frame after a pipeline gains environment maps, or maps with
   another mip count, reads the specular level its roughness asks for. It
   used the previous frame's mip count (wgpu renderer only).

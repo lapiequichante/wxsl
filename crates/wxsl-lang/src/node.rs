@@ -58,7 +58,7 @@ use crate::span::Span;
 /// Errors carry spans into `source`, so a caller with the text can render
 /// them the way any other compile failure is rendered.
 pub fn node_from_source(source: &str, module_path: &str) -> Result<NodeDefinition, Diagnostics> {
-    let module = crate::parse(source)?;
+    let module = crate::parse::parse(source)?;
     Derivation {
         source,
         module_path,

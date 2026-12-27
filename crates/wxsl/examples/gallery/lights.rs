@@ -45,7 +45,7 @@ pub(crate) struct LightTextures {
 /// Draw `light_textures.wxsl` into a mipmapped cookie array, once.
 pub(crate) fn light_textures(gpu: &GpuContext) -> Result<LightTextures, Box<dyn Error>> {
     let device = &gpu.device;
-    let wgsl = wxsl::render::variants::compile(
+    let wgsl = wxsl::render::compile(
         &wxsl::stdlib_library(),
         &[(
             TEXTURES_MODULE,

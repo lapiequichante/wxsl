@@ -19,6 +19,7 @@ fn the_sun_does_not_light_occlusion_edges_when_out_of_view_or_off() {
     let target = OffscreenTarget::new(&gpu.device, size, size);
     let mut renderer = Renderer::new(
         &gpu.device,
+        &gpu.queue,
         wxsl::stdlib_library(),
         TargetConfig::new(size, size, target.format()),
     )

@@ -198,6 +198,7 @@ fn a_scene_document_renders() {
     let target = OffscreenTarget::new(&gpu.device, SIZE, SIZE);
     let mut renderer = Renderer::new(
         &gpu.device,
+        &gpu.queue,
         wxsl::stdlib_library(),
         TargetConfig::new(SIZE, SIZE, target.format()),
     )
@@ -252,15 +253,7 @@ fn a_scene_document_renders() {
     };
 
     renderer
-        .render(
-            &gpu.device,
-            &gpu.queue,
-            &RenderRequest {
-                view: target.view(),
-                environment: &environment,
-                draws: &draws,
-            },
-        )
+        .render(&RenderRequest::new(target.view(), &environment, &draws))
         .expect("renders the scene");
     gpu.wait();
 
@@ -371,6 +364,7 @@ fn a_v2_document_binds_its_own_textures() {
     let target = OffscreenTarget::new(&gpu.device, SIZE, SIZE);
     let mut renderer = Renderer::new(
         &gpu.device,
+        &gpu.queue,
         wxsl::stdlib_library(),
         TargetConfig::new(SIZE, SIZE, target.format()),
     )
@@ -401,15 +395,7 @@ fn a_v2_document_binds_its_own_textures() {
         ..Environment::default()
     };
     renderer
-        .render(
-            &gpu.device,
-            &gpu.queue,
-            &RenderRequest {
-                view: target.view(),
-                environment: &environment,
-                draws: &draws,
-            },
-        )
+        .render(&RenderRequest::new(target.view(), &environment, &draws))
         .expect("renders the scene");
     gpu.wait();
     let _ = std::fs::remove_dir_all(&directory);
@@ -440,6 +426,7 @@ fn a_binding_the_material_does_not_declare_is_refused_by_name() {
     }]);
     let mut renderer = Renderer::new(
         &gpu.device,
+        &gpu.queue,
         wxsl::stdlib_library(),
         TargetConfig::new(SIZE, SIZE, wgpu::TextureFormat::Rgba8UnormSrgb),
     )
@@ -482,6 +469,7 @@ fn a_scene_draws_identical_pairs_as_one_call_and_culls_what_no_view_sees() {
     let target = OffscreenTarget::new(&gpu.device, SIZE, SIZE);
     let mut renderer = Renderer::new(
         &gpu.device,
+        &gpu.queue,
         wxsl::stdlib_library(),
         TargetConfig::new(SIZE, SIZE, target.format()),
     )
@@ -507,15 +495,7 @@ fn a_scene_draws_identical_pairs_as_one_call_and_culls_what_no_view_sees() {
     };
     let render = |renderer: &mut Renderer, draws: &wxsl::render::DrawList<'_>| {
         renderer
-            .render(
-                &gpu.device,
-                &gpu.queue,
-                &RenderRequest {
-                    view: target.view(),
-                    environment: &environment,
-                    draws,
-                },
-            )
+            .render(&RenderRequest::new(target.view(), &environment, draws))
             .expect("renders");
         gpu.wait();
         let passes: Vec<String> = renderer

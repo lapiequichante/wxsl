@@ -68,7 +68,7 @@ impl core::marker::UnsafeUnpin for wxsl_lang::ast::BinaryOp
 impl core::panic::unwind_safe::RefUnwindSafe for wxsl_lang::ast::BinaryOp
 impl core::panic::unwind_safe::UnwindSafe for wxsl_lang::ast::BinaryOp
 pub enum wxsl_lang::ast::CaseSelector
-pub wxsl_lang::ast::CaseSelector::Default(wxsl_lang::Span)
+pub wxsl_lang::ast::CaseSelector::Default(wxsl_lang::span::Span)
 pub wxsl_lang::ast::CaseSelector::Value(wxsl_lang::ast::Expr)
 impl core::clone::Clone for wxsl_lang::ast::CaseSelector
 pub fn wxsl_lang::ast::CaseSelector::clone(&self) -> Self
@@ -96,7 +96,7 @@ impl wxsl_lang::ast::Declaration
 pub fn wxsl_lang::ast::Declaration::attributes(&self) -> &[wxsl_lang::ast::Attribute]
 pub fn wxsl_lang::ast::Declaration::generics(&self) -> &[wxsl_lang::ast::GenericParam]
 pub fn wxsl_lang::ast::Declaration::name(&self) -> core::option::Option<&str>
-pub fn wxsl_lang::ast::Declaration::span(&self) -> wxsl_lang::Span
+pub fn wxsl_lang::ast::Declaration::span(&self) -> wxsl_lang::span::Span
 impl core::clone::Clone for wxsl_lang::ast::Declaration
 pub fn wxsl_lang::ast::Declaration::clone(&self) -> Self
 impl core::cmp::PartialEq for wxsl_lang::ast::Declaration
@@ -141,7 +141,7 @@ pub wxsl_lang::ast::Expr::Paren(alloc::boxed::Box<wxsl_lang::ast::ParenExpr>)
 pub wxsl_lang::ast::Expr::Unary(alloc::boxed::Box<wxsl_lang::ast::UnaryExpr>)
 impl wxsl_lang::ast::Expr
 pub fn wxsl_lang::ast::Expr::as_name(&self) -> core::option::Option<&str>
-pub fn wxsl_lang::ast::Expr::span(&self) -> wxsl_lang::Span
+pub fn wxsl_lang::ast::Expr::span(&self) -> wxsl_lang::span::Span
 impl core::clone::Clone for wxsl_lang::ast::Expr
 pub fn wxsl_lang::ast::Expr::clone(&self) -> Self
 impl core::cmp::PartialEq for wxsl_lang::ast::Expr
@@ -241,7 +241,7 @@ pub wxsl_lang::ast::Statement::Switch(wxsl_lang::ast::SwitchStatement)
 pub wxsl_lang::ast::Statement::While(wxsl_lang::ast::WhileStatement)
 impl wxsl_lang::ast::Statement
 pub fn wxsl_lang::ast::Statement::attributes(&self) -> &[wxsl_lang::ast::Attribute]
-pub fn wxsl_lang::ast::Statement::span(&self) -> wxsl_lang::Span
+pub fn wxsl_lang::ast::Statement::span(&self) -> wxsl_lang::span::Span
 impl core::clone::Clone for wxsl_lang::ast::Statement
 pub fn wxsl_lang::ast::Statement::clone(&self) -> Self
 impl core::cmp::PartialEq for wxsl_lang::ast::Statement
@@ -282,8 +282,8 @@ impl core::panic::unwind_safe::RefUnwindSafe for wxsl_lang::ast::UnaryOp
 impl core::panic::unwind_safe::UnwindSafe for wxsl_lang::ast::UnaryOp
 pub struct wxsl_lang::ast::AliasDecl
 pub wxsl_lang::ast::AliasDecl::attributes: alloc::vec::Vec<wxsl_lang::ast::Attribute>
-pub wxsl_lang::ast::AliasDecl::name: wxsl_lang::ast::Spanned<alloc::string::String>
-pub wxsl_lang::ast::AliasDecl::span: wxsl_lang::Span
+pub wxsl_lang::ast::AliasDecl::name: wxsl_lang::span::Spanned<alloc::string::String>
+pub wxsl_lang::ast::AliasDecl::span: wxsl_lang::span::Span
 pub wxsl_lang::ast::AliasDecl::ty: wxsl_lang::ast::TypeExpr
 impl core::clone::Clone for wxsl_lang::ast::AliasDecl
 pub fn wxsl_lang::ast::AliasDecl::clone(&self) -> Self
@@ -302,7 +302,7 @@ impl core::panic::unwind_safe::UnwindSafe for wxsl_lang::ast::AliasDecl
 pub struct wxsl_lang::ast::Assign
 pub wxsl_lang::ast::Assign::attributes: alloc::vec::Vec<wxsl_lang::ast::Attribute>
 pub wxsl_lang::ast::Assign::op: wxsl_lang::ast::AssignOp
-pub wxsl_lang::ast::Assign::span: wxsl_lang::Span
+pub wxsl_lang::ast::Assign::span: wxsl_lang::span::Span
 pub wxsl_lang::ast::Assign::target: core::option::Option<wxsl_lang::ast::Expr>
 pub wxsl_lang::ast::Assign::value: wxsl_lang::ast::Expr
 impl core::clone::Clone for wxsl_lang::ast::Assign
@@ -321,8 +321,8 @@ impl core::panic::unwind_safe::RefUnwindSafe for wxsl_lang::ast::Assign
 impl core::panic::unwind_safe::UnwindSafe for wxsl_lang::ast::Assign
 pub struct wxsl_lang::ast::Attribute
 pub wxsl_lang::ast::Attribute::args: alloc::vec::Vec<wxsl_lang::ast::Expr>
-pub wxsl_lang::ast::Attribute::name: wxsl_lang::ast::Spanned<alloc::string::String>
-pub wxsl_lang::ast::Attribute::span: wxsl_lang::Span
+pub wxsl_lang::ast::Attribute::name: wxsl_lang::span::Spanned<alloc::string::String>
+pub wxsl_lang::ast::Attribute::span: wxsl_lang::span::Span
 impl wxsl_lang::ast::Attribute
 pub fn wxsl_lang::ast::Attribute::condition(&self) -> core::option::Option<&wxsl_lang::ast::Expr>
 impl core::clone::Clone for wxsl_lang::ast::Attribute
@@ -343,7 +343,7 @@ pub struct wxsl_lang::ast::BinaryExpr
 pub wxsl_lang::ast::BinaryExpr::left: wxsl_lang::ast::Expr
 pub wxsl_lang::ast::BinaryExpr::op: wxsl_lang::ast::BinaryOp
 pub wxsl_lang::ast::BinaryExpr::right: wxsl_lang::ast::Expr
-pub wxsl_lang::ast::BinaryExpr::span: wxsl_lang::Span
+pub wxsl_lang::ast::BinaryExpr::span: wxsl_lang::span::Span
 impl core::clone::Clone for wxsl_lang::ast::BinaryExpr
 pub fn wxsl_lang::ast::BinaryExpr::clone(&self) -> Self
 impl core::cmp::PartialEq for wxsl_lang::ast::BinaryExpr
@@ -360,7 +360,7 @@ impl core::panic::unwind_safe::RefUnwindSafe for wxsl_lang::ast::BinaryExpr
 impl core::panic::unwind_safe::UnwindSafe for wxsl_lang::ast::BinaryExpr
 pub struct wxsl_lang::ast::Block
 pub wxsl_lang::ast::Block::attributes: alloc::vec::Vec<wxsl_lang::ast::Attribute>
-pub wxsl_lang::ast::Block::span: wxsl_lang::Span
+pub wxsl_lang::ast::Block::span: wxsl_lang::span::Span
 pub wxsl_lang::ast::Block::statements: alloc::vec::Vec<wxsl_lang::ast::Statement>
 impl core::clone::Clone for wxsl_lang::ast::Block
 pub fn wxsl_lang::ast::Block::clone(&self) -> Self
@@ -381,7 +381,7 @@ impl core::panic::unwind_safe::UnwindSafe for wxsl_lang::ast::Block
 pub struct wxsl_lang::ast::CallExpr
 pub wxsl_lang::ast::CallExpr::args: alloc::vec::Vec<wxsl_lang::ast::Expr>
 pub wxsl_lang::ast::CallExpr::callee: wxsl_lang::ast::NameExpr
-pub wxsl_lang::ast::CallExpr::span: wxsl_lang::Span
+pub wxsl_lang::ast::CallExpr::span: wxsl_lang::span::Span
 impl core::clone::Clone for wxsl_lang::ast::CallExpr
 pub fn wxsl_lang::ast::CallExpr::clone(&self) -> Self
 impl core::cmp::PartialEq for wxsl_lang::ast::CallExpr
@@ -399,7 +399,7 @@ impl core::panic::unwind_safe::UnwindSafe for wxsl_lang::ast::CallExpr
 pub struct wxsl_lang::ast::CallStatement
 pub wxsl_lang::ast::CallStatement::attributes: alloc::vec::Vec<wxsl_lang::ast::Attribute>
 pub wxsl_lang::ast::CallStatement::call: wxsl_lang::ast::Expr
-pub wxsl_lang::ast::CallStatement::span: wxsl_lang::Span
+pub wxsl_lang::ast::CallStatement::span: wxsl_lang::span::Span
 impl core::clone::Clone for wxsl_lang::ast::CallStatement
 pub fn wxsl_lang::ast::CallStatement::clone(&self) -> Self
 impl core::cmp::PartialEq for wxsl_lang::ast::CallStatement
@@ -417,7 +417,7 @@ impl core::panic::unwind_safe::UnwindSafe for wxsl_lang::ast::CallStatement
 pub struct wxsl_lang::ast::ConstAssert
 pub wxsl_lang::ast::ConstAssert::attributes: alloc::vec::Vec<wxsl_lang::ast::Attribute>
 pub wxsl_lang::ast::ConstAssert::expr: wxsl_lang::ast::Expr
-pub wxsl_lang::ast::ConstAssert::span: wxsl_lang::Span
+pub wxsl_lang::ast::ConstAssert::span: wxsl_lang::span::Span
 impl core::clone::Clone for wxsl_lang::ast::ConstAssert
 pub fn wxsl_lang::ast::ConstAssert::clone(&self) -> Self
 impl core::cmp::PartialEq for wxsl_lang::ast::ConstAssert
@@ -436,7 +436,7 @@ pub struct wxsl_lang::ast::Continuing
 pub wxsl_lang::ast::Continuing::attributes: alloc::vec::Vec<wxsl_lang::ast::Attribute>
 pub wxsl_lang::ast::Continuing::body: wxsl_lang::ast::Block
 pub wxsl_lang::ast::Continuing::break_if: core::option::Option<wxsl_lang::ast::Expr>
-pub wxsl_lang::ast::Continuing::span: wxsl_lang::Span
+pub wxsl_lang::ast::Continuing::span: wxsl_lang::span::Span
 impl core::clone::Clone for wxsl_lang::ast::Continuing
 pub fn wxsl_lang::ast::Continuing::clone(&self) -> Self
 impl core::cmp::PartialEq for wxsl_lang::ast::Continuing
@@ -453,8 +453,8 @@ impl core::panic::unwind_safe::RefUnwindSafe for wxsl_lang::ast::Continuing
 impl core::panic::unwind_safe::UnwindSafe for wxsl_lang::ast::Continuing
 pub struct wxsl_lang::ast::Directive
 pub wxsl_lang::ast::Directive::kind: wxsl_lang::ast::DirectiveKind
-pub wxsl_lang::ast::Directive::names: alloc::vec::Vec<wxsl_lang::ast::Spanned<alloc::string::String>>
-pub wxsl_lang::ast::Directive::span: wxsl_lang::Span
+pub wxsl_lang::ast::Directive::names: alloc::vec::Vec<wxsl_lang::span::Spanned<alloc::string::String>>
+pub wxsl_lang::ast::Directive::span: wxsl_lang::span::Span
 impl core::clone::Clone for wxsl_lang::ast::Directive
 pub fn wxsl_lang::ast::Directive::clone(&self) -> Self
 impl core::cmp::Eq for wxsl_lang::ast::Directive
@@ -475,7 +475,7 @@ pub wxsl_lang::ast::ForStatement::attributes: alloc::vec::Vec<wxsl_lang::ast::At
 pub wxsl_lang::ast::ForStatement::body: wxsl_lang::ast::Block
 pub wxsl_lang::ast::ForStatement::condition: core::option::Option<wxsl_lang::ast::Expr>
 pub wxsl_lang::ast::ForStatement::init: core::option::Option<alloc::boxed::Box<wxsl_lang::ast::Statement>>
-pub wxsl_lang::ast::ForStatement::span: wxsl_lang::Span
+pub wxsl_lang::ast::ForStatement::span: wxsl_lang::span::Span
 pub wxsl_lang::ast::ForStatement::update: core::option::Option<alloc::boxed::Box<wxsl_lang::ast::Statement>>
 impl core::clone::Clone for wxsl_lang::ast::ForStatement
 pub fn wxsl_lang::ast::ForStatement::clone(&self) -> Self
@@ -495,11 +495,11 @@ pub struct wxsl_lang::ast::Function
 pub wxsl_lang::ast::Function::attributes: alloc::vec::Vec<wxsl_lang::ast::Attribute>
 pub wxsl_lang::ast::Function::body: wxsl_lang::ast::Block
 pub wxsl_lang::ast::Function::generics: alloc::vec::Vec<wxsl_lang::ast::GenericParam>
-pub wxsl_lang::ast::Function::name: wxsl_lang::ast::Spanned<alloc::string::String>
+pub wxsl_lang::ast::Function::name: wxsl_lang::span::Spanned<alloc::string::String>
 pub wxsl_lang::ast::Function::params: alloc::vec::Vec<wxsl_lang::ast::Param>
 pub wxsl_lang::ast::Function::return_attributes: alloc::vec::Vec<wxsl_lang::ast::Attribute>
 pub wxsl_lang::ast::Function::return_type: core::option::Option<wxsl_lang::ast::TypeExpr>
-pub wxsl_lang::ast::Function::span: wxsl_lang::Span
+pub wxsl_lang::ast::Function::span: wxsl_lang::span::Span
 impl wxsl_lang::ast::Function
 pub fn wxsl_lang::ast::Function::is_generic(&self) -> bool
 pub fn wxsl_lang::ast::Function::stage(&self) -> core::option::Option<wxsl_lang::ast::Stage>
@@ -519,8 +519,8 @@ impl core::panic::unwind_safe::RefUnwindSafe for wxsl_lang::ast::Function
 impl core::panic::unwind_safe::UnwindSafe for wxsl_lang::ast::Function
 pub struct wxsl_lang::ast::GenericParam
 pub wxsl_lang::ast::GenericParam::constraints: alloc::vec::Vec<wxsl_lang::ast::TypeExpr>
-pub wxsl_lang::ast::GenericParam::name: wxsl_lang::ast::Spanned<alloc::string::String>
-pub wxsl_lang::ast::GenericParam::span: wxsl_lang::Span
+pub wxsl_lang::ast::GenericParam::name: wxsl_lang::span::Spanned<alloc::string::String>
+pub wxsl_lang::ast::GenericParam::span: wxsl_lang::span::Span
 impl wxsl_lang::ast::GenericParam
 pub fn wxsl_lang::ast::GenericParam::accepts(&self, &wxsl_lang::ast::TypeExpr) -> bool
 impl core::clone::Clone for wxsl_lang::ast::GenericParam
@@ -541,8 +541,8 @@ pub struct wxsl_lang::ast::GlobalValue
 pub wxsl_lang::ast::GlobalValue::address_space: alloc::vec::Vec<wxsl_lang::ast::TemplateArg>
 pub wxsl_lang::ast::GlobalValue::attributes: alloc::vec::Vec<wxsl_lang::ast::Attribute>
 pub wxsl_lang::ast::GlobalValue::init: core::option::Option<wxsl_lang::ast::Expr>
-pub wxsl_lang::ast::GlobalValue::name: wxsl_lang::ast::Spanned<alloc::string::String>
-pub wxsl_lang::ast::GlobalValue::span: wxsl_lang::Span
+pub wxsl_lang::ast::GlobalValue::name: wxsl_lang::span::Spanned<alloc::string::String>
+pub wxsl_lang::ast::GlobalValue::span: wxsl_lang::span::Span
 pub wxsl_lang::ast::GlobalValue::ty: core::option::Option<wxsl_lang::ast::TypeExpr>
 impl wxsl_lang::ast::GlobalValue
 pub fn wxsl_lang::ast::GlobalValue::is_macro(&self) -> bool
@@ -564,7 +564,7 @@ pub struct wxsl_lang::ast::IfStatement
 pub wxsl_lang::ast::IfStatement::arms: alloc::vec::Vec<(wxsl_lang::ast::Expr, wxsl_lang::ast::Block)>
 pub wxsl_lang::ast::IfStatement::attributes: alloc::vec::Vec<wxsl_lang::ast::Attribute>
 pub wxsl_lang::ast::IfStatement::otherwise: core::option::Option<wxsl_lang::ast::Block>
-pub wxsl_lang::ast::IfStatement::span: wxsl_lang::Span
+pub wxsl_lang::ast::IfStatement::span: wxsl_lang::span::Span
 impl core::clone::Clone for wxsl_lang::ast::IfStatement
 pub fn wxsl_lang::ast::IfStatement::clone(&self) -> Self
 impl core::cmp::PartialEq for wxsl_lang::ast::IfStatement
@@ -582,7 +582,7 @@ impl core::panic::unwind_safe::UnwindSafe for wxsl_lang::ast::IfStatement
 pub struct wxsl_lang::ast::Import
 pub wxsl_lang::ast::Import::items: alloc::vec::Vec<wxsl_lang::ast::ImportItem>
 pub wxsl_lang::ast::Import::path: wxsl_lang::ast::ModulePath
-pub wxsl_lang::ast::Import::span: wxsl_lang::Span
+pub wxsl_lang::ast::Import::span: wxsl_lang::span::Span
 impl core::clone::Clone for wxsl_lang::ast::Import
 pub fn wxsl_lang::ast::Import::clone(&self) -> Self
 impl core::cmp::Eq for wxsl_lang::ast::Import
@@ -599,9 +599,9 @@ impl core::marker::UnsafeUnpin for wxsl_lang::ast::Import
 impl core::panic::unwind_safe::RefUnwindSafe for wxsl_lang::ast::Import
 impl core::panic::unwind_safe::UnwindSafe for wxsl_lang::ast::Import
 pub struct wxsl_lang::ast::ImportItem
-pub wxsl_lang::ast::ImportItem::alias: core::option::Option<wxsl_lang::ast::Spanned<alloc::string::String>>
+pub wxsl_lang::ast::ImportItem::alias: core::option::Option<wxsl_lang::span::Spanned<alloc::string::String>>
 pub wxsl_lang::ast::ImportItem::local: alloc::string::String
-pub wxsl_lang::ast::ImportItem::name: wxsl_lang::ast::Spanned<alloc::string::String>
+pub wxsl_lang::ast::ImportItem::name: wxsl_lang::span::Spanned<alloc::string::String>
 impl core::clone::Clone for wxsl_lang::ast::ImportItem
 pub fn wxsl_lang::ast::ImportItem::clone(&self) -> Self
 impl core::cmp::Eq for wxsl_lang::ast::ImportItem
@@ -620,7 +620,7 @@ impl core::panic::unwind_safe::UnwindSafe for wxsl_lang::ast::ImportItem
 pub struct wxsl_lang::ast::IndexExpr
 pub wxsl_lang::ast::IndexExpr::base: wxsl_lang::ast::Expr
 pub wxsl_lang::ast::IndexExpr::index: wxsl_lang::ast::Expr
-pub wxsl_lang::ast::IndexExpr::span: wxsl_lang::Span
+pub wxsl_lang::ast::IndexExpr::span: wxsl_lang::span::Span
 impl core::clone::Clone for wxsl_lang::ast::IndexExpr
 pub fn wxsl_lang::ast::IndexExpr::clone(&self) -> Self
 impl core::cmp::PartialEq for wxsl_lang::ast::IndexExpr
@@ -637,7 +637,7 @@ impl core::panic::unwind_safe::RefUnwindSafe for wxsl_lang::ast::IndexExpr
 impl core::panic::unwind_safe::UnwindSafe for wxsl_lang::ast::IndexExpr
 pub struct wxsl_lang::ast::Literal
 pub wxsl_lang::ast::Literal::kind: wxsl_lang::ast::LiteralKind
-pub wxsl_lang::ast::Literal::span: wxsl_lang::Span
+pub wxsl_lang::ast::Literal::span: wxsl_lang::span::Span
 pub wxsl_lang::ast::Literal::text: alloc::string::String
 impl core::clone::Clone for wxsl_lang::ast::Literal
 pub fn wxsl_lang::ast::Literal::clone(&self) -> Self
@@ -659,8 +659,8 @@ pub wxsl_lang::ast::LocalValue::address_space: alloc::vec::Vec<wxsl_lang::ast::T
 pub wxsl_lang::ast::LocalValue::attributes: alloc::vec::Vec<wxsl_lang::ast::Attribute>
 pub wxsl_lang::ast::LocalValue::init: core::option::Option<wxsl_lang::ast::Expr>
 pub wxsl_lang::ast::LocalValue::kind: wxsl_lang::ast::LocalKind
-pub wxsl_lang::ast::LocalValue::name: wxsl_lang::ast::Spanned<alloc::string::String>
-pub wxsl_lang::ast::LocalValue::span: wxsl_lang::Span
+pub wxsl_lang::ast::LocalValue::name: wxsl_lang::span::Spanned<alloc::string::String>
+pub wxsl_lang::ast::LocalValue::span: wxsl_lang::span::Span
 pub wxsl_lang::ast::LocalValue::ty: core::option::Option<wxsl_lang::ast::TypeExpr>
 impl core::clone::Clone for wxsl_lang::ast::LocalValue
 pub fn wxsl_lang::ast::LocalValue::clone(&self) -> Self
@@ -680,7 +680,7 @@ pub struct wxsl_lang::ast::LoopStatement
 pub wxsl_lang::ast::LoopStatement::attributes: alloc::vec::Vec<wxsl_lang::ast::Attribute>
 pub wxsl_lang::ast::LoopStatement::body: wxsl_lang::ast::Block
 pub wxsl_lang::ast::LoopStatement::continuing: core::option::Option<wxsl_lang::ast::Continuing>
-pub wxsl_lang::ast::LoopStatement::span: wxsl_lang::Span
+pub wxsl_lang::ast::LoopStatement::span: wxsl_lang::span::Span
 impl core::clone::Clone for wxsl_lang::ast::LoopStatement
 pub fn wxsl_lang::ast::LoopStatement::clone(&self) -> Self
 impl core::cmp::PartialEq for wxsl_lang::ast::LoopStatement
@@ -697,8 +697,8 @@ impl core::panic::unwind_safe::RefUnwindSafe for wxsl_lang::ast::LoopStatement
 impl core::panic::unwind_safe::UnwindSafe for wxsl_lang::ast::LoopStatement
 pub struct wxsl_lang::ast::MemberExpr
 pub wxsl_lang::ast::MemberExpr::base: wxsl_lang::ast::Expr
-pub wxsl_lang::ast::MemberExpr::member: wxsl_lang::ast::Spanned<alloc::string::String>
-pub wxsl_lang::ast::MemberExpr::span: wxsl_lang::Span
+pub wxsl_lang::ast::MemberExpr::member: wxsl_lang::span::Spanned<alloc::string::String>
+pub wxsl_lang::ast::MemberExpr::span: wxsl_lang::span::Span
 impl core::clone::Clone for wxsl_lang::ast::MemberExpr
 pub fn wxsl_lang::ast::MemberExpr::clone(&self) -> Self
 impl core::cmp::PartialEq for wxsl_lang::ast::MemberExpr
@@ -768,8 +768,8 @@ impl core::marker::UnsafeUnpin for wxsl_lang::ast::ModulePath
 impl core::panic::unwind_safe::RefUnwindSafe for wxsl_lang::ast::ModulePath
 impl core::panic::unwind_safe::UnwindSafe for wxsl_lang::ast::ModulePath
 pub struct wxsl_lang::ast::NameExpr
-pub wxsl_lang::ast::NameExpr::name: wxsl_lang::ast::Spanned<alloc::string::String>
-pub wxsl_lang::ast::NameExpr::span: wxsl_lang::Span
+pub wxsl_lang::ast::NameExpr::name: wxsl_lang::span::Spanned<alloc::string::String>
+pub wxsl_lang::ast::NameExpr::span: wxsl_lang::span::Span
 pub wxsl_lang::ast::NameExpr::template_args: alloc::vec::Vec<wxsl_lang::ast::TemplateArg>
 impl core::clone::Clone for wxsl_lang::ast::NameExpr
 pub fn wxsl_lang::ast::NameExpr::clone(&self) -> Self
@@ -789,8 +789,8 @@ impl core::panic::unwind_safe::RefUnwindSafe for wxsl_lang::ast::NameExpr
 impl core::panic::unwind_safe::UnwindSafe for wxsl_lang::ast::NameExpr
 pub struct wxsl_lang::ast::Param
 pub wxsl_lang::ast::Param::attributes: alloc::vec::Vec<wxsl_lang::ast::Attribute>
-pub wxsl_lang::ast::Param::name: wxsl_lang::ast::Spanned<alloc::string::String>
-pub wxsl_lang::ast::Param::span: wxsl_lang::Span
+pub wxsl_lang::ast::Param::name: wxsl_lang::span::Spanned<alloc::string::String>
+pub wxsl_lang::ast::Param::span: wxsl_lang::span::Span
 pub wxsl_lang::ast::Param::ty: wxsl_lang::ast::TypeExpr
 impl core::clone::Clone for wxsl_lang::ast::Param
 pub fn wxsl_lang::ast::Param::clone(&self) -> Self
@@ -808,7 +808,7 @@ impl core::panic::unwind_safe::RefUnwindSafe for wxsl_lang::ast::Param
 impl core::panic::unwind_safe::UnwindSafe for wxsl_lang::ast::Param
 pub struct wxsl_lang::ast::ParenExpr
 pub wxsl_lang::ast::ParenExpr::inner: wxsl_lang::ast::Expr
-pub wxsl_lang::ast::ParenExpr::span: wxsl_lang::Span
+pub wxsl_lang::ast::ParenExpr::span: wxsl_lang::span::Span
 impl core::clone::Clone for wxsl_lang::ast::ParenExpr
 pub fn wxsl_lang::ast::ParenExpr::clone(&self) -> Self
 impl core::cmp::PartialEq for wxsl_lang::ast::ParenExpr
@@ -825,7 +825,7 @@ impl core::panic::unwind_safe::RefUnwindSafe for wxsl_lang::ast::ParenExpr
 impl core::panic::unwind_safe::UnwindSafe for wxsl_lang::ast::ParenExpr
 pub struct wxsl_lang::ast::ReturnStatement
 pub wxsl_lang::ast::ReturnStatement::attributes: alloc::vec::Vec<wxsl_lang::ast::Attribute>
-pub wxsl_lang::ast::ReturnStatement::span: wxsl_lang::Span
+pub wxsl_lang::ast::ReturnStatement::span: wxsl_lang::span::Span
 pub wxsl_lang::ast::ReturnStatement::value: core::option::Option<wxsl_lang::ast::Expr>
 impl core::clone::Clone for wxsl_lang::ast::ReturnStatement
 pub fn wxsl_lang::ast::ReturnStatement::clone(&self) -> Self
@@ -843,7 +843,7 @@ impl core::panic::unwind_safe::RefUnwindSafe for wxsl_lang::ast::ReturnStatement
 impl core::panic::unwind_safe::UnwindSafe for wxsl_lang::ast::ReturnStatement
 pub struct wxsl_lang::ast::Simple
 pub wxsl_lang::ast::Simple::attributes: alloc::vec::Vec<wxsl_lang::ast::Attribute>
-pub wxsl_lang::ast::Simple::span: wxsl_lang::Span
+pub wxsl_lang::ast::Simple::span: wxsl_lang::span::Span
 impl core::clone::Clone for wxsl_lang::ast::Simple
 pub fn wxsl_lang::ast::Simple::clone(&self) -> Self
 impl core::cmp::PartialEq for wxsl_lang::ast::Simple
@@ -860,37 +860,37 @@ impl core::panic::unwind_safe::RefUnwindSafe for wxsl_lang::ast::Simple
 impl core::panic::unwind_safe::UnwindSafe for wxsl_lang::ast::Simple
 pub struct wxsl_lang::ast::Spanned<T>
 pub wxsl_lang::ast::Spanned::node: T
-pub wxsl_lang::ast::Spanned::span: wxsl_lang::Span
-impl<T> wxsl_lang::ast::Spanned<T>
-pub fn wxsl_lang::ast::Spanned<T>::as_ref(&self) -> wxsl_lang::ast::Spanned<&T>
-pub fn wxsl_lang::ast::Spanned<T>::map<U>(self, impl core::ops::function::FnOnce(T) -> U) -> wxsl_lang::ast::Spanned<U>
-pub const fn wxsl_lang::ast::Spanned<T>::new(T, wxsl_lang::Span) -> Self
-impl<T: core::clone::Clone> core::clone::Clone for wxsl_lang::ast::Spanned<T>
-pub fn wxsl_lang::ast::Spanned<T>::clone(&self) -> Self
-impl<T: core::cmp::Eq> core::cmp::Eq for wxsl_lang::ast::Spanned<T>
-impl<T: core::cmp::PartialEq> core::cmp::PartialEq for wxsl_lang::ast::Spanned<T>
-pub fn wxsl_lang::ast::Spanned<T>::eq(&self, &Self) -> bool
-impl<T: core::default::Default> core::default::Default for wxsl_lang::ast::Spanned<T>
-pub fn wxsl_lang::ast::Spanned<T>::default() -> Self
-impl<T: core::fmt::Debug> core::fmt::Debug for wxsl_lang::ast::Spanned<T>
-pub fn wxsl_lang::ast::Spanned<T>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl<T: core::fmt::Display> core::fmt::Display for wxsl_lang::ast::Spanned<T>
-pub fn wxsl_lang::ast::Spanned<T>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl<T: core::marker::Copy> core::marker::Copy for wxsl_lang::ast::Spanned<T>
-impl<T> core::ops::deref::Deref for wxsl_lang::ast::Spanned<T>
-pub type wxsl_lang::ast::Spanned<T>::Target = T
-pub fn wxsl_lang::ast::Spanned<T>::deref(&self) -> &T
-impl<T> core::marker::Freeze for wxsl_lang::ast::Spanned<T> where T: core::marker::Freeze
-impl<T> core::marker::Send for wxsl_lang::ast::Spanned<T> where T: core::marker::Send
-impl<T> core::marker::Sync for wxsl_lang::ast::Spanned<T> where T: core::marker::Sync
-impl<T> core::marker::Unpin for wxsl_lang::ast::Spanned<T> where T: core::marker::Unpin
-impl<T> core::marker::UnsafeUnpin for wxsl_lang::ast::Spanned<T> where T: core::marker::UnsafeUnpin
-impl<T> core::panic::unwind_safe::RefUnwindSafe for wxsl_lang::ast::Spanned<T> where T: core::panic::unwind_safe::RefUnwindSafe
-impl<T> core::panic::unwind_safe::UnwindSafe for wxsl_lang::ast::Spanned<T> where T: core::panic::unwind_safe::UnwindSafe
+pub wxsl_lang::ast::Spanned::span: wxsl_lang::span::Span
+impl<T> wxsl_lang::span::Spanned<T>
+pub fn wxsl_lang::span::Spanned<T>::as_ref(&self) -> wxsl_lang::span::Spanned<&T>
+pub fn wxsl_lang::span::Spanned<T>::map<U>(self, impl core::ops::function::FnOnce(T) -> U) -> wxsl_lang::span::Spanned<U>
+pub const fn wxsl_lang::span::Spanned<T>::new(T, wxsl_lang::span::Span) -> Self
+impl<T: core::clone::Clone> core::clone::Clone for wxsl_lang::span::Spanned<T>
+pub fn wxsl_lang::span::Spanned<T>::clone(&self) -> Self
+impl<T: core::cmp::Eq> core::cmp::Eq for wxsl_lang::span::Spanned<T>
+impl<T: core::cmp::PartialEq> core::cmp::PartialEq for wxsl_lang::span::Spanned<T>
+pub fn wxsl_lang::span::Spanned<T>::eq(&self, &Self) -> bool
+impl<T: core::default::Default> core::default::Default for wxsl_lang::span::Spanned<T>
+pub fn wxsl_lang::span::Spanned<T>::default() -> Self
+impl<T: core::fmt::Debug> core::fmt::Debug for wxsl_lang::span::Spanned<T>
+pub fn wxsl_lang::span::Spanned<T>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<T: core::fmt::Display> core::fmt::Display for wxsl_lang::span::Spanned<T>
+pub fn wxsl_lang::span::Spanned<T>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<T: core::marker::Copy> core::marker::Copy for wxsl_lang::span::Spanned<T>
+impl<T> core::ops::deref::Deref for wxsl_lang::span::Spanned<T>
+pub type wxsl_lang::span::Spanned<T>::Target = T
+pub fn wxsl_lang::span::Spanned<T>::deref(&self) -> &T
+impl<T> core::marker::Freeze for wxsl_lang::span::Spanned<T> where T: core::marker::Freeze
+impl<T> core::marker::Send for wxsl_lang::span::Spanned<T> where T: core::marker::Send
+impl<T> core::marker::Sync for wxsl_lang::span::Spanned<T> where T: core::marker::Sync
+impl<T> core::marker::Unpin for wxsl_lang::span::Spanned<T> where T: core::marker::Unpin
+impl<T> core::marker::UnsafeUnpin for wxsl_lang::span::Spanned<T> where T: core::marker::UnsafeUnpin
+impl<T> core::panic::unwind_safe::RefUnwindSafe for wxsl_lang::span::Spanned<T> where T: core::panic::unwind_safe::RefUnwindSafe
+impl<T> core::panic::unwind_safe::UnwindSafe for wxsl_lang::span::Spanned<T> where T: core::panic::unwind_safe::UnwindSafe
 pub struct wxsl_lang::ast::Step
 pub wxsl_lang::ast::Step::attributes: alloc::vec::Vec<wxsl_lang::ast::Attribute>
 pub wxsl_lang::ast::Step::increment: bool
-pub wxsl_lang::ast::Step::span: wxsl_lang::Span
+pub wxsl_lang::ast::Step::span: wxsl_lang::span::Span
 pub wxsl_lang::ast::Step::target: wxsl_lang::ast::Expr
 impl core::clone::Clone for wxsl_lang::ast::Step
 pub fn wxsl_lang::ast::Step::clone(&self) -> Self
@@ -910,8 +910,8 @@ pub struct wxsl_lang::ast::StructDecl
 pub wxsl_lang::ast::StructDecl::attributes: alloc::vec::Vec<wxsl_lang::ast::Attribute>
 pub wxsl_lang::ast::StructDecl::generics: alloc::vec::Vec<wxsl_lang::ast::GenericParam>
 pub wxsl_lang::ast::StructDecl::members: alloc::vec::Vec<wxsl_lang::ast::StructMember>
-pub wxsl_lang::ast::StructDecl::name: wxsl_lang::ast::Spanned<alloc::string::String>
-pub wxsl_lang::ast::StructDecl::span: wxsl_lang::Span
+pub wxsl_lang::ast::StructDecl::name: wxsl_lang::span::Spanned<alloc::string::String>
+pub wxsl_lang::ast::StructDecl::span: wxsl_lang::span::Span
 impl core::clone::Clone for wxsl_lang::ast::StructDecl
 pub fn wxsl_lang::ast::StructDecl::clone(&self) -> Self
 impl core::cmp::PartialEq for wxsl_lang::ast::StructDecl
@@ -928,8 +928,8 @@ impl core::panic::unwind_safe::RefUnwindSafe for wxsl_lang::ast::StructDecl
 impl core::panic::unwind_safe::UnwindSafe for wxsl_lang::ast::StructDecl
 pub struct wxsl_lang::ast::StructMember
 pub wxsl_lang::ast::StructMember::attributes: alloc::vec::Vec<wxsl_lang::ast::Attribute>
-pub wxsl_lang::ast::StructMember::name: wxsl_lang::ast::Spanned<alloc::string::String>
-pub wxsl_lang::ast::StructMember::span: wxsl_lang::Span
+pub wxsl_lang::ast::StructMember::name: wxsl_lang::span::Spanned<alloc::string::String>
+pub wxsl_lang::ast::StructMember::span: wxsl_lang::span::Span
 pub wxsl_lang::ast::StructMember::ty: wxsl_lang::ast::TypeExpr
 impl core::clone::Clone for wxsl_lang::ast::StructMember
 pub fn wxsl_lang::ast::StructMember::clone(&self) -> Self
@@ -949,7 +949,7 @@ pub struct wxsl_lang::ast::SwitchClause
 pub wxsl_lang::ast::SwitchClause::attributes: alloc::vec::Vec<wxsl_lang::ast::Attribute>
 pub wxsl_lang::ast::SwitchClause::body: wxsl_lang::ast::Block
 pub wxsl_lang::ast::SwitchClause::selectors: alloc::vec::Vec<wxsl_lang::ast::CaseSelector>
-pub wxsl_lang::ast::SwitchClause::span: wxsl_lang::Span
+pub wxsl_lang::ast::SwitchClause::span: wxsl_lang::span::Span
 impl core::clone::Clone for wxsl_lang::ast::SwitchClause
 pub fn wxsl_lang::ast::SwitchClause::clone(&self) -> Self
 impl core::cmp::PartialEq for wxsl_lang::ast::SwitchClause
@@ -968,7 +968,7 @@ pub struct wxsl_lang::ast::SwitchStatement
 pub wxsl_lang::ast::SwitchStatement::attributes: alloc::vec::Vec<wxsl_lang::ast::Attribute>
 pub wxsl_lang::ast::SwitchStatement::clauses: alloc::vec::Vec<wxsl_lang::ast::SwitchClause>
 pub wxsl_lang::ast::SwitchStatement::selector: wxsl_lang::ast::Expr
-pub wxsl_lang::ast::SwitchStatement::span: wxsl_lang::Span
+pub wxsl_lang::ast::SwitchStatement::span: wxsl_lang::span::Span
 impl core::clone::Clone for wxsl_lang::ast::SwitchStatement
 pub fn wxsl_lang::ast::SwitchStatement::clone(&self) -> Self
 impl core::cmp::PartialEq for wxsl_lang::ast::SwitchStatement
@@ -1002,12 +1002,12 @@ impl core::marker::UnsafeUnpin for wxsl_lang::ast::TemplateArg
 impl core::panic::unwind_safe::RefUnwindSafe for wxsl_lang::ast::TemplateArg
 impl core::panic::unwind_safe::UnwindSafe for wxsl_lang::ast::TemplateArg
 pub struct wxsl_lang::ast::TypeExpr
-pub wxsl_lang::ast::TypeExpr::name: wxsl_lang::ast::Spanned<alloc::string::String>
-pub wxsl_lang::ast::TypeExpr::span: wxsl_lang::Span
+pub wxsl_lang::ast::TypeExpr::name: wxsl_lang::span::Spanned<alloc::string::String>
+pub wxsl_lang::ast::TypeExpr::span: wxsl_lang::span::Span
 pub wxsl_lang::ast::TypeExpr::template_args: alloc::vec::Vec<wxsl_lang::ast::TemplateArg>
 impl wxsl_lang::ast::TypeExpr
 pub fn wxsl_lang::ast::TypeExpr::is_named(&self, &str) -> bool
-pub fn wxsl_lang::ast::TypeExpr::named(impl core::convert::Into<alloc::string::String>, wxsl_lang::Span) -> Self
+pub fn wxsl_lang::ast::TypeExpr::named(impl core::convert::Into<alloc::string::String>, wxsl_lang::span::Span) -> Self
 pub fn wxsl_lang::ast::TypeExpr::same_type(&self, &wxsl_lang::ast::TypeExpr) -> bool
 impl core::clone::Clone for wxsl_lang::ast::TypeExpr
 pub fn wxsl_lang::ast::TypeExpr::clone(&self) -> Self
@@ -1028,7 +1028,7 @@ impl core::panic::unwind_safe::UnwindSafe for wxsl_lang::ast::TypeExpr
 pub struct wxsl_lang::ast::UnaryExpr
 pub wxsl_lang::ast::UnaryExpr::op: wxsl_lang::ast::UnaryOp
 pub wxsl_lang::ast::UnaryExpr::operand: wxsl_lang::ast::Expr
-pub wxsl_lang::ast::UnaryExpr::span: wxsl_lang::Span
+pub wxsl_lang::ast::UnaryExpr::span: wxsl_lang::span::Span
 impl core::clone::Clone for wxsl_lang::ast::UnaryExpr
 pub fn wxsl_lang::ast::UnaryExpr::clone(&self) -> Self
 impl core::cmp::PartialEq for wxsl_lang::ast::UnaryExpr
@@ -1047,7 +1047,7 @@ pub struct wxsl_lang::ast::WhileStatement
 pub wxsl_lang::ast::WhileStatement::attributes: alloc::vec::Vec<wxsl_lang::ast::Attribute>
 pub wxsl_lang::ast::WhileStatement::body: wxsl_lang::ast::Block
 pub wxsl_lang::ast::WhileStatement::condition: wxsl_lang::ast::Expr
-pub wxsl_lang::ast::WhileStatement::span: wxsl_lang::Span
+pub wxsl_lang::ast::WhileStatement::span: wxsl_lang::span::Span
 impl core::clone::Clone for wxsl_lang::ast::WhileStatement
 pub fn wxsl_lang::ast::WhileStatement::clone(&self) -> Self
 impl core::cmp::PartialEq for wxsl_lang::ast::WhileStatement
@@ -1062,10 +1062,120 @@ impl core::marker::Unpin for wxsl_lang::ast::WhileStatement
 impl core::marker::UnsafeUnpin for wxsl_lang::ast::WhileStatement
 impl core::panic::unwind_safe::RefUnwindSafe for wxsl_lang::ast::WhileStatement
 impl core::panic::unwind_safe::UnwindSafe for wxsl_lang::ast::WhileStatement
+pub mod wxsl_lang::emit
+pub fn wxsl_lang::emit::emit(&wxsl_lang::ast::Module) -> alloc::string::String
+pub fn wxsl_lang::emit::emit_wgsl(&wxsl_lang::ast::Module) -> core::result::Result<alloc::string::String, wxsl_lang::Diagnostics>
 pub mod wxsl_lang::lexer
-pub fn wxsl_lang::lexer::disambiguate(alloc::vec::Vec<wxsl_lang::ast::Spanned<wxsl_lang::token::Tok>>) -> alloc::vec::Vec<wxsl_lang::ast::Spanned<wxsl_lang::token::Tok>>
-pub fn wxsl_lang::lexer::tokenize(&str) -> core::result::Result<alloc::vec::Vec<wxsl_lang::ast::Spanned<wxsl_lang::token::Tok>>, wxsl_lang::Diagnostics>
-pub fn wxsl_lang::lexer::tokenize_with_comments(&str) -> core::result::Result<(alloc::vec::Vec<wxsl_lang::ast::Spanned<wxsl_lang::token::Tok>>, alloc::vec::Vec<wxsl_lang::Span>), wxsl_lang::Diagnostics>
+pub fn wxsl_lang::lexer::disambiguate(alloc::vec::Vec<wxsl_lang::span::Spanned<wxsl_lang::token::Tok>>) -> alloc::vec::Vec<wxsl_lang::span::Spanned<wxsl_lang::token::Tok>>
+pub fn wxsl_lang::lexer::tokenize(&str) -> core::result::Result<alloc::vec::Vec<wxsl_lang::span::Spanned<wxsl_lang::token::Tok>>, wxsl_lang::Diagnostics>
+pub fn wxsl_lang::lexer::tokenize_with_comments(&str) -> core::result::Result<(alloc::vec::Vec<wxsl_lang::span::Spanned<wxsl_lang::token::Tok>>, alloc::vec::Vec<wxsl_lang::span::Span>), wxsl_lang::Diagnostics>
+pub mod wxsl_lang::parse
+pub enum wxsl_lang::parse::ImportTail
+pub wxsl_lang::parse::ImportTail::Alias(wxsl_lang::span::Spanned<alloc::string::String>)
+pub wxsl_lang::parse::ImportTail::Items(alloc::vec::Vec<(wxsl_lang::span::Spanned<alloc::string::String>, core::option::Option<wxsl_lang::span::Spanned<alloc::string::String>>)>)
+pub wxsl_lang::parse::ImportTail::Whole
+impl core::marker::Freeze for wxsl_lang::parse::ImportTail
+impl core::marker::Send for wxsl_lang::parse::ImportTail
+impl core::marker::Sync for wxsl_lang::parse::ImportTail
+impl core::marker::Unpin for wxsl_lang::parse::ImportTail
+impl core::marker::UnsafeUnpin for wxsl_lang::parse::ImportTail
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_lang::parse::ImportTail
+impl core::panic::unwind_safe::UnwindSafe for wxsl_lang::parse::ImportTail
+pub struct wxsl_lang::parse::LexFailure
+pub wxsl_lang::parse::LexFailure::message: alloc::string::String
+pub wxsl_lang::parse::LexFailure::span: wxsl_lang::span::Span
+impl core::clone::Clone for wxsl_lang::parse::LexFailure
+pub fn wxsl_lang::parse::LexFailure::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_lang::parse::LexFailure
+impl core::cmp::PartialEq for wxsl_lang::parse::LexFailure
+pub fn wxsl_lang::parse::LexFailure::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wxsl_lang::parse::LexFailure
+pub fn wxsl_lang::parse::LexFailure::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for wxsl_lang::parse::LexFailure
+pub fn wxsl_lang::parse::LexFailure::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for wxsl_lang::parse::LexFailure
+impl core::marker::Freeze for wxsl_lang::parse::LexFailure
+impl core::marker::Send for wxsl_lang::parse::LexFailure
+impl core::marker::Sync for wxsl_lang::parse::LexFailure
+impl core::marker::Unpin for wxsl_lang::parse::LexFailure
+impl core::marker::UnsafeUnpin for wxsl_lang::parse::LexFailure
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_lang::parse::LexFailure
+impl core::panic::unwind_safe::UnwindSafe for wxsl_lang::parse::LexFailure
+pub fn wxsl_lang::parse::binary(wxsl_lang::ast::BinaryOp, wxsl_lang::ast::Expr, wxsl_lang::ast::Expr, usize, usize) -> wxsl_lang::ast::Expr
+pub fn wxsl_lang::parse::build_import(alloc::vec::Vec<wxsl_lang::span::Spanned<alloc::string::String>>, wxsl_lang::parse::ImportTail, wxsl_lang::span::Span) -> wxsl_lang::ast::Import
+pub fn wxsl_lang::parse::parse(&str) -> core::result::Result<wxsl_lang::ast::Module, wxsl_lang::Diagnostics>
+pub fn wxsl_lang::parse::parse_expr(&str) -> core::result::Result<wxsl_lang::ast::Expr, wxsl_lang::Diagnostics>
+pub fn wxsl_lang::parse::unary(wxsl_lang::ast::UnaryOp, wxsl_lang::ast::Expr, usize, usize) -> wxsl_lang::ast::Expr
+pub mod wxsl_lang::span
+pub struct wxsl_lang::span::Span
+pub wxsl_lang::span::Span::end: u32
+pub wxsl_lang::span::Span::start: u32
+impl wxsl_lang::span::Span
+pub const fn wxsl_lang::span::Span::at(u32) -> Self
+pub fn wxsl_lang::span::Span::is_empty(&self) -> bool
+pub fn wxsl_lang::span::Span::join(self, wxsl_lang::span::Span) -> wxsl_lang::span::Span
+pub fn wxsl_lang::span::Span::len(&self) -> u32
+pub fn wxsl_lang::span::Span::line_column(&self, &str) -> (usize, usize)
+pub const fn wxsl_lang::span::Span::new(u32, u32) -> Self
+pub fn wxsl_lang::span::Span::range(&self) -> core::ops::range::Range<usize>
+pub fn wxsl_lang::span::Span::text<'a>(&self, &'a str) -> core::option::Option<&'a str>
+impl core::clone::Clone for wxsl_lang::span::Span
+pub fn wxsl_lang::span::Span::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_lang::span::Span
+impl core::cmp::Ord for wxsl_lang::span::Span
+pub fn wxsl_lang::span::Span::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for wxsl_lang::span::Span
+pub fn wxsl_lang::span::Span::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for wxsl_lang::span::Span
+pub fn wxsl_lang::span::Span::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::convert::From<core::ops::range::Range<usize>> for wxsl_lang::span::Span
+pub fn wxsl_lang::span::Span::from(core::ops::range::Range<usize>) -> Self
+impl core::default::Default for wxsl_lang::span::Span
+pub fn wxsl_lang::span::Span::default() -> Self
+impl core::fmt::Debug for wxsl_lang::span::Span
+pub fn wxsl_lang::span::Span::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for wxsl_lang::span::Span
+pub fn wxsl_lang::span::Span::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for wxsl_lang::span::Span
+pub fn wxsl_lang::span::Span::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for wxsl_lang::span::Span
+impl core::marker::StructuralPartialEq for wxsl_lang::span::Span
+impl core::marker::Freeze for wxsl_lang::span::Span
+impl core::marker::Send for wxsl_lang::span::Span
+impl core::marker::Sync for wxsl_lang::span::Span
+impl core::marker::Unpin for wxsl_lang::span::Span
+impl core::marker::UnsafeUnpin for wxsl_lang::span::Span
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_lang::span::Span
+impl core::panic::unwind_safe::UnwindSafe for wxsl_lang::span::Span
+pub struct wxsl_lang::span::Spanned<T>
+pub wxsl_lang::span::Spanned::node: T
+pub wxsl_lang::span::Spanned::span: wxsl_lang::span::Span
+impl<T> wxsl_lang::span::Spanned<T>
+pub fn wxsl_lang::span::Spanned<T>::as_ref(&self) -> wxsl_lang::span::Spanned<&T>
+pub fn wxsl_lang::span::Spanned<T>::map<U>(self, impl core::ops::function::FnOnce(T) -> U) -> wxsl_lang::span::Spanned<U>
+pub const fn wxsl_lang::span::Spanned<T>::new(T, wxsl_lang::span::Span) -> Self
+impl<T: core::clone::Clone> core::clone::Clone for wxsl_lang::span::Spanned<T>
+pub fn wxsl_lang::span::Spanned<T>::clone(&self) -> Self
+impl<T: core::cmp::Eq> core::cmp::Eq for wxsl_lang::span::Spanned<T>
+impl<T: core::cmp::PartialEq> core::cmp::PartialEq for wxsl_lang::span::Spanned<T>
+pub fn wxsl_lang::span::Spanned<T>::eq(&self, &Self) -> bool
+impl<T: core::default::Default> core::default::Default for wxsl_lang::span::Spanned<T>
+pub fn wxsl_lang::span::Spanned<T>::default() -> Self
+impl<T: core::fmt::Debug> core::fmt::Debug for wxsl_lang::span::Spanned<T>
+pub fn wxsl_lang::span::Spanned<T>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<T: core::fmt::Display> core::fmt::Display for wxsl_lang::span::Spanned<T>
+pub fn wxsl_lang::span::Spanned<T>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<T: core::marker::Copy> core::marker::Copy for wxsl_lang::span::Spanned<T>
+impl<T> core::ops::deref::Deref for wxsl_lang::span::Spanned<T>
+pub type wxsl_lang::span::Spanned<T>::Target = T
+pub fn wxsl_lang::span::Spanned<T>::deref(&self) -> &T
+impl<T> core::marker::Freeze for wxsl_lang::span::Spanned<T> where T: core::marker::Freeze
+impl<T> core::marker::Send for wxsl_lang::span::Spanned<T> where T: core::marker::Send
+impl<T> core::marker::Sync for wxsl_lang::span::Spanned<T> where T: core::marker::Sync
+impl<T> core::marker::Unpin for wxsl_lang::span::Spanned<T> where T: core::marker::Unpin
+impl<T> core::marker::UnsafeUnpin for wxsl_lang::span::Spanned<T> where T: core::marker::UnsafeUnpin
+impl<T> core::panic::unwind_safe::RefUnwindSafe for wxsl_lang::span::Spanned<T> where T: core::panic::unwind_safe::RefUnwindSafe
+impl<T> core::panic::unwind_safe::UnwindSafe for wxsl_lang::span::Spanned<T> where T: core::panic::unwind_safe::UnwindSafe
 pub mod wxsl_lang::token
 pub enum wxsl_lang::token::Tok
 pub wxsl_lang::token::Tok::Alias
@@ -1243,15 +1353,15 @@ pub wxsl_lang::Diagnostic::message: alloc::string::String
 pub wxsl_lang::Diagnostic::module: core::option::Option<alloc::string::String>
 pub wxsl_lang::Diagnostic::notes: alloc::vec::Vec<alloc::string::String>
 pub wxsl_lang::Diagnostic::severity: wxsl_lang::Severity
-pub wxsl_lang::Diagnostic::span: wxsl_lang::Span
+pub wxsl_lang::Diagnostic::span: wxsl_lang::span::Span
 impl wxsl_lang::Diagnostic
-pub fn wxsl_lang::Diagnostic::error(impl core::convert::Into<alloc::string::String>, wxsl_lang::Span) -> Self
+pub fn wxsl_lang::Diagnostic::error(impl core::convert::Into<alloc::string::String>, wxsl_lang::span::Span) -> Self
 pub fn wxsl_lang::Diagnostic::in_module(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn wxsl_lang::Diagnostic::or_module(self, &str) -> Self
 pub fn wxsl_lang::Diagnostic::render(&self, &dyn core::ops::function::Fn(&str) -> core::option::Option<alloc::string::String>) -> alloc::string::String
-pub fn wxsl_lang::Diagnostic::warning(impl core::convert::Into<alloc::string::String>, wxsl_lang::Span) -> Self
-pub fn wxsl_lang::Diagnostic::with_label(self, wxsl_lang::Span, impl core::convert::Into<alloc::string::String>) -> Self
-pub fn wxsl_lang::Diagnostic::with_label_in(self, wxsl_lang::Span, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn wxsl_lang::Diagnostic::warning(impl core::convert::Into<alloc::string::String>, wxsl_lang::span::Span) -> Self
+pub fn wxsl_lang::Diagnostic::with_label(self, wxsl_lang::span::Span, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn wxsl_lang::Diagnostic::with_label_in(self, wxsl_lang::span::Span, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn wxsl_lang::Diagnostic::with_note(self, impl core::convert::Into<alloc::string::String>) -> Self
 impl core::clone::Clone for wxsl_lang::Diagnostic
 pub fn wxsl_lang::Diagnostic::clone(&self) -> Self
@@ -1305,7 +1415,7 @@ impl core::panic::unwind_safe::UnwindSafe for wxsl_lang::Diagnostics
 pub struct wxsl_lang::Label
 pub wxsl_lang::Label::message: alloc::string::String
 pub wxsl_lang::Label::module: core::option::Option<alloc::string::String>
-pub wxsl_lang::Label::span: wxsl_lang::Span
+pub wxsl_lang::Label::span: wxsl_lang::span::Span
 impl core::clone::Clone for wxsl_lang::Label
 pub fn wxsl_lang::Label::clone(&self) -> Self
 impl core::cmp::Eq for wxsl_lang::Label
@@ -1321,29 +1431,6 @@ impl core::marker::Unpin for wxsl_lang::Label
 impl core::marker::UnsafeUnpin for wxsl_lang::Label
 impl core::panic::unwind_safe::RefUnwindSafe for wxsl_lang::Label
 impl core::panic::unwind_safe::UnwindSafe for wxsl_lang::Label
-pub struct wxsl_lang::Module
-pub wxsl_lang::Module::declarations: alloc::vec::Vec<wxsl_lang::ast::Declaration>
-pub wxsl_lang::Module::directives: alloc::vec::Vec<wxsl_lang::ast::Directive>
-pub wxsl_lang::Module::imports: alloc::vec::Vec<wxsl_lang::ast::Import>
-impl wxsl_lang::ast::Module
-pub fn wxsl_lang::ast::Module::declaration(&self, &str) -> core::option::Option<&wxsl_lang::ast::Declaration>
-pub fn wxsl_lang::ast::Module::macros(&self) -> impl core::iter::traits::iterator::Iterator<Item = &wxsl_lang::ast::GlobalValue>
-impl core::clone::Clone for wxsl_lang::ast::Module
-pub fn wxsl_lang::ast::Module::clone(&self) -> Self
-impl core::cmp::PartialEq for wxsl_lang::ast::Module
-pub fn wxsl_lang::ast::Module::eq(&self, &Self) -> bool
-impl core::default::Default for wxsl_lang::ast::Module
-pub fn wxsl_lang::ast::Module::default() -> Self
-impl core::fmt::Debug for wxsl_lang::ast::Module
-pub fn wxsl_lang::ast::Module::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for wxsl_lang::ast::Module
-impl core::marker::Freeze for wxsl_lang::ast::Module
-impl core::marker::Send for wxsl_lang::ast::Module
-impl core::marker::Sync for wxsl_lang::ast::Module
-impl core::marker::Unpin for wxsl_lang::ast::Module
-impl core::marker::UnsafeUnpin for wxsl_lang::ast::Module
-impl core::panic::unwind_safe::RefUnwindSafe for wxsl_lang::ast::Module
-impl core::panic::unwind_safe::UnwindSafe for wxsl_lang::ast::Module
 pub struct wxsl_lang::ModulePath
 pub wxsl_lang::ModulePath::segments: alloc::vec::Vec<alloc::string::String>
 impl wxsl_lang::ast::ModulePath
@@ -1399,53 +1486,8 @@ impl core::marker::Unpin for wxsl_lang::Modules
 impl core::marker::UnsafeUnpin for wxsl_lang::Modules
 impl core::panic::unwind_safe::RefUnwindSafe for wxsl_lang::Modules
 impl core::panic::unwind_safe::UnwindSafe for wxsl_lang::Modules
-pub struct wxsl_lang::Span
-pub wxsl_lang::Span::end: u32
-pub wxsl_lang::Span::start: u32
-impl wxsl_lang::Span
-pub const fn wxsl_lang::Span::at(u32) -> Self
-pub fn wxsl_lang::Span::is_empty(&self) -> bool
-pub fn wxsl_lang::Span::join(self, wxsl_lang::Span) -> wxsl_lang::Span
-pub fn wxsl_lang::Span::len(&self) -> u32
-pub fn wxsl_lang::Span::line_column(&self, &str) -> (usize, usize)
-pub const fn wxsl_lang::Span::new(u32, u32) -> Self
-pub fn wxsl_lang::Span::range(&self) -> core::ops::range::Range<usize>
-pub fn wxsl_lang::Span::text<'a>(&self, &'a str) -> core::option::Option<&'a str>
-impl core::clone::Clone for wxsl_lang::Span
-pub fn wxsl_lang::Span::clone(&self) -> Self
-impl core::cmp::Eq for wxsl_lang::Span
-impl core::cmp::Ord for wxsl_lang::Span
-pub fn wxsl_lang::Span::cmp(&self, &Self) -> core::cmp::Ordering
-impl core::cmp::PartialEq for wxsl_lang::Span
-pub fn wxsl_lang::Span::eq(&self, &Self) -> bool
-impl core::cmp::PartialOrd for wxsl_lang::Span
-pub fn wxsl_lang::Span::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
-impl core::convert::From<core::ops::range::Range<usize>> for wxsl_lang::Span
-pub fn wxsl_lang::Span::from(core::ops::range::Range<usize>) -> Self
-impl core::default::Default for wxsl_lang::Span
-pub fn wxsl_lang::Span::default() -> Self
-impl core::fmt::Debug for wxsl_lang::Span
-pub fn wxsl_lang::Span::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for wxsl_lang::Span
-pub fn wxsl_lang::Span::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for wxsl_lang::Span
-pub fn wxsl_lang::Span::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::Copy for wxsl_lang::Span
-impl core::marker::StructuralPartialEq for wxsl_lang::Span
-impl core::marker::Freeze for wxsl_lang::Span
-impl core::marker::Send for wxsl_lang::Span
-impl core::marker::Sync for wxsl_lang::Span
-impl core::marker::Unpin for wxsl_lang::Span
-impl core::marker::UnsafeUnpin for wxsl_lang::Span
-impl core::panic::unwind_safe::RefUnwindSafe for wxsl_lang::Span
-impl core::panic::unwind_safe::UnwindSafe for wxsl_lang::Span
 pub fn wxsl_lang::compile(&wxsl_lang::Modules, &str, &wxsl_lang::Bindings) -> core::result::Result<alloc::string::String, wxsl_lang::Diagnostics>
 pub fn wxsl_lang::compile_to_wxsl(&wxsl_lang::Modules, &str, &wxsl_lang::Bindings) -> core::result::Result<alloc::string::String, wxsl_lang::Diagnostics>
 pub fn wxsl_lang::compile_with_macros(&wxsl_lang::Modules, &str, &wxsl_core::macros::MacroSet) -> core::result::Result<alloc::string::String, wxsl_lang::CompileError>
-pub fn wxsl_lang::emit(&wxsl_lang::ast::Module) -> alloc::string::String
-pub fn wxsl_lang::emit_wgsl(&wxsl_lang::ast::Module) -> core::result::Result<alloc::string::String, wxsl_lang::Diagnostics>
 pub fn wxsl_lang::node_from_source(&str, &str) -> core::result::Result<wxsl_core::node::NodeDefinition, wxsl_lang::Diagnostics>
-pub fn wxsl_lang::parse(&str) -> core::result::Result<wxsl_lang::ast::Module, wxsl_lang::Diagnostics>
-pub fn wxsl_lang::parse_expr(&str) -> core::result::Result<wxsl_lang::ast::Expr, wxsl_lang::Diagnostics>
-pub fn wxsl_lang::resolve(&wxsl_lang::Modules, &str, &wxsl_lang::Bindings) -> core::result::Result<wxsl_lang::ast::Module, wxsl_lang::Diagnostics>
 pub type wxsl_lang::Bindings = alloc::collections::btree::map::BTreeMap<alloc::string::String, wxsl_lang::Value>

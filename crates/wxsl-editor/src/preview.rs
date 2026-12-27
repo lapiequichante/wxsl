@@ -20,17 +20,19 @@ use wxsl_core::graph::Graph;
 use wxsl_core::lighting;
 use wxsl_core::macros::{MacroSet, MacroValue};
 use wxsl_core::node::{NodeRegistry, Value, ValueType};
+use wxsl_core::style;
 use wxsl_render::gpu::OffscreenTarget;
 use wxsl_render::pass::ResourceId;
 use wxsl_render::ui::draw::TextureId;
 use wxsl_render::ui::UiRenderer;
 use wxsl_render::{
-    AttributeValues, Camera, DrawItem, Environment, InstanceAttributes, Light, Material,
-    MaterialBindings, Mesh, MeshKind, RenderError, RenderRequest, Renderer, ShaderLibrary,
-    StockPipeline, SwapProgress, TargetConfig,
+    AttributeValues, Camera, CompileProgress, DrawItem, Environment, InstanceAttributes, Light,
+    Material, MaterialBindings, MaterialRequest, Mesh, MeshKind, RenderError, RenderRequest,
+    Renderer, ShaderLibrary, StockPipeline, TargetConfig,
 };
 
 use crate::highlight::{self, Run};
+use crate::live;
 use crate::stepping;
 use crate::views::{self, FrameView};
 
@@ -130,6 +132,9 @@ pub struct Preview {
     mesh: Mesh,
     mesh_kind: MeshKind,
     material: Option<Material>,
+    /// What is drawn instead of `material`, and the shape it was compiled
+    /// from: the same graph with its constants as parameters.
+    live: Option<(Material, Graph)>,
     /// The material's own bind group, rebuilt whenever the graph changes
     /// what it declares.
     bindings: Option<MaterialBindings>,
@@ -168,6 +173,8 @@ pub struct Preview {
     /// The G-buffer debug view the lighting pass returns instead of
     /// shading, by [`lighting::DebugView`] id; 0 shades.
     debug_view: i32,
+    /// Whether the lighting set changed under materials compiled elsewhere.
+    relit: bool,
     /// The B side of an A/B split, when one is up.
     compare: Option<Compare>,
     /// The pass list being stepped through, when stepping.
@@ -221,10 +228,11 @@ impl Preview {
         let target = OffscreenTarget::new(device, Self::SIZE, Self::SIZE);
         let mut renderer = Renderer::new(
             device,
+            queue,
             library.clone(),
             TargetConfig::new(Self::SIZE, Self::SIZE, target.format()),
         )?;
-        let timed = renderer.set_pass_timing(device, queue, true);
+        let timed = renderer.set_pass_timing(true);
         let texture = ui.register_texture(device, target.view());
         let compare_target = OffscreenTarget::new(device, Self::SIZE, Self::SIZE);
         let compare_texture = ui.register_texture(device, compare_target.view());
@@ -246,6 +254,7 @@ impl Preview {
             mesh: Mesh::from_kind(device, MeshKind::default()),
             mesh_kind: MeshKind::default(),
             material: None,
+            live: None,
             bindings: None,
             attributes: InstanceAttributes::new(),
             user: None,
@@ -265,6 +274,7 @@ impl Preview {
             swapping: false,
             stock: StockPipeline::default(),
             debug_view: 0,
+            relit: false,
             timed,
             spinning: true,
             angle: 0.6,
@@ -319,17 +329,13 @@ impl Preview {
     /// errors are kept for the problems panel and the last working library
     /// keeps rendering; otherwise both renderers take it, which drops their
     /// compiled variants. Returns whether it landed.
-    pub fn reload(
-        &mut self,
-        device: &wgpu::Device,
-        changes: impl IntoIterator<Item = (String, String)>,
-    ) -> bool {
+    pub fn reload(&mut self, changes: impl IntoIterator<Item = (String, String)>) -> bool {
         self.pending.extend(changes);
         let mut library = self.library.clone();
         for (module, source) in &self.pending {
             library.insert(module.clone(), source.clone());
         }
-        let materials: Vec<&Material> = self.material.iter().collect();
+        let materials: Vec<&Material> = self.material.iter().chain(self.drawn()).collect();
         let mut errors = self.renderer.check_library(&library, &materials);
         if let Some(compare) = self.compare.as_ref() {
             for error in compare.renderer.check_library(&library, &materials) {
@@ -354,7 +360,7 @@ impl Preview {
         self.library = library;
         self.pending.clear();
         self.reload_errors.clear();
-        self.refresh_wgsl(device);
+        self.refresh_wgsl();
         true
     }
 
@@ -558,6 +564,69 @@ impl Preview {
         self.debug_view = id;
     }
 
+    /// The style every surface is drawn in, `wxsl.photoreal` to leave each to
+    /// its own.
+    pub fn surface_style(&self) -> &'static str {
+        self.renderer.surface_style()
+    }
+
+    /// Draw every surface in the style `name`, compiling it in if it is not
+    /// yet: [`Preview::take_relit`] then says so.
+    pub fn set_surface_style(&mut self, name: &str) -> Result<(), String> {
+        self.widen_lighting([], Some(name))?;
+        for renderer in [&mut self.renderer]
+            .into_iter()
+            .chain(self.compare.as_mut().map(|compare| &mut compare.renderer))
+        {
+            renderer
+                .set_surface_style(name)
+                .map_err(|error| error.to_string())?;
+        }
+        Ok(())
+    }
+
+    /// Whether the lighting set changed since this was last asked: every
+    /// material compiled against the old one must be compiled again.
+    pub fn take_relit(&mut self) -> bool {
+        std::mem::take(&mut self.relit)
+    }
+
+    /// Add what the renderer's lighting set lacks of `models` and of the
+    /// shipped style named `style`. Only what is used is ever enabled: every
+    /// lit shader carries it.
+    fn widen_lighting<'a>(
+        &mut self,
+        models: impl IntoIterator<Item = &'a lighting::LightingModel>,
+        style: Option<&str>,
+    ) -> Result<(), String> {
+        let current = self.renderer.lighting();
+        let models: Vec<_> = models
+            .into_iter()
+            .filter(|model| current.get(model.id).is_none())
+            .copied()
+            .collect();
+        let style = style
+            .filter(|name| current.style_id(name).is_err())
+            .and_then(style::shipped);
+        if models.is_empty() && style.is_none() {
+            return Ok(());
+        }
+        let set = lighting::LightingSet::new(current.models().iter().copied().chain(models))
+            .and_then(|set| set.with_styles(current.styles().iter().copied().chain(style)))
+            .map_err(|error| error.to_string())?;
+        if let Some(compare) = self.compare.as_mut() {
+            compare
+                .renderer
+                .set_lighting(set.clone())
+                .map_err(|error| error.to_string())?;
+        }
+        self.renderer
+            .set_lighting(set)
+            .map_err(|error| error.to_string())?;
+        self.relit = true;
+        Ok(())
+    }
+
     /// The material the preview last compiled, for the inspector's
     /// resolved-config rows.
     pub fn material(&self) -> Option<&Material> {
@@ -579,7 +648,16 @@ impl Preview {
                 let name = field.name.as_str();
                 Some((name.to_string(), bindings.get(name)?))
             })
+            .filter(|(name, _)| !live::is_live(name))
             .collect()
+    }
+
+    /// The material the frames draw.
+    fn drawn(&self) -> Option<&Material> {
+        self.live
+            .as_ref()
+            .map(|(material, _)| material)
+            .or(self.material.as_ref())
     }
 
     /// Write one parameter into the buffer: an upload at the next frame,
@@ -854,11 +932,7 @@ impl Preview {
     /// with `None`. The B renderer is built on first use and carries the
     /// A side's lighting set and feature channels, so the one material
     /// resolves against both.
-    pub fn set_compare(
-        &mut self,
-        device: &wgpu::Device,
-        pipeline: Option<StockPipeline>,
-    ) -> Result<(), RenderError> {
+    pub fn set_compare(&mut self, pipeline: Option<StockPipeline>) -> Result<(), RenderError> {
         let Some(pipeline) = pipeline else {
             self.compare = None;
             return Ok(());
@@ -868,15 +942,18 @@ impl Preview {
             compare.pipeline = pipeline;
             return Ok(());
         }
+        let device = &self.renderer.device().clone();
         let mut renderer = Renderer::new(
             device,
+            self.renderer.queue(),
             self.library.clone(),
             TargetConfig::new(Self::SIZE, Self::SIZE, self.compare_target.format()),
         )?;
         renderer.set_lighting(self.renderer.lighting().clone())?;
+        renderer.set_surface_style(self.renderer.surface_style())?;
         renderer.set_features(&self.renderer.features())?;
         renderer.set_pipeline(pipeline);
-        let (bindings, user) = match self.material.as_ref() {
+        let (bindings, user) = match self.drawn() {
             Some(material) => {
                 let (mut bindings, user) = bind_material(
                     &mut renderer,
@@ -886,8 +963,12 @@ impl Preview {
                     &self.placeholder_sampler,
                 );
                 // The A side's tuned values, not the graph's defaults.
-                for (name, value) in self.material_params() {
-                    bindings.set(&name, value)?;
+                if let Some(tuned) = self.bindings.as_ref() {
+                    for field in tuned.interface().params.fields() {
+                        if let Some(value) = tuned.get(field.name.as_str()) {
+                            bindings.set(field.name.as_str(), value)?;
+                        }
+                    }
                 }
                 (Some(bindings), user)
             }
@@ -916,8 +997,8 @@ impl Preview {
 
     /// How far a requested pipeline swap has got, or `None` when none is
     /// in flight — what the status bar's `compiling 3/7` reads.
-    pub fn swap_progress(&self) -> Option<SwapProgress> {
-        self.renderer.swap_progress()
+    pub fn swap_progress(&self) -> Option<CompileProgress> {
+        self.renderer.progress()
     }
 
     /// The stage whose module the code panel is showing.
@@ -933,8 +1014,8 @@ impl Preview {
     /// How many shader variants have been compiled, and the cache's hit and
     /// miss counts — the numbers that show a macro or path switch being
     /// absorbed rather than recompiled.
-    pub fn variant_stats(&self) -> (usize, wxsl_render::variants::CacheStats) {
-        (self.renderer.variant_count(), self.renderer.cache_stats())
+    pub fn variant_stats(&self) -> (usize, wxsl_render::CompileStats) {
+        (self.renderer.variant_count(), self.renderer.compile_stats())
     }
 
     /// Switch pipeline when its shaders are ready.
@@ -944,7 +1025,7 @@ impl Preview {
     /// than applied, so the preview keeps drawing the current pipeline
     /// while the missing stages compile — the editor is exactly the place
     /// where a frozen frame on a button press is most obvious.
-    pub fn set_pipeline(&mut self, device: &wgpu::Device, pipeline: StockPipeline) {
+    pub fn set_pipeline(&mut self, pipeline: StockPipeline) {
         self.stop_stepping();
         let view = self.frame_view();
         self.stop_view();
@@ -952,10 +1033,10 @@ impl Preview {
         // The material canvas's choice, whether or not the swap has to
         // wait: it is what leaving the pipeline canvas restores.
         self.stock = pipeline;
-        let requested = match self.material.as_ref() {
+        let requested = match self.drawn().cloned() {
             Some(material) => self
                 .renderer
-                .request_pipeline(pipeline, &[material])
+                .request_pipeline(pipeline, &[&material])
                 .is_ok(),
             // No material to compile anything for: nothing to wait on.
             None => false,
@@ -963,9 +1044,9 @@ impl Preview {
         if !requested {
             self.renderer.set_pipeline(pipeline);
         }
-        self.swapping = self.renderer.swap_progress().is_some();
+        self.swapping = self.renderer.progress().is_some();
         if !self.swapping {
-            self.refresh_wgsl(device);
+            self.refresh_wgsl();
         }
     }
 
@@ -1069,26 +1150,12 @@ impl Preview {
         let chained = graph
             .outputs(registry)
             .is_some_and(|outputs| outputs.fragment.is_some());
-        if chained && self.renderer.lighting().preshaded().is_none() {
-            let route = lighting::DEFAULT_MODELS
-                .iter()
-                .copied()
-                .filter(|model| model.name == lighting::PRESHADED_MODEL);
-            let widened = lighting::LightingSet::new(
-                self.renderer
-                    .lighting()
-                    .models()
-                    .iter()
-                    .copied()
-                    .chain(route),
-            );
-            if let Err(error) = widened
-                .map_err(|error| error.to_string())
-                .and_then(|set| self.renderer.set_lighting(set).map_err(|e| e.to_string()))
-            {
-                self.status = PreviewStatus::Failed(vec![error]);
-                return;
-            }
+        let route = lighting::DEFAULT_MODELS
+            .iter()
+            .filter(|model| chained && model.name == lighting::PRESHADED_MODEL);
+        if let Err(error) = self.widen_lighting(route, style::of_graph(graph, registry)) {
+            self.status = PreviewStatus::Failed(vec![error]);
+            return;
         }
 
         // Resolved against the renderer's own plan — its lighting set and
@@ -1102,17 +1169,50 @@ impl Preview {
                 .macros
                 .set(lighting::DEBUG_VIEW_MACRO, MacroValue::Int(self.debug_view));
         }
-        match Material::with_lighting(graph, registry, &config, self.renderer.lighting()) {
+        match Material::new(graph, registry, &config, self.renderer.lighting()) {
             Ok(material) => {
                 self.wxsl = material.wxsl(self.renderer.display_stage()).to_string();
                 self.wxsl_highlight = highlight::highlight(&self.wxsl);
-                self.rebind(device, &material);
+                let live = live::split(graph, registry);
+                if let (Some((shape, values)), Some((drawn, old))) = (&live, &self.live) {
+                    // Only values changed: they are written, and nothing is
+                    // compiled for the device.
+                    if shape == old
+                        && drawn.config() == material.config()
+                        && values
+                            .iter()
+                            .all(|(name, value)| self.set_material_param(name, *value).is_ok())
+                    {
+                        self.material = Some(material);
+                        self.status = PreviewStatus::Ok;
+                        self.refresh_wgsl();
+                        return;
+                    }
+                }
+                self.live = live
+                    .and_then(|(shape, values)| {
+                        let lighting = self.renderer.lighting();
+                        let live = Material::new(&shape, registry, &config, lighting).ok()?;
+                        // Some sockets take only a constant.
+                        self.renderer.material_wgsl(&live).ok()?;
+                        Some((live, shape, values))
+                    })
+                    .map(|(live, shape, values)| {
+                        self.rebind(device, &live);
+                        for (name, value) in values {
+                            let _ = self.set_material_param(&name, value);
+                        }
+                        (live, shape)
+                    });
+                if self.live.is_none() {
+                    self.rebind(device, &material);
+                }
                 self.material = Some(material);
                 // After the material is in place: the streams to invent
                 // are the ones it declares.
                 self.restream(device);
                 self.status = PreviewStatus::Ok;
-                self.refresh_wgsl(device);
+                self.refresh_wgsl();
             }
             Err(error) => {
                 self.status = PreviewStatus::Failed(vec![error.to_string()]);
@@ -1164,17 +1264,19 @@ impl Preview {
         }
     }
 
-    /// Re-read the WGSL for the active path, compiling it if needed.
+    /// Compile the WGSL to show for the active path. Nothing is created on
+    /// the device: what is drawn may be another shader, see `live`.
     ///
     /// Also where a shader-compiler error surfaces: the WXSL can be perfectly
     /// well-formed and still be rejected downstream, and that diagnostic —
     /// with the offending line and a caret — is the most useful thing the
     /// editor can show.
-    fn refresh_wgsl(&mut self, device: &wgpu::Device) {
+    fn refresh_wgsl(&mut self) {
         let Some(material) = self.material.as_ref() else {
             return;
         };
-        match self.renderer.material_wgsl(device, material) {
+        let request = MaterialRequest::new(material, self.renderer.display_stage());
+        match request.compile(self.renderer.library()).1 {
             Ok(wgsl) => {
                 self.wgsl_highlight = highlight::highlight(&wgsl);
                 self.wgsl = wgsl;
@@ -1204,9 +1306,9 @@ impl Preview {
     ) -> Result<(), RenderError> {
         // A swap that landed since the last frame changed which stage the
         // code panel should be showing.
-        if self.swapping && self.renderer.swap_progress().is_none() {
+        if self.swapping && self.renderer.progress().is_none() {
             self.swapping = false;
-            self.refresh_wgsl(device);
+            self.refresh_wgsl();
         }
         self.land_view();
         // Kept in step every frame rather than at the toggle: a pipeline
@@ -1229,7 +1331,12 @@ impl Preview {
             None => (dt, time),
         };
         self.time = time;
-        let Some(material) = self.material.as_ref() else {
+        let Some(material) = self
+            .live
+            .as_ref()
+            .map(|(material, _)| material)
+            .or(self.material.as_ref())
+        else {
             return Ok(());
         };
         if self.spinning {
@@ -1250,15 +1357,11 @@ impl Preview {
             item = item.with_user(user);
         }
         let draws = wxsl_render::single_draw(item);
-        self.renderer.render(
-            device,
-            queue,
-            &RenderRequest {
-                view: self.target.view(),
-                environment: &environment,
-                draws: &draws,
-            },
-        )?;
+        self.renderer.render(&RenderRequest::new(
+            self.target.view(),
+            &environment,
+            &draws,
+        ))?;
         let Some(compare) = self.compare.as_mut() else {
             return Ok(());
         };
@@ -1274,29 +1377,23 @@ impl Preview {
         if let Some(user) = compare.user.as_ref() {
             item = item.with_user(user);
         }
-        compare.renderer.render(
-            device,
-            queue,
-            &RenderRequest {
-                view: self.compare_target.view(),
-                environment: &environment,
-                draws: &wxsl_render::single_draw(item),
-            },
-        )
+        compare.renderer.render(&RenderRequest::new(
+            self.compare_target.view(),
+            &environment,
+            &wxsl_render::single_draw(item),
+        ))
     }
 
     /// Render a scene's draws into the target instead of the material:
     /// the same renderer, pass list and variant cache.
     pub(crate) fn render_scene(
         &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
         draws: &wxsl_render::DrawList<'_>,
         environment: &Environment,
     ) -> Result<(), RenderError> {
-        if self.swapping && self.renderer.swap_progress().is_none() {
+        if self.swapping && self.renderer.progress().is_none() {
             self.swapping = false;
-            self.refresh_wgsl(device);
+            self.refresh_wgsl();
         }
         self.land_view();
         let curve = Value::F32(if self.debug_view == 0 { 1.0 } else { 0.0 });
@@ -1309,15 +1406,8 @@ impl Preview {
         }
         self.sync_view_size()?;
         self.time = environment.time;
-        self.renderer.render(
-            device,
-            queue,
-            &RenderRequest {
-                view: self.target.view(),
-                environment,
-                draws,
-            },
-        )
+        self.renderer
+            .render(&RenderRequest::new(self.target.view(), environment, draws))
     }
 
     /// The target's size in pixels: [`Preview::SIZE`] square, unless the
@@ -1341,7 +1431,7 @@ impl Preview {
         if self.size() == (width, height) {
             return;
         }
-        self.renderer.resize(device, width, height);
+        self.renderer.resize(width, height);
         self.target = OffscreenTarget::new(device, width, height);
         ui.replace_texture(device, self.texture, self.target.view());
     }
@@ -1378,7 +1468,7 @@ fn bind_material(
     placeholder: &wgpu::TextureView,
     sampler: &wgpu::Sampler,
 ) -> (MaterialBindings, Option<wgpu::BindGroup>) {
-    let mut bindings = renderer.material_bindings(device, material);
+    let mut bindings = renderer.material_bindings(material);
     for resource in &material.interface().resources {
         let name = resource.name.as_str();
         let bound = match resource.ty {
@@ -1398,7 +1488,7 @@ fn bind_material(
             mapped_at_creation: false,
         });
         let layout = renderer
-            .user_layout(device, material)
+            .user_layout(material)
             .expect("the material declares a block")
             .clone();
         device.create_bind_group(&wgpu::BindGroupDescriptor {

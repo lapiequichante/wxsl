@@ -71,8 +71,13 @@ fn card(harness: &Harness, emissive: [f32; 3], alpha: f32, order: i32) -> wxsl::
         .with_tags(Tags::from_iter([TAG_TRANSPARENT]))
         .with_shadows(false, false)
         .with_render_order(order);
-    wxsl::render::Material::with_config(&graph, &harness.registry, &config)
-        .expect("the card compiles")
+    wxsl::render::Material::new(
+        &graph,
+        &harness.registry,
+        &config,
+        &wxsl::core::lighting::LightingSet::default(),
+    )
+    .expect("the card compiles")
 }
 
 /// Stand the plane up on Z, camera at z = 3; the larger world Z is the

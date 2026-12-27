@@ -17,8 +17,9 @@
 
 use wxsl_core::node::NodeDefinition;
 use wxsl_lang::ast::Declaration;
-use wxsl_lang::{Diagnostics, Span};
-use wxsl_render::library::ShaderLibrary;
+use wxsl_lang::span::Span;
+use wxsl_lang::Diagnostics;
+use wxsl_render::ShaderLibrary;
 
 use crate::buffer::TextBuffer;
 use crate::highlight::{highlight, Run};
@@ -148,7 +149,7 @@ impl Functions {
 /// The name of the first function `source` declares, if it parses that
 /// far.
 pub fn function_name(source: &str) -> Option<String> {
-    wxsl_lang::parse(source)
+    wxsl_lang::parse::parse(source)
         .ok()?
         .declarations
         .iter()
@@ -175,7 +176,7 @@ pub fn derive(
     source: &str,
     library: &ShaderLibrary,
 ) -> Result<(String, NodeDefinition), Vec<LineMark>> {
-    let parsed = wxsl_lang::parse(source).map_err(|errors| marks(source, None, &errors))?;
+    let parsed = wxsl_lang::parse::parse(source).map_err(|errors| marks(source, None, &errors))?;
     let name = parsed
         .declarations
         .iter()
@@ -217,14 +218,14 @@ pub fn validate(
             message,
         }]
     };
-    let wgsl = wxsl_render::variants::compile(
+    let wgsl = wxsl_render::compile(
         library,
         &[(path, std::borrow::Cow::Borrowed(source))],
         path,
         &Default::default(),
     )
     .map_err(|error| mark(error.to_string()))?;
-    wxsl_render::variants::shader_module(device, path, &wgsl)
+    wxsl_render::shader_module(device, path, &wgsl)
         .map(drop)
         .map_err(|error| mark(error.to_string()))
 }

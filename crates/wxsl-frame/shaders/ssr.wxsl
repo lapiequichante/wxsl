@@ -12,7 +12,7 @@
 //! than `params.distance` fade into the environment's reflection, which is
 //! left as it was.
 
-import package::wxsl::bindings::{point_sampler, camera, scene, environment_specular, environment_lut_sampler};
+import package::wxsl::bindings::{point_sampler, camera, scene, environment_specular, environment_lut_sampler, sight};
 import package::wxsl::gbuffer::gbuffer_decode_normal;
 import package::wxsl::ssr_trace::{ssr_trace, ssr_reflected, ssr_fade};
 
@@ -47,7 +47,7 @@ fn fragment(@builtin(position) position: vec4f) -> @location(0) vec4f {
     let unprojected = camera.inverse_view_proj * ndc;
     let world = unprojected.xyz / unprojected.w;
     let normal = gbuffer_decode_normal(packed.xy);
-    let view = normalize(world - camera.position);
+    let view = sight(world);
     let ray = reflect(view, normal);
     // Off the surface, so the first steps do not find the surface itself.
     let hit = ssr_trace(depth_image, world + normal * 0.02, ray, params.distance, vec3f(params.steps, params.stride, params.growth));

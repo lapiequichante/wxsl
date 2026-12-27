@@ -59,7 +59,6 @@ use wxsl_core::pipeline::{self as doc, SETTING_POLICY};
 use wxsl_core::resources::BufferLayout;
 use wxsl_core::wxsl::WxslIdent;
 
-/// Environment conversion and convolution recipes.
 pub mod glare;
 pub mod ibl;
 pub mod particles;
@@ -116,6 +115,7 @@ pub const PEEL_OVER_MODULE: &str = "package::wxsl::peel_over";
 /// because a G-buffer input expands to one texture per layout target plus
 /// depth, an image is exactly one read, and a buffer one more.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[non_exhaustive]
 pub struct EffectInput {
     /// The socket this input is wired through (the `pass.screen` socket in
     /// a document).
@@ -132,6 +132,39 @@ pub struct EffectInput {
     /// scheduler's named error, exactly as a hand-built pass list's would
     /// be.
     pub history: u32,
+}
+
+impl EffectInput {
+    /// This frame's `kind`, named `name`.
+    pub const fn new(name: &'static str, kind: EffectInputKind, description: &'static str) -> Self {
+        EffectInput {
+            name,
+            kind,
+            description,
+            history: 0,
+        }
+    }
+
+    /// One colour image.
+    pub const fn image(name: &'static str, description: &'static str) -> Self {
+        Self::new(name, EffectInputKind::Image, description)
+    }
+
+    /// One depth image.
+    pub const fn depth(name: &'static str, description: &'static str) -> Self {
+        Self::new(name, EffectInputKind::DepthImage, description)
+    }
+
+    /// One storage buffer.
+    pub const fn buffer(name: &'static str, description: &'static str) -> Self {
+        Self::new(name, EffectInputKind::Buffer, description)
+    }
+
+    /// Read what it held `history` frames ago.
+    pub const fn history(mut self, history: u32) -> Self {
+        self.history = history;
+        self
+    }
 }
 
 /// The shape of an effect input, and therefore how many pass-group
@@ -173,6 +206,7 @@ pub enum EffectOutputShape {
 ///
 /// A screen effect writes its attachment and declares no outputs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[non_exhaustive]
 pub struct EffectOutput {
     /// The name the output goes by — the `pass.compute.<effect>` output
     /// socket a document wires.
@@ -181,6 +215,21 @@ pub struct EffectOutput {
     pub shape: EffectOutputShape,
     /// One line for the palette and for error messages.
     pub description: &'static str,
+}
+
+impl EffectOutput {
+    /// An output of shape `shape`, named `name`.
+    pub const fn new(
+        name: &'static str,
+        shape: EffectOutputShape,
+        description: &'static str,
+    ) -> Self {
+        EffectOutput {
+            name,
+            shape,
+            description,
+        }
+    }
 }
 
 /// One parameter an effect declares: a uniform the host can change without
@@ -193,6 +242,7 @@ pub struct EffectOutput {
 /// disagree with itself. Bloom's `THRESHOLD` was the `const` this exists to
 /// retire: a re-tune used to be a new descriptor row.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize)]
+#[non_exhaustive]
 pub struct EffectParameter {
     /// The field name in the generated struct, and how the host sets it.
     /// A WGSL identifier — it becomes one.
@@ -202,6 +252,11 @@ pub struct EffectParameter {
 }
 
 impl EffectParameter {
+    /// The parameter `name`, starting at `default`.
+    pub const fn new(name: &'static str, default: Value) -> Self {
+        EffectParameter { name, default }
+    }
+
     /// The parameter's type.
     pub fn ty(&self) -> ValueType {
         self.default.ty()
@@ -342,6 +397,7 @@ pub enum Downlevel {
 /// generated text behind an [`Arc`], so cloning is a refcount bump rather
 /// than a copy of either.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Effect {
     /// The id a document's `effect` setting names.
     pub id: &'static str,
@@ -370,6 +426,73 @@ pub struct Effect {
 }
 
 impl Effect {
+    /// The effect `id` doing the work `kind` with `shader`: labelled by its
+    /// id, with no inputs, outputs or parameters, and running everywhere
+    /// unless it is compute, which a downlevel device lacks.
+    pub const fn new(id: &'static str, kind: EffectKind, shader: EffectShader) -> Self {
+        let downlevel = match kind {
+            EffectKind::Compute { .. } => Downlevel::NativeOnly,
+            _ => Downlevel::Portable,
+        };
+        Effect {
+            id,
+            label: id,
+            description: "",
+            kind,
+            inputs: &[],
+            outputs: &[],
+            parameters: &[],
+            shader,
+            downlevel,
+        }
+    }
+
+    /// The same effect through another entry point of its shader: what one
+    /// module with several passes declares its others as.
+    pub const fn variant(mut self, id: &'static str, kind: EffectKind) -> Self {
+        self.id = id;
+        self.kind = kind;
+        self
+    }
+
+    /// The display name.
+    pub const fn label(mut self, label: &'static str) -> Self {
+        self.label = label;
+        self
+    }
+
+    /// The line shown in palettes.
+    pub const fn description(mut self, description: &'static str) -> Self {
+        self.description = description;
+        self
+    }
+
+    /// The inputs, in binding order.
+    pub const fn inputs(mut self, inputs: &'static [EffectInput]) -> Self {
+        self.inputs = inputs;
+        self
+    }
+
+    /// The non-attachment writes, in binding order after the inputs.
+    pub const fn outputs(mut self, outputs: &'static [EffectOutput]) -> Self {
+        self.outputs = outputs;
+        self
+    }
+
+    /// The parameters a host tunes at runtime.
+    pub const fn parameters(mut self, parameters: &'static [EffectParameter]) -> Self {
+        self.parameters = parameters;
+        self
+    }
+
+    /// What a device without compute or storage runs instead.
+    pub const fn downlevel(mut self, downlevel: Downlevel) -> Self {
+        // `forget`: a `const fn` may not run the old value's destructor, and
+        // the ones `new` puts here own nothing.
+        core::mem::forget(core::mem::replace(&mut self.downlevel, downlevel));
+        self
+    }
+
     /// Pack authored initial values over descriptor defaults, validating names/types.
     pub fn initial_parameters(
         &self,
@@ -1172,19 +1295,19 @@ pub const BRDF_LUT: Effect = Effect {
     description: "Bake the split-sum environment-BRDF LUT, once.",
     kind: EffectKind::Compute {
         entry: "bake_lut",
-        workgroups: [16, 16, 1],
+        workgroups: [8, 8, 1],
     },
     inputs: &[],
     outputs: &[EffectOutput {
         name: "lut",
         shape: EffectOutputShape::StorageTexture,
-        description: "The LUT: a 128x128 storage texture of (scale, bias) and the LTC table.",
+        description:
+            "The LUT: a 128x128 storage texture of (scale, bias) pairs, in its first quadrant.",
     }],
     parameters: &[],
     shader: EffectShader::Source {
         path: BRDF_LUT_MODULE,
         wxsl: concat!(
-            include_str!("../shaders/ltc_table.wxsl"),
             include_str!("../shaders/brdf_integrate.wxsl"),
             include_str!("../shaders/brdf_lut.wxsl")
         ),
@@ -1197,7 +1320,6 @@ pub const BRDF_LUT: Effect = Effect {
         shader: EffectShader::Source {
             path: BRDF_LUT_FRAGMENT_MODULE,
             wxsl: concat!(
-                include_str!("../shaders/ltc_table.wxsl"),
                 include_str!("../shaders/brdf_integrate.wxsl"),
                 include_str!("../shaders/brdf_lut_fragment.wxsl")
             ),
@@ -1701,6 +1823,7 @@ impl EffectRegistry {
                 glare::FLARE,
                 glare::ADD,
                 stylize::OUTLINE,
+                stylize::PAPER,
                 stylize::PIXELATE,
                 stylize::SKY,
                 sun::SUN,
@@ -1979,7 +2102,7 @@ mod tests {
         let registry = EffectRegistry::shipped();
         assert_eq!(
             registry.len(),
-            51,
+            52,
             "lighting, tonemap, bloom, the separable bloom pair, the bloom \
              pyramid's four passes, the depth-of-field chain's three, the \
              TAA resolve, the motion blur and its two tile passes, and the \
@@ -1990,7 +2113,7 @@ mod tests {
              glare's extract, cells, starburst, streak, ghosts, flare and \
              add, plus the sun's disc and the planar reflection, plain and mapped, \
              plus the particles' simulation and sprites, plus the outline, \
-             the large pixels and the stylized sky"
+             the paper, the large pixels and the stylized sky"
         );
 
         let lighting = registry
@@ -2157,13 +2280,13 @@ mod tests {
         assert!(wxsl.contains("fn bake_lut("), "the declared entry exists");
         assert!(
             wxsl.contains("@workgroup_size(8, 8)"),
-            "the workgroup size divides the declared 16x16x1 dispatch of the 128² LUT"
+            "the workgroup size divides the declared 8x8x1 dispatch of the 64² quadrant"
         );
         assert!(!wxsl.contains("@binding(1)"), "one output, one binding");
         let EffectKind::Compute { workgroups, .. } = BRDF_LUT.kind else {
             panic!("the LUT bake is a compute effect");
         };
-        assert_eq!(workgroups, [16, 16, 1]);
+        assert_eq!(workgroups, [8, 8, 1]);
     }
 
     #[test]

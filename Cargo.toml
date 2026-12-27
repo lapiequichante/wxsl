@@ -19,7 +19,6 @@ edition = "2021"
 rust-version = "1.90"
 authors = ["Florian Villard"]
 repository = "https://github.com/lapiequichante/wxsl"
-homepage = "https://github.com/lapiequichante/wxsl"
 license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]

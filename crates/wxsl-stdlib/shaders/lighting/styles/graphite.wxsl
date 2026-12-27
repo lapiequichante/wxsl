@@ -1,0 +1,87 @@
+// Graphite on paper. Strokes run along the mesh's tangent and bitangent,
+// with their length and spacing measured on the screen. Light sets the pressure.
+
+import package::color::luminance::luminance;
+import package::generative::hash13::hash13;
+import package::lighting::styles::toon::style_toon_ambient;
+import package::wxsl::bindings::{LightSample, camera, scene, world_origin};
+import package::wxsl::surface::{Surface, SurfaceContext};
+
+// A sheet of staggered strokes, in pixels. Each stroke has its own drift,
+// pressure and tapered ends. The sky uses the same sheet as the surfaces.
+fn graphite_stroke(pixel: vec2f, direction: vec2f) -> f32 {
+    let along = dot(pixel, direction);
+    let across = dot(pixel, vec2f(-direction.y, direction.x));
+    let row = floor(across / 7.0 + 0.5);
+    let offset = hash13(vec3f(row, 2.0, 0.0)) * 36.0;
+    let segment = (along + offset) / 36.0;
+    let seed = hash13(vec3f(row, floor(segment), 1.0));
+    let t = fract(segment);
+    let drift = 0.55 * sin(6.28 * t + seed * 9.0);
+    let distance = abs(across - row * 7.0 + (seed - 0.5) * 2.0 + drift);
+    let taper = smoothstep(0.0, 0.17, min(t, 1.0 - t));
+    let radius = (0.55 + 0.45 * seed) * taper;
+    return (1.0 - smoothstep(radius - 0.5, radius + 0.5, distance)) * taper;
+}
+
+// Blend neighbouring directions rather than rotating a grid per fragment.
+// Otherwise even a small change in the tangent stretches the pattern.
+fn sheet(pixel: vec2f, direction: vec2f) -> f32 {
+    let angle = atan2(direction.y, direction.x) * (12.0 / 3.14159265);
+    let a = fract(floor(angle) / 12.0) * 3.14159265;
+    let b = fract((floor(angle) + 1.0) / 12.0) * 3.14159265;
+    let first = graphite_stroke(pixel, vec2f(cos(a), sin(a)));
+    let second = graphite_stroke(pixel, vec2f(cos(b), sin(b)));
+    return mix(first, second, smoothstep(0.0, 1.0, fract(angle)));
+}
+
+fn projected_axis(ndc: vec2f, axis: vec3f) -> vec2f {
+    let clip = camera.view_proj * vec4f(axis, 0.0);
+    return (clip.xy - ndc * clip.w) * vec2f(1.0, -1.0);
+}
+
+fn style_graphite_surface(surface: Surface, ctx: SurfaceContext) -> Surface {
+    var out = surface;
+    out.normal = normalize(ctx.world_normal);
+    out.emissive = vec3f(luminance(surface.emissive));
+
+    // The projected position changes by one pixel per derivative, including
+    // in the smaller viewports used for reflections. No viewport uniform.
+    let clip = camera.view_proj * vec4f(ctx.world_position + world_origin(), 1.0);
+    let ndc = clip.xy / clip.w;
+    let step = vec2f(dpdx(ndc.x), dpdy(ndc.y));
+    let pixel = ndc / step;
+    let tangent = projected_axis(ndc, ctx.world_tangent);
+    let bitangent = projected_axis(ndc, ctx.world_bitangent);
+    let first = select(vec2f(0.866, 0.5), tangent, dot(tangent, tangent) > 1e-8);
+    let cross = select(vec2f(-first.y, first.x), bitangent, dot(bitangent, bitangent) > 1e-8);
+    // The G-buffer has no tangent frame. Carry the graphite value and both
+    // stroke coverages in place of RGB until resolve, in either render path.
+    out.base_color = vec3f(saturate(luminance(surface.base_color)), sheet(pixel, first), sheet(pixel, cross));
+    return out;
+}
+
+fn style_graphite_light(surface: Surface, ctx: SurfaceContext, light: LightSample) -> vec3f {
+    let normal = normalize(surface.normal);
+    let incidence = saturate(dot(normal, light.direction));
+    let halfway = normalize(light.direction + normalize(ctx.view_direction));
+    let shine = pow(saturate(dot(normal, halfway)), 32.0) * (1.0 - saturate(surface.roughness));
+    return light.radiance * (0.318309886 * incidence * (1.0 + 4.0 * shine));
+}
+
+fn style_graphite_ambient(surface: Surface, ctx: SurfaceContext) -> vec3f {
+    return style_toon_ambient(surface, ctx);
+}
+
+fn style_graphite_resolve(surface: Surface, ctx: SurfaceContext, lit: vec3f) -> vec3f {
+    let exposure = max(scene.exposure, 1e-6);
+    let albedo = surface.base_color.x;
+    let light = luminance(lit) * exposure;
+    let value = light * (0.25 + 0.75 * albedo);
+    let pressure = 1.0 - smoothstep(-5.0, 1.0, log2(max(value, 1e-6)));
+    let first = surface.base_color.y * smoothstep(0.1, 0.7, pressure);
+    let cross = surface.base_color.z * smoothstep(0.68, 0.98, pressure) * 0.8;
+    let paper = mix(1.8, 0.035, pressure);
+    let ink = paper * (1.0 - 0.94 * first) * (1.0 - 0.94 * cross);
+    return vec3f(ink / exposure);
+}

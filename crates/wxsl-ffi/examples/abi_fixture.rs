@@ -6,7 +6,7 @@ use wxsl_core::{
     macros::{MacroSet, MacroValue},
     material::MaterialConfig,
 };
-use wxsl_render::{library::ShaderLibrary, material::Material, variants::MaterialRequest};
+use wxsl_render::{Material, MaterialRequest, ShaderLibrary};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let dir = std::path::PathBuf::from(
@@ -18,7 +18,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut macros = MacroSet::new();
     macros.set("WXSL_FBM_OCTAVES", MacroValue::Int(3));
     let config = MaterialConfig::with_macros(macros);
-    let material = Material::with_config(&graph, &wxsl_stdlib::registry(), &config)?;
+    let material = Material::new(
+        &graph,
+        &wxsl_stdlib::registry(),
+        &config,
+        &wxsl_core::lighting::LightingSet::default(),
+    )?;
     let mut library = ShaderLibrary::new();
     library.insert_all(wxsl_stdlib::MODULES.iter().copied());
     std::fs::create_dir_all(&dir)?;

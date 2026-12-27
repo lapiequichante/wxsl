@@ -110,10 +110,11 @@ fn a_graph_compiled_for_the_previous_frame_reads_the_previous_clock() {
     let mut harness = Harness::new(gpu);
     let graph = clock_graph(&harness);
     let now = Material::from_graph(&graph, &harness.registry).expect("the graph compiles");
-    let before = Material::from_graph_with_macros(
+    let before = Material::new(
         &graph,
         &harness.registry,
-        &with_flag(abi::FEATURE_PREVIOUS_FRAME),
+        &wxsl::core::material::MaterialConfig::with_macros(with_flag(abi::FEATURE_PREVIOUS_FRAME)),
+        &wxsl::core::lighting::LightingSet::default(),
     )
     .expect("the graph compiles");
 
@@ -147,10 +148,11 @@ fn measuring_world_space_from_the_eye_changes_no_pixel_near_the_origin() {
     let mut graph = Graph::new("lit");
     graph.add_node(abi::SURFACE_OUTPUT_ID);
     let absolute = Material::from_graph(&graph, &harness.registry).expect("the graph compiles");
-    let relative = Material::from_graph_with_macros(
+    let relative = Material::new(
         &graph,
         &harness.registry,
-        &with_flag(abi::FEATURE_RELATIVE_TO_EYE),
+        &wxsl::core::material::MaterialConfig::with_macros(with_flag(abi::FEATURE_RELATIVE_TO_EYE)),
+        &wxsl::core::lighting::LightingSet::default(),
     )
     .expect("the graph compiles");
     // The flag is a macro, so the two really are different variants
@@ -229,10 +231,11 @@ fn a_scene_far_from_the_origin_renders_as_it_does_near_it() {
     let mut harness = Harness::new(gpu);
     let mut graph = Graph::new("lit");
     graph.add_node(abi::SURFACE_OUTPUT_ID);
-    let relative = Material::from_graph_with_macros(
+    let relative = Material::new(
         &graph,
         &harness.registry,
-        &with_flag(abi::FEATURE_RELATIVE_TO_EYE),
+        &wxsl::core::material::MaterialConfig::with_macros(with_flag(abi::FEATURE_RELATIVE_TO_EYE)),
+        &wxsl::core::lighting::LightingSet::default(),
     )
     .expect("the graph compiles");
     let far = DVec3::new(1.0e7, 0.0, -1.0e7);

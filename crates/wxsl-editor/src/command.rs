@@ -283,6 +283,12 @@ pub enum Command {
         /// The view's label.
         view: String,
     },
+    /// Draw every surface in a style by name (`toon`, `clay`), or in its own
+    /// with `photoreal` ([`Query::View`] lists them).
+    SetSurfaceStyle {
+        /// The style.
+        style: String,
+    },
     /// Step through the running pass list: run its first
     /// `passes` and show the resource labelled `show`, or what the last of
     /// them wrote. With no `passes`, run live again.
@@ -422,6 +428,7 @@ impl Command {
             Command::SetCanvasMode { .. }
                 | Command::SetPipeline { .. }
                 | Command::SetDebugView { .. }
+                | Command::SetSurfaceStyle { .. }
                 | Command::StepFrame { .. }
                 | Command::ProbePixel { .. }
         )
@@ -492,6 +499,8 @@ pub enum CommandError {
     NoSuchPipeline(String),
     /// No debug view has this label.
     NoSuchDebugView(String),
+    /// No surface style has this name.
+    NoSuchSurfaceStyle(String),
     /// The pass list being stepped writes no resource of this label.
     NoSuchResource(String),
     /// A probe outside the viewport.
@@ -539,6 +548,9 @@ impl fmt::Display for CommandError {
             ),
             CommandError::NoSuchDebugView(name) => {
                 write!(f, "no debug view `{name}`; the view query lists them")
+            }
+            CommandError::NoSuchSurfaceStyle(name) => {
+                write!(f, "no surface style `{name}`; the view query lists them")
             }
             CommandError::NoSuchResource(name) => {
                 write!(f, "the stepped passes write no resource `{name}`")
@@ -699,6 +711,10 @@ pub enum Answer {
         debug_view: String,
         /// The debug views the running plan can show, by label.
         debug_views: Vec<String>,
+        /// The style every surface is drawn in, `photoreal` for its own.
+        surface_style: String,
+        /// The styles there are.
+        surface_styles: Vec<String>,
         /// The pass list being stepped through, if it is.
         stepping: Option<StepSummary>,
     },

@@ -14,13 +14,13 @@
 //! ```
 
 use std::borrow::Cow;
-use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use wxsl_core::abi;
 use wxsl_core::macros::MacroSet;
 use wxsl_core::wxsl::stable_hash;
+use wxsl_lang::Modules;
 
 use crate::compiled::CompiledShaders;
 use crate::error::RenderError;
@@ -29,7 +29,7 @@ use crate::stats::WxslCounters;
 /// A set of WXSL modules, keyed by module path.
 #[derive(Clone, Debug, Default)]
 pub struct ShaderLibrary {
-    modules: BTreeMap<String, Cow<'static, str>>,
+    modules: Modules,
     /// Shared by clones: a background compile reads one.
     counters: Arc<WxslCounters>,
     /// Hash of every module, taken once per edit.
@@ -53,7 +53,13 @@ impl ShaderLibrary {
         source: impl Into<Cow<'static, str>>,
     ) -> Option<Cow<'static, str>> {
         self.fingerprint = OnceLock::new();
-        self.modules.insert(path.into(), source.into())
+        let path = path.into();
+        let replaced = self
+            .modules
+            .get(&path)
+            .map(|source| source.to_string().into());
+        self.modules.insert(path, source.into());
+        replaced
     }
 
     /// Add many modules, e.g. all of `wxsl_stdlib::MODULES`.
@@ -69,12 +75,12 @@ impl ShaderLibrary {
 
     /// The source of one module.
     pub fn get(&self, path: &str) -> Option<&str> {
-        self.modules.get(path).map(|source| source.as_ref())
+        self.modules.get(path)
     }
 
     /// Whether `path` is present.
     pub fn contains(&self, path: &str) -> bool {
-        self.modules.contains_key(path)
+        self.modules.contains(path)
     }
 
     /// Number of modules.
@@ -90,8 +96,8 @@ impl ShaderLibrary {
     /// Iterate over `(path, source)` in path order.
     pub fn iter(&self) -> impl Iterator<Item = (&str, &str)> {
         self.modules
-            .iter()
-            .map(|(path, source)| (path.as_str(), source.as_ref()))
+            .paths()
+            .map(|path| (path, self.modules.get(path).unwrap_or_default()))
     }
 
     /// Take the WGSL of the shaders in `compiled` instead of compiling them.
@@ -148,8 +154,8 @@ impl ShaderLibrary {
     fn fingerprint(&self) -> u64 {
         *self.fingerprint.get_or_init(|| {
             let mut hash = stable_hash(env!("CARGO_PKG_VERSION").as_bytes());
-            for (path, source) in &self.modules {
-                for text in [path.as_str(), source] {
+            for (path, source) in self.iter() {
+                for text in [path, source] {
                     hash =
                         stable_hash(format!("{hash}|{}", stable_hash(text.as_bytes())).as_bytes());
                 }
@@ -162,6 +168,11 @@ impl ShaderLibrary {
     /// clone of it, has cost.
     pub fn parse_count(&self) -> u64 {
         self.counters.parses()
+    }
+
+    /// The modules and, once compiled against, their trees.
+    pub(crate) fn modules(&self) -> &Modules {
+        &self.modules
     }
 
     pub(crate) fn counters(&self) -> &Arc<WxslCounters> {

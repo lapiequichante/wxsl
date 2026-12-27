@@ -63,6 +63,15 @@ pub struct MaterialConfig {
         serde(default, alias = "lighting", skip_serializing_if = "Option::is_none")
     )]
     pub model: Option<String>,
+    /// Which surface style this material is in, by name, or `None` for its
+    /// graph's output node to say ([`crate::style`]). A frame drawn in a
+    /// style of its own overrides it. Like [`MaterialConfig::model`], a name
+    /// the set does not enable is an error.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub style: Option<String>,
     /// Whether the shadow passes draw this material.
     ///
     /// Off for anything a shadow would only get in the way of: a ground
@@ -160,6 +169,7 @@ impl Default for MaterialConfig {
         MaterialConfig {
             macros: MacroSet::new(),
             model: None,
+            style: None,
             cast_shadow: true,
             receive_shadow: true,
             double_sided: false,
@@ -185,6 +195,12 @@ impl MaterialConfig {
     /// Shade this material with the named lighting model.
     pub fn with_model(mut self, model: impl Into<String>) -> Self {
         self.model = Some(model.into());
+        self
+    }
+
+    /// Draw this material in the named surface style.
+    pub fn with_style(mut self, style: impl Into<String>) -> Self {
+        self.style = Some(style.into());
         self
     }
 
@@ -243,8 +259,13 @@ impl MaterialConfig {
     /// [`ResolvedMaterialConfig::check_feature_demands`] is that half, run
     /// by the caller that has the generated macro set.
     pub fn resolve(&self, set: &LightingSet) -> Result<ResolvedMaterialConfig, LightingError> {
-        let lighting = MaterialLighting::resolve(set, self.model.as_deref())?
+        let mut lighting = MaterialLighting::resolve(set, self.model.as_deref())?
             .with_features(self.features.clone());
+        lighting.style = self
+            .style
+            .as_deref()
+            .map(|style| set.style_id(style))
+            .transpose()?;
         // The forward-shading demands are checked here, at the
         // one resolution point, so a scene document that cannot be
         // honoured is refused before anything is built.

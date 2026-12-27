@@ -165,7 +165,7 @@ Everything that is configuration rather than a node is one value,
 `MaterialConfig`:
 
 - macros;
-- the lighting model's name;
+- the lighting model's name, and the surface style's;
 - the shadow flags;
 - tags;
 - forward shading;
@@ -332,15 +332,27 @@ It uses ordinary raster passes, including on the web.
 ### Surface styles
 
 A lighting model is one material's response to light; a style
-(`wxsl_core::style`) restyles every surface of the frame, whatever its model.
+(`wxsl_core::style`) restyles a surface, whatever its model.
 It is a row of hooks and a module under `shaders/lighting/styles/`: one hook
 edits the surface before it is shaded or stored in the G-buffer, and the
 others replace the model and turn the summed, shadowed light into radiance.
 `LightingSet::with_styles` compiles them into the materials and the lighting
-pass. `scene.surface_style` selects one, so a switch costs a uniform write.
-Outlines, pixelation and the restyled sky are ordinary passes (`effect::stylize`) the host adds.
+pass. `scene.surface_style` selects one for the whole frame, so a switch costs
+a uniform write. When it selects none, a material has the style its
+`MaterialConfig` names, or the one of its output node (`output.toon`), and the
+G-buffer keeps it beside the model id.
+Outlines, paper grain, pixelation and the restyled sky are ordinary passes
+(`effect::stylize`) the host adds. For `wxsl.graphite`, the light controls
+how densely the strokes cross. The projected tangent and bitangent guide
+the strokes, which have a fixed size in pixels. Set `graphite` to 1 on
+`wxsl.style_sky` for the same strokes on the background. The
+surface hook stores both coverages alongside the material's lightness for
+forward and deferred shading. Add `wxsl.outline` for
+silhouettes and `wxsl.paper` just before the tonemap for a warm monochrome
+finish with screen-space grain, including on glass and sky.
 Refractive and unlit surfaces keep their look: a style only answers where a
-surface is shaded. There is no per-material style.
+surface is shaded. `MeshData::decimated` gives low poly the silhouette to
+match, and `wxsl.pixelate` has three drawn palettes besides its colour grid.
 
 ### Switching pipeline
 
@@ -348,17 +360,23 @@ surface is shaded. There is no per-material style.
   next frame.
 - `Renderer::request_pipeline` compiles the missing variants on a worker
   thread, keeps presenting the current pipeline, and then swaps.
-  `swap_progress` reports how far it has got.
+  `Renderer::progress` reports how far it has got.
 
-Neither creates native pipelines: the first frame that needs them does, all
-before it is recorded and on several threads where the platform has them. In
-a cold driver cache that is most of a first frame. `Renderer::prepare_frame`
-starts it without drawing, and `Renderer::preparing` says how far it has got.
+A requested pipeline lands with its native pipelines created. Otherwise the
+first frame that needs them creates them, all before it is recorded and on
+several threads where the platform has them. In a cold driver cache that is
+most of a first frame. `Renderer::prepare_frame` starts it without drawing.
+With `CompileMode::Progressive` a frame never waits, and leaves out what is not
+ready.
 `ShaderLibrary::use_compiled` takes WGSL compiled in an earlier run, keyed on
 everything it was compiled from, so a stale entry is compiled again.
 `Renderer::compile_stats` counts the
 work and times each step. `compile_budget` holds the device-free counts for
 a real scene, and the `compile_bench` example measures them on a device.
+
+A lit shader is compiled for a `LightClass`: every light by default, or only
+a sun, or no area lights, which is less to compile and to run. A light outside
+the class widens it.
 
 ## A frame
 
@@ -477,6 +495,9 @@ library needs all three. WXSL adds templates, imports, `@if` and
 | `mono` | instantiates templates on the flat module |
 | dead-code elimination | keeps only what the root reaches |
 | `emit` | WGSL; refuses anything that is still WXSL |
+
+A `Modules` keeps the parsed tree of each source, and its clones share it: a
+material's variants parse only the material.
 
 The order is an invariant, and `resolve` enforces it. `node` sits off this
 pipeline: it parses one file and returns the `NodeDefinition` that file

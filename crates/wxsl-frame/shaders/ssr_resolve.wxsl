@@ -6,7 +6,7 @@
 //! lies on the same surface (its depth and normal), so a reflection stops
 //! at the edge of what mirrors it.
 
-import package::wxsl::bindings::{point_sampler, camera, scene, environment_specular, environment_lut_sampler};
+import package::wxsl::bindings::{point_sampler, camera, scene, environment_specular, environment_lut_sampler, sight};
 import package::wxsl::gbuffer::gbuffer_decode_normal;
 
 @group(3) @binding(0) var color_image: texture_2d<f32>;
@@ -72,7 +72,7 @@ fn fragment(@builtin(position) position: vec4f) -> @location(0) vec4f {
     let uv = (vec2f(pixel) + 0.5) / size;
     let ndc = vec4f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, depth, 1.0);
     let unprojected = camera.inverse_view_proj * ndc;
-    let view = normalize(unprojected.xyz / unprojected.w - camera.position);
+    let view = sight(unprojected.xyz / unprojected.w);
 
     // What the shading already reflected along the ray: the specular
     // cube at the surface's roughness, as the frame exposes it.

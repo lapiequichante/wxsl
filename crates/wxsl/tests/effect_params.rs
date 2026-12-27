@@ -6,7 +6,7 @@
 //! proof that needs a device: a pass parameter set through
 //! [`Renderer::set_pass_param`] reaches the shader at the next frame,
 //! moves the picture, and costs nothing — no variant recompiled, no
-//! pipeline rebuilt, `cache_stats()` unmoved.
+//! pipeline rebuilt, `compile_stats()` unmoved.
 //!
 //! The scene is the emissive plane the material tests use, through a
 //! bloom chain: a surface radiating more than white is exactly the thing
@@ -110,6 +110,7 @@ fn a_parameter_moves_blooms_threshold_live_and_costs_nothing() {
     .expect("the bloom document compiles");
     let mut renderer = Renderer::new(
         &gpu.device,
+        &gpu.queue,
         wxsl::stdlib_library(),
         TargetConfig::new(size, size, target.format()),
     )
@@ -122,7 +123,7 @@ fn a_parameter_moves_blooms_threshold_live_and_costs_nothing() {
     let mesh = Mesh::plane(&gpu.device, 2.0);
     // The plane's graph declares one parameter, so the draw carries its
     // bindings — at the declared defaults, which is all it needs.
-    let mut bindings = renderer.material_bindings(&gpu.device, &material);
+    let mut bindings = renderer.material_bindings(&material);
     bindings
         .upload(&gpu.device, &gpu.queue)
         .expect("nothing unbound");
@@ -177,7 +178,7 @@ fn a_parameter_moves_blooms_threshold_live_and_costs_nothing() {
     // made every one of these a recompile. Misses are the count to hold
     // still — *hits* climb every frame, because a live slider's pipeline
     // is still being asked for.
-    let stats = renderer.cache_stats();
+    let stats = renderer.compile_stats();
     let pipelines = renderer.pipeline_count();
     for threshold in [0.1f32, 0.7, 1.2, 2.0, 2.9, 1.6, 0.3, 0.9] {
         renderer
@@ -186,8 +187,8 @@ fn a_parameter_moves_blooms_threshold_live_and_costs_nothing() {
         render_list_in(&gpu, &mut renderer, &target, &draws, &unlit()).expect("the frame renders");
     }
     assert_eq!(
-        renderer.cache_stats().misses,
-        stats.misses,
+        renderer.compile_stats().variants,
+        stats.variants,
         "not one variant recompiled"
     );
     assert_eq!(
@@ -227,6 +228,7 @@ fn defaults_render_as_authored_and_a_retuned_effect_keeps_its_values() {
     .expect("the bloom document compiles");
     let mut renderer = Renderer::new(
         &gpu.device,
+        &gpu.queue,
         wxsl::stdlib_library(),
         TargetConfig::new(size, size, target.format()),
     )
@@ -281,7 +283,7 @@ fn defaults_render_as_authored_and_a_retuned_effect_keeps_its_values() {
     let material = wxsl::render::Material::from_graph(&bright_material(), &registry)
         .expect("the material compiles");
     let mesh = Mesh::plane(&gpu.device, 2.0);
-    let mut bindings = renderer.material_bindings(&gpu.device, &material);
+    let mut bindings = renderer.material_bindings(&material);
     bindings
         .upload(&gpu.device, &gpu.queue)
         .expect("nothing unbound");
@@ -321,12 +323,13 @@ fn defaults_render_as_authored_and_a_retuned_effect_keeps_its_values() {
         render_list_in(&gpu, &mut renderer, &target, &draws, &unlit()).expect("the frame renders");
     let mut fresh = Renderer::new(
         &gpu.device,
+        &gpu.queue,
         wxsl::stdlib_library(),
         TargetConfig::new(size, size, target.format()),
     )
     .expect("renderer");
     fresh.set_graph(dull()).expect("schedules");
-    let mut bindings = fresh.material_bindings(&gpu.device, &material);
+    let mut bindings = fresh.material_bindings(&material);
     bindings
         .upload(&gpu.device, &gpu.queue)
         .expect("nothing unbound");

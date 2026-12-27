@@ -11,11 +11,11 @@ use std::collections::HashSet;
 use std::path::Path;
 
 use wxsl::render::pass::PassKind;
-use wxsl::render::variants::{EffectRequest, MaterialRequest};
 use wxsl::render::{
     wgpu, EffectRegistry, Material, PipelineConfig, RenderGraph, ShaderLibrary, StockPipeline,
     TargetConfig,
 };
+use wxsl::render::{EffectRequest, MaterialRequest};
 
 #[derive(Debug, PartialEq, Eq)]
 struct Counts {
@@ -46,7 +46,7 @@ fn compile_car(pipeline: StockPipeline) -> (Counts, usize) {
         .materials
         .iter()
         .map(|entry| {
-            Material::with_lighting(&entry.graph, &registry, &entry.config, &config.lighting)
+            Material::new(&entry.graph, &registry, &entry.config, &config.lighting)
                 .expect("the sample's materials generate")
         })
         .collect();
@@ -114,9 +114,9 @@ fn the_car_forward_stays_within_its_compile_budget() {
     assert_budget(
         StockPipeline::Forward,
         Counts {
-            variants: 39,
-            distinct_wgsl: 25,
-            module_parses: 340,
+            variants: 37,
+            distinct_wgsl: 23,
+            module_parses: 57,
         },
         1_150_000,
     );
@@ -127,9 +127,9 @@ fn the_car_deferred_stays_within_its_compile_budget() {
     assert_budget(
         StockPipeline::Deferred,
         Counts {
-            variants: 29,
-            distinct_wgsl: 26,
-            module_parses: 198,
+            variants: 26,
+            distinct_wgsl: 24,
+            module_parses: 48,
         },
         325_000,
     );

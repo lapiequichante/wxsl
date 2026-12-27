@@ -1,0 +1,38 @@
+//! Paper tooth and pencil edges over the assembled linear frame.
+
+import package::color::luminance::luminance;
+import package::generative::hash13::hash13;
+
+@group(3) @binding(0) var color_image: texture_2d<f32>;
+
+@vertex
+fn paper_vs(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
+    let x = f32(i32(index & 1u) * 4 - 1);
+    let y = f32(i32(index >> 1u) * 4 - 1);
+    return vec4f(x, y, 0.0, 1.0);
+}
+
+fn value_at(pixel: vec2i, last: vec2i) -> f32 {
+    return luminance(textureLoad(color_image, clamp(pixel, vec2i(0), last), 0).rgb);
+}
+
+@fragment
+fn paper_fs(@builtin(position) position: vec4f) -> @location(0) vec4f {
+    let pixel = vec2i(position.xy);
+    let last = vec2i(textureDimensions(color_image)) - vec2i(1);
+    let color = textureLoad(color_image, pixel, 0);
+    let value = luminance(color.rgb);
+    // Trace the light side of a break, including reflections in glass.
+    let x = vec2i(1, 0);
+    let y = vec2i(0, 1);
+    let neighbor = min(
+        min(value_at(pixel - x, last), value_at(pixel + x, last)),
+        min(value_at(pixel - y, last), value_at(pixel + y, last)),
+    );
+    let edge = smoothstep(0.12, 0.65, (value - neighbor) / max(value, 0.08));
+    let tooth = hash13(vec3f(position.xy, 0.0)) - 0.5;
+    let ink = 1.0 - saturate(params.strength) * edge;
+    let paper = 1.0 + saturate(params.grain) * tooth;
+    let tint = vec3f(1.0, 0.975, 0.91);
+    return vec4f(tint * (value * ink * paper), color.a);
+}

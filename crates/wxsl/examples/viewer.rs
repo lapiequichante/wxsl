@@ -79,7 +79,7 @@ use wxsl::render::environment::EnvironmentImage;
 use wxsl::render::gpu::{GpuContext, OffscreenTarget};
 use wxsl::render::mesh::{AttributeValues, MeshData};
 use wxsl::render::scene::SceneImage;
-use wxsl::render::{Camera, Environment, RenderRequest, Renderer, TargetConfig};
+use wxsl::render::{Camera, Environment, Projection, RenderRequest, Renderer, TargetConfig};
 use wxsl::scene::SceneResources;
 use wxsl_prt::{Sh9, Transfer};
 
@@ -333,42 +333,25 @@ const STREAK_PASS: &str = "viewer streak";
 
 /// The `S` key's effect: the model smeared along one screen vector.
 const STREAK: wxsl::render::effect::Effect = {
-    use wxsl::render::effect::{
-        Downlevel, Effect, EffectInput, EffectInputKind, EffectKind, EffectParameter, EffectShader,
-    };
-    Effect {
-        id: "viewer.streak",
-        label: "streak",
-        description: "Smear what has depth along one screen vector, over a still background.",
-        kind: EffectKind::Screen {
+    use wxsl::render::effect::{Effect, EffectInput, EffectKind, EffectParameter, EffectShader};
+    Effect::new(
+        "viewer.streak",
+        EffectKind::Screen {
             vertex_entry: "viewer_streak_vs",
             fragment_entry: "viewer_streak_fs",
         },
-        inputs: &[
-            EffectInput {
-                name: "color",
-                kind: EffectInputKind::Image,
-                description: "The frame, as linear radiance.",
-                history: 0,
-            },
-            EffectInput {
-                name: "depth",
-                kind: EffectInputKind::Image,
-                description: "Opaque depth; 1 is the background.",
-                history: 0,
-            },
-        ],
-        outputs: &[],
-        parameters: &[EffectParameter {
-            name: "motion",
-            default: Value::Vec2([0.0, 0.0]),
-        }],
-        shader: EffectShader::Source {
+        EffectShader::Source {
             path: "package::viewer::streak",
             wxsl: include_str!("viewer_streak.wxsl"),
         },
-        downlevel: Downlevel::Portable,
-    }
+    )
+    .label("streak")
+    .description("Smear what has depth along one screen vector, over a still background.")
+    .inputs(&[
+        EffectInput::image("color", "The frame, as linear radiance."),
+        EffectInput::image("depth", "Opaque depth; 1 is the background."),
+    ])
+    .parameters(&[EffectParameter::new("motion", Value::Vec2([0.0, 0.0]))])
 };
 
 /// How far the model travels along Z during the exposure, in model radii.
@@ -958,7 +941,7 @@ fn environment(model: &Model, orbit: Orbit, aspect: f32) -> Environment {
         camera: Camera {
             eye: model.center + direction * distance,
             target: model.center,
-            fov_y,
+            projection: Projection::Perspective { fov_y },
             aspect,
             near: (distance - model.radius * 1.5).max(distance * 0.01),
             far: distance + model.radius * 4.0,
@@ -970,7 +953,7 @@ fn environment(model: &Model, orbit: Orbit, aspect: f32) -> Environment {
 }
 
 fn renderer_for(gpu: &GpuContext, target: TargetConfig) -> Result<Renderer, Box<dyn Error>> {
-    let mut renderer = Renderer::new(&gpu.device, wxsl::stdlib_library(), target)?;
+    let mut renderer = Renderer::new(&gpu.device, &gpu.queue, wxsl::stdlib_library(), target)?;
     for effect in [
         wxsl::render::effect::ibl::EQUIRECT_TO_CUBE,
         wxsl::render::effect::ibl::DIFFUSE,
@@ -1017,15 +1000,7 @@ fn screenshot(options: &Options, file: &Path) -> Result<(), Box<dyn Error>> {
     // The environment maps are baked by the first frame; render twice so
     // the saved one is the steady state.
     for _ in 0..2 {
-        renderer.render(
-            &gpu.device,
-            &gpu.queue,
-            &RenderRequest {
-                view: target.view(),
-                environment: &environment,
-                draws: &draws,
-            },
-        )?;
+        renderer.render(&RenderRequest::new(target.view(), &environment, &draws))?;
     }
     gpu.wait();
     let pixels = target.read_rgba8(&gpu.device, &gpu.queue);
@@ -1235,15 +1210,11 @@ impl App {
         ) {
             eprintln!("cannot set the streak: {error}");
         }
-        if let Err(error) = state.renderer.render(
-            &state.gpu.device,
-            &state.gpu.queue,
-            &RenderRequest {
-                view: &view,
-                environment: &environment,
-                draws: &state.model.resources().draw_list(),
-            },
-        ) {
+        if let Err(error) = state.renderer.render(&RenderRequest::new(
+            &view,
+            &environment,
+            &state.model.resources().draw_list(),
+        )) {
             eprintln!("cannot render: {error}");
         }
         state.gpu.queue.present(frame);
@@ -1266,7 +1237,7 @@ fn configure_surface(state: &mut State, width: u32, height: u32) {
             view_formats: vec![],
         },
     );
-    state.renderer.resize(&state.gpu.device, width, height);
+    state.renderer.resize(width, height);
 }
 
 impl ApplicationHandler for App {
@@ -1427,15 +1398,7 @@ fn bench(options: &Options, frames: u32) -> Result<(), Box<dyn Error>> {
         for frame in 0..frames + 2 {
             let started = Instant::now();
             let draws = model.resources().draw_list();
-            renderer.render(
-                &gpu.device,
-                &gpu.queue,
-                &RenderRequest {
-                    view: target.view(),
-                    environment: &environment,
-                    draws: &draws,
-                },
-            )?;
+            renderer.render(&RenderRequest::new(target.view(), &environment, &draws))?;
             let recorded = started.elapsed().as_secs_f64();
             gpu.wait();
             if frame >= 2 {

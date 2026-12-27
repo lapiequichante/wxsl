@@ -27,7 +27,6 @@ use wxsl_core::resources::MaterialInterface;
 use wxsl_core::wxsl::stable_hash;
 
 use crate::error::RenderError;
-use crate::material::Material;
 
 /// One material's group-1 resources: its parameter buffer, its textures
 /// and its samplers.
@@ -40,7 +39,7 @@ use crate::material::Material;
 ///
 /// Editing a parameter is [`MaterialBindings::set`] plus
 /// [`MaterialBindings::upload`], which is a buffer write and nothing else.
-/// No variant is compiled, no pipeline is built, and `cache_stats()` does
+/// No variant is compiled, no pipeline is built, and `compile_stats()` does
 /// not move — which is the point of a `param` node existing at all.
 pub struct MaterialBindings {
     interface: MaterialInterface,
@@ -67,7 +66,7 @@ impl MaterialBindings {
     /// has set anything. Textures and samplers start unbound, and
     /// [`MaterialBindings::upload`] says so by name until they are not.
     ///
-    /// `layout` must be the one [`BindingLayouts`] answers for the same
+    /// `layout` must be the one `BindingLayouts` answers for the same
     /// interface; [`crate::renderer::Renderer::material_bindings`] is the
     /// call that gets that right for you.
     pub fn new(
@@ -287,16 +286,6 @@ impl BindingLayouts {
             user: interface.user.as_ref().map(|_| user_layout(device)),
         })
     }
-
-    /// How many distinct shapes have been seen.
-    pub fn len(&self) -> usize {
-        self.entries.len()
-    }
-
-    /// Whether nothing has been cached.
-    pub fn is_empty(&self) -> bool {
-        self.entries.is_empty()
-    }
 }
 
 /// The layout of `abi::GROUP_MATERIAL` for one interface.
@@ -373,19 +362,4 @@ fn user_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
             count: None,
         }],
     })
-}
-
-/// The size, in bytes, of the buffer an application must bind for
-/// `material`'s declared block — or `None` if it declares none.
-///
-/// The application owns the contents and this crate never reads them, but
-/// it does know how big they are, because it computed the layout. Handing
-/// that out is what lets an application create the buffer without
-/// re-deriving offsets of its own.
-pub fn user_block_size(material: &Material) -> Option<u64> {
-    material
-        .interface()
-        .user
-        .as_ref()
-        .map(|block| u64::from(block.layout.size()))
 }
