@@ -226,9 +226,12 @@ impl core::marker::UnsafeUnpin for wxsl_frame::effect::ssr::Quality
 impl core::panic::unwind_safe::RefUnwindSafe for wxsl_frame::effect::ssr::Quality
 impl core::panic::unwind_safe::UnwindSafe for wxsl_frame::effect::ssr::Quality
 pub const wxsl_frame::effect::ssr::GLASS: wxsl_frame::effect::Effect
+pub const wxsl_frame::effect::ssr::HALF: wxsl_frame::effect::Effect
+pub const wxsl_frame::effect::ssr::RESOLVE: wxsl_frame::effect::Effect
 pub const wxsl_frame::effect::ssr::SSR: wxsl_frame::effect::Effect
 pub fn wxsl_frame::effect::ssr::append(&mut wxsl_frame::graph::FrameGraph, wxsl_frame::pass::ResourceId, wxsl_frame::pass::ResourceId, [wxsl_frame::pass::ResourceId; 2], wxsl_frame::effect::ssr::Quality, &str) -> wxsl_frame::pass::ResourceId
 pub fn wxsl_frame::effect::ssr::append_glass(&mut wxsl_frame::graph::FrameGraph, wxsl_frame::effect::refraction::Optics, wxsl_frame::pass::ResourceId, wxsl_frame::pass::ResourceId, wxsl_frame::pass::ResourceId, wxsl_frame::effect::ssr::Quality, &str) -> wxsl_frame::pass::ResourceId
+pub fn wxsl_frame::effect::ssr::append_half(&mut wxsl_frame::graph::FrameGraph, wxsl_frame::pass::ResourceId, wxsl_frame::pass::ResourceId, [wxsl_frame::pass::ResourceId; 2], wxsl_frame::effect::ssr::Quality, &str) -> wxsl_frame::pass::ResourceId
 pub fn wxsl_frame::effect::ssr::gbuffer(&mut wxsl_frame::graph::FrameGraph, alloc::vec::Vec<wxsl_core::abi::GBufferTarget>, &str) -> core::result::Result<[wxsl_frame::pass::ResourceId; 2], alloc::string::String>
 pub mod wxsl_frame::effect::stylize
 pub const wxsl_frame::effect::stylize::OUTLINE: wxsl_frame::effect::Effect

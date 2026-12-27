@@ -14,15 +14,12 @@
 
 import package::wxsl::bindings::{point_sampler, camera, scene, environment_specular, environment_lut_sampler};
 import package::wxsl::gbuffer::gbuffer_decode_normal;
-import package::wxsl::ssr_trace::{ssr_trace, ssr_fade};
+import package::wxsl::ssr_trace::{ssr_trace, ssr_reflected, ssr_fade};
 
 @group(3) @binding(0) var color_image: texture_2d<f32>;
 @group(3) @binding(1) var depth_image: texture_2d<f32>;
 @group(3) @binding(2) var normal_image: texture_2d<f32>;
 @group(3) @binding(3) var base_image: texture_2d<f32>;
-
-/// The widest the hit is blurred over, pixels.
-const MAX_BLUR: f32 = 24.0;
 
 @vertex
 fn vertex(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
@@ -58,20 +55,7 @@ fn fragment(@builtin(position) position: vec4f) -> @location(0) vec4f {
         return color;
     }
 
-    // The hit blurred over the ray's cone, wider the rougher and the
-    // longer the ray, on a plus of four taps about it.
-    let point = world + normal * 0.02 + ray * hit.z;
-    let w = (camera.view_proj * vec4f(point, 1.0)).w;
-    let blur = min(roughness * 0.5 * hit.z / max(w, 1e-3) * size.y, MAX_BLUR);
-    let centre = hit.xy * size;
-    var reflected = vec3f(0.0);
-    for (var i = 0; i < 5; i++) {
-        let angle = f32(i) * 1.5707964 + 0.785;
-        let offset = select(vec2f(cos(angle), sin(angle)) * blur, vec2f(0.0), i == 4);
-        let tap = vec2i(clamp(centre + offset, vec2f(0.0), size - 1.0));
-        reflected += textureLoad(color_image, tap, 0).rgb;
-    }
-    reflected *= 0.2;
+    let reflected = ssr_reflected(color_image, hit, world + normal * 0.02, ray, roughness);
 
     // What the shading already reflected along the ray: the specular
     // cube at the surface's roughness, as the frame exposes it.

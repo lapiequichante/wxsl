@@ -1691,6 +1691,8 @@ impl EffectRegistry {
                 refraction::COMPOSE_DEPTH,
                 ssr::SSR,
                 ssr::GLASS,
+                ssr::HALF,
+                ssr::RESOLVE,
                 glare::EXTRACT,
                 glare::CELLS,
                 glare::STARBURST,
@@ -1977,14 +1979,14 @@ mod tests {
         let registry = EffectRegistry::shipped();
         assert_eq!(
             registry.len(),
-            49,
+            51,
             "lighting, tonemap, bloom, the separable bloom pair, the bloom \
              pyramid's four passes, the depth-of-field chain's three, the \
              TAA resolve, the motion blur and its two tile passes, and the \
              five peel passes `pass.peel` expands into, plus the four \
              environment bake effects and background, plus the five optical \
              effects, plus \
-             the screen-space reflections, opaque and on glass, plus the \
+             the screen-space reflections, opaque, on glass and in two half-resolution passes, plus the \
              glare's extract, cells, starburst, streak, ghosts, flare and \
              add, plus the sun's disc and the planar reflection, plain and mapped, \
              plus the particles' simulation and sprites, plus the outline, \

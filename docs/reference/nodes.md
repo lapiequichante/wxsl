@@ -3,7 +3,7 @@
 Every node a graph can place, generated from the registries. A node is added with `add_node` by its id, and its sockets are named as listed here. A socket with a default can be left unconnected. `T`, `U`… are generic: they take the type of what is connected, or the one `set_generic` picks.
 
 - [Shader nodes](#shader-nodes) (197)
-- [Pipeline nodes](#pipeline-nodes) (42)
+- [Pipeline nodes](#pipeline-nodes) (44)
 
 ## Shader nodes
 
@@ -2226,6 +2226,32 @@ Screen-space reflections on the nearest glass, in place of the radiance cube's w
 - in `environment: color_target`: The radiance cube the composition reflected.
 - in `normal_layers: color_target`: The refraction's peeled normals, depth in w.
 - in `optical_layers: color_target`: The refraction's peeled optical materials.
+- out `color: color_target`: What the effect wrote — the frame's target when `into` is unconnected.
+- setting `policy` = `per frame`: How often the pass runs: per frame, once, on resize or on demand. Only a pass whose target survives frames may skip.
+- only in document graphs
+
+#### `pass.screen.wxsl.ssr_half` · half-resolution reflections
+
+What the reflected rays of every other pixel hit, for wxsl.ssr_resolve. Reads: `color` (The opaque frame, as linear radiance.), `depth` (Its depth.), `normal` (The G-buffer's normal and roughness.).
+
+- in `into: color_target` (optional): Where to write. Unconnected means the frame's own target.
+- in `color: color_target`: The opaque frame, as linear radiance.
+- in `depth: depth_target`: Its depth.
+- in `normal: color_target`: The G-buffer's normal and roughness.
+- out `color: color_target`: What the effect wrote — the frame's target when `into` is unconnected.
+- setting `policy` = `per frame`: How often the pass runs: per frame, once, on resize or on demand. Only a pass whose target survives frames may skip.
+- only in document graphs
+
+#### `pass.screen.wxsl.ssr_resolve` · reflections resolve
+
+The half-resolution reflections, spread over the surfaces that mirror them and added to the frame. Reads: `color` (The opaque frame, as linear radiance.), `depth` (Its depth.), `normal` (The G-buffer's normal and roughness.), `base_color` (The G-buffer's base colour and metalness.), `half` (The half-resolution march.).
+
+- in `into: color_target` (optional): Where to write. Unconnected means the frame's own target.
+- in `color: color_target`: The opaque frame, as linear radiance.
+- in `depth: depth_target`: Its depth.
+- in `normal: color_target`: The G-buffer's normal and roughness.
+- in `base_color: color_target`: The G-buffer's base colour and metalness.
+- in `half: color_target`: The half-resolution march.
 - out `color: color_target`: What the effect wrote — the frame's target when `into` is unconnected.
 - setting `policy` = `per frame`: How often the pass runs: per frame, once, on resize or on demand. Only a pass whose target survives frames may skip.
 - only in document graphs

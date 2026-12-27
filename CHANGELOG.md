@@ -34,6 +34,8 @@ an entry.
   a browser), and does not bind again what the draw before had bound.
 - A geometry pass with nothing to draw nor clear, and a shadow pass whose tile
   no light claimed, are no longer recorded.
+- Soft shadows and the screen-space reflections' march do less work a sample,
+  with the same result.
 - The mips of sRGB textures are computed through tables, with the same result.
 
 ### Fixed
