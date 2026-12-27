@@ -24,6 +24,9 @@ an entry.
 
 ### Fixed
 
+- The first frame after a pipeline gains environment maps, or maps with
+  another mip count, reads the specular level its roughness asks for. It
+  used the previous frame's mip count (wgpu renderer only).
 - The planar reflection mapped by its receivers' normals compiles in Chrome:
   its derivatives were taken after an early return.
 - WebGL2: a screen pass with more than six images, such as the refraction
@@ -249,9 +252,6 @@ The first release. The workspace's crates share one version.
 
 ### Fixed
 
-- The first frame after a pipeline gains environment maps, or maps with
-  another mip count, reads the specular level its roughness asks for. It
-  used the previous frame's mip count (wgpu renderer only).
 - Correct the BRDF LUT sampling weight to use `V·H`. Existing environment
   highlights and area-light Fresnel weighting can change.
 - SSR uses the scene's declared environment mip count instead of
