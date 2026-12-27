@@ -350,9 +350,13 @@ surface is shaded. There is no per-material style.
   thread, keeps presenting the current pipeline, and then swaps.
   `swap_progress` reports how far it has got.
 
-Neither creates native pipelines ahead of time: each is created by the first
-frame that draws with it, on the thread that renders, and on a cold driver
-cache that is most of a first frame. `Renderer::compile_stats` counts the
+Neither creates native pipelines: the first frame that needs them does, all
+before it is recorded and on several threads where the platform has them. In
+a cold driver cache that is most of a first frame. `Renderer::prepare_frame`
+starts it without drawing, and `Renderer::preparing` says how far it has got.
+`ShaderLibrary::use_compiled` takes WGSL compiled in an earlier run, keyed on
+everything it was compiled from, so a stale entry is compiled again.
+`Renderer::compile_stats` counts the
 work and times each step. `compile_budget` holds the device-free counts for
 a real scene, and the `compile_bench` example measures them on a device.
 

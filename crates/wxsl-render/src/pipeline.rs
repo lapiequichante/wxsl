@@ -5,8 +5,15 @@ use crate::mesh::{AttributeValues, Vertex};
 use crate::pass::PassState;
 use crate::stats::Stopwatch;
 use crate::types::{self, WgpuType};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::variants::ready;
 use crate::variants::{ShaderVariant, VariantKey};
 use std::collections::HashMap;
+use std::hash::{DefaultHasher, Hash, Hasher};
+#[cfg(not(target_arch = "wasm32"))]
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::sync::Arc;
 use std::time::Duration;
 use wxsl_core::abi::{self, GBufferPrecision};
 use wxsl_core::lighting::LightingSet;
@@ -140,46 +147,185 @@ impl MaterialGroups<'_> {
 
 /// Identity of one `wgpu` pipeline.
 ///
-/// The variant alone is not enough any more: the same compiled shader is a
-/// different pipeline in a pass that culls front faces, in one that blends,
-/// and in one writing a different set of formats.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+/// The variant alone is not enough: the same compiled shader is a different
+/// pipeline in a pass that culls front faces, in one that blends, and in one
+/// writing a different set of formats.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 struct PipelineKey {
     variant: VariantKey,
-    state: PassState,
-    /// Format and blend of each colour target. The blend is per target:
-    /// a peel resolve under-blends one accumulator and over-blends the
-    /// other, and the pass-wide [`PassState`] blend cannot say both.
-    targets: Vec<(wgpu::TextureFormat, Option<wgpu::BlendState>)>,
-    /// The shape of the pass group the pipeline was laid out for. Two
-    /// passes may run the same shader over different inputs — a screen
-    /// effect with a G-buffer and one with a single image — and a pipeline
-    /// built for one cannot be used with the other's bind group.
-    pass_group: Vec<PassBinding>,
-    /// The shape of the material's own groups, from
-    /// [`wxsl_core::resources::MaterialInterface::signature`]. A *shape*
-    /// and never a value: two materials with the same parameters at
-    /// different settings share this pipeline, which is exactly what
-    /// makes a slider free.
-    material_group: String,
+    /// `None` for a compute pipeline.
+    state: Option<PassState>,
+    /// [`PassShape::key`].
+    pass: u64,
+    /// [`Material::signature_key`](crate::Material): the shape of the
+    /// material's groups, and never a value, so two materials with the same
+    /// parameters at different settings share this pipeline.
+    material: u64,
     /// Rasterized as lines: a camera pass under the wireframe view.
     lines: bool,
+}
+
+/// What a pass contributes to its pipelines, resolved once a frame.
+pub(crate) struct PassShape {
+    /// Format and blend of each colour target. The blend is per target: a
+    /// peel resolve under-blends one accumulator and over-blends the other.
+    pub(crate) targets: Vec<Option<wgpu::ColorTargetState>>,
+    /// The shape of the pass group. Two passes may run the same shader over
+    /// different inputs, and a pipeline built for one cannot be used with the
+    /// other's bind group.
+    pub(crate) bindings: Vec<PassBinding>,
+    pub(crate) layout: Option<wgpu::BindGroupLayout>,
+    key: u64,
+}
+
+impl PassShape {
+    pub(crate) fn new(
+        targets: Vec<Option<wgpu::ColorTargetState>>,
+        bindings: Vec<PassBinding>,
+        layout: Option<wgpu::BindGroupLayout>,
+    ) -> Self {
+        let mut hasher = DefaultHasher::new();
+        targets.hash(&mut hasher);
+        bindings.hash(&mut hasher);
+        PassShape {
+            key: hasher.finish(),
+            targets,
+            bindings,
+            layout,
+        }
+    }
+}
+
+/// A pipeline of a [`PipelineCache`], until the cache is cleared.
+pub(crate) type PipelineId = usize;
+
+/// A pipeline to create: a descriptor that owns what it names, so any thread
+/// can build it.
+struct Job {
+    id: PipelineId,
+    label: String,
+    layout: wgpu::PipelineLayout,
+    module: wgpu::ShaderModule,
+    kind: JobKind,
+}
+
+enum JobKind {
+    Render {
+        vertex_entry: String,
+        /// The entry point and its targets. `None` where the stage has no
+        /// fragment program, which is why a depth prepass is cheap.
+        fragment: Option<(String, Vec<Option<wgpu::ColorTargetState>>)>,
+        /// The declared attributes' formats and strides, one buffer each
+        /// after the mesh's own; `None` for a pass without geometry.
+        attributes: Option<Vec<(wgpu::VertexAttribute, u64)>>,
+        state: PassState,
+        lines: bool,
+    },
+    Compute {
+        entry: String,
+    },
+}
+
+#[derive(Clone)]
+enum Built {
+    Render(wgpu::RenderPipeline),
+    Compute(wgpu::ComputePipeline),
+}
+
+impl Job {
+    fn build(&self, device: &wgpu::Device) -> Built {
+        match &self.kind {
+            JobKind::Render {
+                vertex_entry,
+                fragment,
+                attributes,
+                state,
+                lines,
+            } => {
+                let mut buffers: Vec<Option<wgpu::VertexBufferLayout>> = Vec::new();
+                if let Some(attributes) = attributes {
+                    buffers.push(Some(Vertex::LAYOUT));
+                    buffers.extend(attributes.iter().map(|(attribute, stride)| {
+                        Some(wgpu::VertexBufferLayout {
+                            array_stride: *stride,
+                            step_mode: wgpu::VertexStepMode::Vertex,
+                            attributes: std::slice::from_ref(attribute),
+                        })
+                    }));
+                }
+                Built::Render(
+                    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                        label: Some(&self.label),
+                        layout: Some(&self.layout),
+                        vertex: wgpu::VertexState {
+                            module: &self.module,
+                            entry_point: Some(vertex_entry),
+                            buffers: &buffers,
+                            compilation_options: Default::default(),
+                        },
+                        fragment: fragment
+                            .as_ref()
+                            .map(|(entry, targets)| wgpu::FragmentState {
+                                module: &self.module,
+                                entry_point: Some(entry),
+                                targets,
+                                compilation_options: Default::default(),
+                            }),
+                        primitive: wgpu::PrimitiveState {
+                            cull_mode: state.cull_mode.map(WgpuType::to_wgpu),
+                            polygon_mode: match lines {
+                                true => wgpu::PolygonMode::Line,
+                                false => wgpu::PolygonMode::Fill,
+                            },
+                            ..Default::default()
+                        },
+                        depth_stencil: types::depth_stencil(*state),
+                        multisample: Default::default(),
+                        multiview_mask: None,
+                        cache: None,
+                    }),
+                )
+            }
+            JobKind::Compute { entry } => Built::Compute(device.create_compute_pipeline(
+                &wgpu::ComputePipelineDescriptor {
+                    label: Some(&self.label),
+                    layout: Some(&self.layout),
+                    module: &self.module,
+                    entry_point: Some(entry),
+                    compilation_options: Default::default(),
+                    cache: None,
+                },
+            )),
+        }
+    }
+}
+
+/// Pipelines being created by worker threads.
+struct Building {
+    /// Every job, kept so that one a worker could not do is done here.
+    jobs: Arc<Vec<Job>>,
+    results: Receiver<(PipelineId, Built, Duration)>,
+    done: usize,
 }
 
 /// One `wgpu` pipeline per (variant, pass state, target formats).
 ///
 /// Shared by every pass in a frame, so a forward pass and a shadow pass
-/// drawing the same material each pay one pipeline creation, once.
+/// drawing the same material each pay one pipeline creation, once. A pipeline
+/// is asked for before the frame is recorded, which gives an id and queues
+/// what is missing; the queue is then built by several threads at once, for
+/// a driver compiles a pipeline on the thread that creates it.
+#[derive(Default)]
 pub struct PipelineCache {
-    render: HashMap<PipelineKey, wgpu::RenderPipeline>,
-    compute: HashMap<(VariantKey, Vec<PassBinding>), wgpu::ComputePipeline>,
+    ids: HashMap<PipelineKey, PipelineId>,
+    built: Vec<Option<Built>>,
+    queued: Vec<Job>,
+    building: Option<Building>,
     layouts: HashMap<LayoutKey, wgpu::PipelineLayout>,
-    /// Whether geometry pipelines are asked for as lines, which the
-    /// renderer sets per pass.
-    lines: bool,
     /// Pipelines ever created, which [`PipelineCache::clear`] keeps.
     created: u64,
     creating: Duration,
+    waiting: Duration,
 }
 
 /// Which four bind group layouts a pipeline layout was built from.
@@ -189,56 +335,41 @@ pub struct PipelineCache {
 /// which has one shape for draws and one for passes without geometry.
 type LayoutKey = (Vec<PassBinding>, String, bool);
 
-impl Default for PipelineCache {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl PipelineCache {
     /// An empty cache.
     pub fn new() -> Self {
-        PipelineCache {
-            render: HashMap::new(),
-            compute: HashMap::new(),
-            layouts: HashMap::new(),
-            lines: false,
-            created: 0,
-            creating: Duration::ZERO,
-        }
+        Self::default()
     }
 
-    /// Count a pipeline that took `time` to create.
+    /// Count a pipeline the calling thread took `time` to create.
     pub(crate) fn record_creation(&mut self, time: Duration) {
         self.created += 1;
         self.creating += time;
+        self.waiting += time;
     }
 
-    /// How many pipelines were ever created, and in how long.
-    pub(crate) fn created(&self) -> (u64, Duration) {
-        (self.created, self.creating)
-    }
-
-    /// Rasterize the geometry pipelines asked for next as lines, or
-    /// filled. The device must have `POLYGON_MODE_LINE` for lines.
-    pub(crate) fn set_lines(&mut self, lines: bool) {
-        self.lines = lines;
+    /// How many pipelines were ever created, in how long over every thread,
+    /// and how long the caller waited for them.
+    pub(crate) fn created(&self) -> (u64, Duration, Duration) {
+        (self.created, self.creating, self.waiting)
     }
 
     /// How many pipelines are cached.
     pub fn len(&self) -> usize {
-        self.render.len() + self.compute.len()
+        self.built.iter().flatten().count()
     }
 
     /// Whether nothing is cached.
     pub fn is_empty(&self) -> bool {
-        self.render.is_empty() && self.compute.is_empty()
+        self.len() == 0
     }
 
     /// Forget everything, e.g. because the frame group's layout changed.
     pub fn clear(&mut self) {
-        self.render.clear();
-        self.compute.clear();
+        self.ids.clear();
+        self.built.clear();
+        self.queued.clear();
+        self.building = None;
         self.layouts.clear();
     }
 
@@ -256,63 +387,109 @@ impl PipelineCache {
         device: &wgpu::Device,
         frame: &wgpu::BindGroupLayout,
         material: &MaterialGroups<'_>,
-        pass: Option<&wgpu::BindGroupLayout>,
-        shape: &[PassBinding],
+        pass: &PassShape,
         geometry: bool,
-    ) -> &wgpu::PipelineLayout {
+    ) -> wgpu::PipelineLayout {
         // Keyed on *shapes*: layouts with the same entries are
         // interchangeable to `wgpu`, and layouts with different ones must
         // not share a pipeline layout.
-        let key = (shape.to_vec(), material.signature.to_string(), geometry);
-        self.layouts.entry(key).or_insert_with(|| {
-            let mut groups: Vec<Option<&wgpu::BindGroupLayout>> =
-                vec![Some(frame), material.material, material.user, pass];
-            while matches!(groups.last(), Some(None)) {
-                groups.pop();
-            }
-            device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("wxsl pass"),
-                bind_group_layouts: &groups,
-                immediate_size: 0,
+        let key = (
+            pass.bindings.clone(),
+            material.signature.to_string(),
+            geometry,
+        );
+        self.layouts
+            .entry(key)
+            .or_insert_with(|| {
+                let mut groups: Vec<Option<&wgpu::BindGroupLayout>> = vec![
+                    Some(frame),
+                    material.material,
+                    material.user,
+                    pass.layout.as_ref(),
+                ];
+                while matches!(groups.last(), Some(None)) {
+                    groups.pop();
+                }
+                device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                    label: Some("wxsl pass"),
+                    bind_group_layouts: &groups,
+                    immediate_size: 0,
+                })
             })
-        })
+            .clone()
     }
 
-    /// The pipeline for drawing `variant`'s geometry in a pass with this
-    /// state and these targets, created on first use.
+    /// The id under `key`, and whether its pipeline has yet to be queued.
+    fn id(&mut self, key: PipelineKey) -> (PipelineId, bool) {
+        if let Some(&id) = self.ids.get(&key) {
+            return (id, false);
+        }
+        let id = self.built.len();
+        self.ids.insert(key, id);
+        self.built.push(None);
+        (id, true)
+    }
+
+    /// The pipeline for drawing `variant`'s geometry in a pass of this shape.
     ///
     /// `fragment_entry` is the *module's*, not the stage's: whether a
     /// depth or shadow stage has a fragment program is a property of the
-    /// material — one that discards needs one, one that does not gets a
-    /// pipeline with no fragment state at all, which is why a depth
-    /// prepass is cheap.
+    /// material.
     #[allow(clippy::too_many_arguments)]
-    pub fn geometry(
+    pub(crate) fn geometry(
         &mut self,
         device: &wgpu::Device,
         frame: &wgpu::BindGroupLayout,
         material: &MaterialGroups<'_>,
-        pass_layout: Option<&wgpu::BindGroupLayout>,
+        material_key: u64,
+        pass: &PassShape,
         variant: &ShaderVariant,
         fragment_entry: Option<&str>,
         state: PassState,
-        targets: &[Option<wgpu::ColorTargetState>],
-        pass_shape: &[PassBinding],
-    ) -> &wgpu::RenderPipeline {
-        self.create(
-            device,
-            frame,
-            material,
-            pass_layout,
-            variant,
-            state,
-            targets,
-            pass_shape,
-            abi::VERTEX_ENTRY,
-            fragment_entry,
-            true,
-            self.lines,
-        )
+        lines: bool,
+    ) -> PipelineId {
+        let (id, missing) = self.id(PipelineKey {
+            variant: variant.key,
+            state: Some(state),
+            pass: pass.key,
+            material: material_key,
+            lines,
+        });
+        if missing {
+            let layout = self.layout(device, frame, material, pass, true);
+            // One buffer per declared attribute, at the slot the
+            // interface numbered it — not a widened interleaved struct,
+            // so a mesh can serve a material that wants colours and one
+            // that does not without re-uploading its positions.
+            let attributes = material
+                .vertex
+                .iter()
+                .filter_map(|attribute| {
+                    Some((
+                        wgpu::VertexAttribute {
+                            format: AttributeValues::format(attribute.ty)?,
+                            offset: 0,
+                            shader_location: attribute.location,
+                        },
+                        u64::from(attribute.ty.buffer_size().unwrap_or(4)),
+                    ))
+                })
+                .collect();
+            self.queued.push(Job {
+                id,
+                label: variant.label.clone(),
+                layout,
+                module: variant.module.clone(),
+                kind: JobKind::Render {
+                    vertex_entry: abi::VERTEX_ENTRY.to_string(),
+                    fragment: fragment_entry.map(|entry| (entry.to_string(), pass.targets.clone())),
+                    attributes: Some(attributes),
+                    state,
+                    lines,
+                },
+            });
+        }
+        id
     }
 
     /// The pipeline for a fullscreen pass running `variant` — the module
@@ -320,177 +497,222 @@ impl PipelineCache {
     ///
     /// No vertex buffer: the triangle comes from `@builtin(vertex_index)`.
     #[allow(clippy::too_many_arguments)]
-    pub fn screen(
+    pub(crate) fn screen(
         &mut self,
         device: &wgpu::Device,
         frame: &wgpu::BindGroupLayout,
-        pass_layout: Option<&wgpu::BindGroupLayout>,
+        pass: &PassShape,
         variant: &ShaderVariant,
         vertex_entry: &str,
         fragment_entry: &str,
         state: PassState,
-        targets: &[Option<wgpu::ColorTargetState>],
-        pass_shape: &[PassBinding],
-    ) -> &wgpu::RenderPipeline {
-        // No material, and therefore no material groups: by the time this
-        // pass runs the material has already been resolved into the
-        // G-buffer.
-        self.create(
-            device,
-            frame,
-            &MaterialGroups::NONE,
-            pass_layout,
-            variant,
-            state,
-            targets,
-            pass_shape,
-            vertex_entry,
-            Some(fragment_entry),
-            false,
-            false,
-        )
+    ) -> PipelineId {
+        let (id, missing) = self.id(PipelineKey {
+            variant: variant.key,
+            state: Some(state),
+            pass: pass.key,
+            material: 0,
+            lines: false,
+        });
+        if missing {
+            // No material, and therefore no material groups: by the time this
+            // pass runs the material has already been resolved into the
+            // G-buffer.
+            let layout = self.layout(device, frame, &MaterialGroups::NONE, pass, false);
+            self.queued.push(Job {
+                id,
+                label: variant.label.clone(),
+                layout,
+                module: variant.module.clone(),
+                kind: JobKind::Render {
+                    vertex_entry: vertex_entry.to_string(),
+                    fragment: Some((fragment_entry.to_string(), pass.targets.clone())),
+                    attributes: None,
+                    state,
+                    lines: false,
+                },
+            });
+        }
+        id
     }
 
-    /// The compute pipeline for a compute effect's variant.
+    /// The pipeline for a compute effect's variant.
     ///
     /// The layout is the pass group and nothing else: a compute effect
     /// declares only `@group(3)`, having no draws to transform and — so
-    /// far — no uniforms of its own. A compute effect that wants the
-    /// frame group is a real consumer away from getting it.
-    pub fn compute(
+    /// far — no uniforms of its own.
+    pub(crate) fn compute(
         &mut self,
         device: &wgpu::Device,
-        pass_layout: Option<&wgpu::BindGroupLayout>,
+        pass: &PassShape,
         variant: &ShaderVariant,
         entry: &str,
-        pass_shape: &[PassBinding],
-    ) -> &wgpu::ComputePipeline {
-        let key = (variant.key, pass_shape.to_vec());
-        if !self.compute.contains_key(&key) {
-            let watch = Stopwatch::start();
+    ) -> PipelineId {
+        let (id, missing) = self.id(PipelineKey {
+            variant: variant.key,
+            state: None,
+            pass: pass.key,
+            material: 0,
+            lines: false,
+        });
+        if missing {
             // Groups 0–2 absent, the pass group at `abi::GROUP_PASS` —
             // where the effect's shader declares it.
-            let groups: [Option<&wgpu::BindGroupLayout>; 4] = [None, None, None, pass_layout];
             let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: Some(&variant.label),
-                bind_group_layouts: &groups,
+                bind_group_layouts: &[None, None, None, pass.layout.as_ref()],
                 immediate_size: 0,
             });
-            let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                label: Some(&variant.label),
-                layout: Some(&layout),
-                module: &variant.module,
-                entry_point: Some(entry),
-                compilation_options: Default::default(),
-                cache: None,
+            self.queued.push(Job {
+                id,
+                label: variant.label.clone(),
+                layout,
+                module: variant.module.clone(),
+                kind: JobKind::Compute {
+                    entry: entry.to_string(),
+                },
             });
-            self.record_creation(watch.elapsed());
-            self.compute.insert(key.clone(), pipeline);
         }
-        &self.compute[&key]
+        id
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn create(
-        &mut self,
-        device: &wgpu::Device,
-        frame: &wgpu::BindGroupLayout,
-        material: &MaterialGroups<'_>,
-        pass_layout: Option<&wgpu::BindGroupLayout>,
-        variant: &ShaderVariant,
-        state: PassState,
-        targets: &[Option<wgpu::ColorTargetState>],
-        pass_shape: &[PassBinding],
-        vertex_entry: &str,
-        fragment_entry: Option<&str>,
-        vertex_buffers: bool,
-        lines: bool,
-    ) -> &wgpu::RenderPipeline {
-        let key = PipelineKey {
-            variant: variant.key,
-            state,
-            targets: targets
-                .iter()
-                .flatten()
-                .map(|target| (target.format, target.blend))
-                .collect(),
-            pass_group: pass_shape.to_vec(),
-            material_group: material.signature.to_string(),
-            lines,
+    /// Start creating what is queued, on worker threads where the platform
+    /// has them and in place where it has not.
+    pub(crate) fn start(&mut self, device: &wgpu::Device) {
+        if self.queued.is_empty() {
+            return;
+        }
+        // One batch at a time: a second is rare, and waits for the first.
+        self.finish_building(device);
+        let jobs = std::mem::take(&mut self.queued);
+        let threads = threads(device).min(jobs.len());
+        if threads < 2 {
+            for job in &jobs {
+                let watch = Stopwatch::start();
+                self.built[job.id] = Some(job.build(device));
+                self.record_creation(watch.elapsed());
+            }
+            return;
+        }
+        let jobs = Arc::new(jobs);
+        let results = work(device, &jobs, threads);
+        self.building = Some(Building {
+            jobs,
+            results,
+            done: 0,
+        });
+    }
+
+    fn take(&mut self, (id, built, time): (PipelineId, Built, Duration)) {
+        self.built[id] = Some(built);
+        self.created += 1;
+        self.creating += time;
+    }
+
+    /// Collect what the workers have finished. `(done, total)` of the batch,
+    /// or `None` when nothing is being created.
+    pub(crate) fn poll(&mut self, device: &wgpu::Device) -> Option<(usize, usize)> {
+        loop {
+            let building = self.building.as_mut()?;
+            match building.results.try_recv() {
+                Ok(result) => {
+                    building.done += 1;
+                    self.take(result);
+                }
+                Err(TryRecvError::Empty) => {
+                    return Some((building.done, building.jobs.len()));
+                }
+                Err(TryRecvError::Disconnected) => self.finish_building(device),
+            }
+        }
+    }
+
+    /// Wait for the workers, then create what they left.
+    fn finish_building(&mut self, device: &wgpu::Device) {
+        let Some(building) = self.building.take() else {
+            return;
         };
-        if !self.render.contains_key(&key) {
-            let watch = Stopwatch::start();
-            // Two statements rather than `entry().or_insert_with()`: the
-            // layout cache is also `&mut self`, and the borrow checker is
-            // right that it cannot be borrowed inside the closure.
-            let layout = self
-                .layout(
-                    device,
-                    frame,
-                    material,
-                    pass_layout,
-                    pass_shape,
-                    vertex_buffers,
-                )
-                .clone();
-            // One buffer per declared attribute, at the slot the
-            // interface numbered it — not a widened interleaved struct,
-            // so a mesh can serve a material that wants colours and one
-            // that does not without re-uploading its positions.
-            let attributes: Vec<[wgpu::VertexAttribute; 1]> = material
-                .vertex
-                .iter()
-                .filter_map(|attribute| {
-                    Some([wgpu::VertexAttribute {
-                        format: AttributeValues::format(attribute.ty)?,
-                        offset: 0,
-                        shader_location: attribute.location,
-                    }])
-                })
-                .collect();
-            let mut layouts: Vec<Option<wgpu::VertexBufferLayout>> = Vec::new();
-            if vertex_buffers {
-                layouts.push(Some(Vertex::LAYOUT));
-                for (attribute, entry) in material.vertex.iter().zip(&attributes) {
-                    layouts.push(Some(wgpu::VertexBufferLayout {
-                        array_stride: u64::from(attribute.ty.buffer_size().unwrap_or(4)),
-                        step_mode: wgpu::VertexStepMode::Vertex,
-                        attributes: entry,
-                    }));
+        let watch = Stopwatch::start();
+        while let Ok(result) = building.results.recv() {
+            self.take(result);
+        }
+        self.waiting += watch.elapsed();
+        for job in building.jobs.iter() {
+            if self.built[job.id].is_none() {
+                let watch = Stopwatch::start();
+                self.built[job.id] = Some(job.build(device));
+                self.record_creation(watch.elapsed());
+            }
+        }
+    }
+
+    /// Have every pipeline asked for so far.
+    pub(crate) fn finish(&mut self, device: &wgpu::Device) {
+        self.start(device);
+        self.finish_building(device);
+    }
+
+    /// The render pipeline `id`, after [`PipelineCache::finish`].
+    pub(crate) fn render(&self, id: PipelineId) -> &wgpu::RenderPipeline {
+        match &self.built[id] {
+            Some(Built::Render(pipeline)) => pipeline,
+            _ => unreachable!("a render pipeline asked for and finished"),
+        }
+    }
+
+    /// The compute pipeline `id`, after [`PipelineCache::finish`].
+    pub(crate) fn compute_pipeline(&self, id: PipelineId) -> &wgpu::ComputePipeline {
+        match &self.built[id] {
+            Some(Built::Compute(pipeline)) => pipeline,
+            _ => unreachable!("a compute pipeline asked for and finished"),
+        }
+    }
+}
+
+/// How many threads create pipelines. One on GL, whose context belongs to a
+/// thread at a time, and in a browser, which has none to give.
+fn threads(device: &wgpu::Device) -> usize {
+    if cfg!(target_arch = "wasm32") || device.adapter_info().backend == wgpu::Backend::Gl {
+        return 1;
+    }
+    std::thread::available_parallelism().map_or(1, usize::from)
+}
+
+/// Create `jobs` on `threads` threads, answering as each is done.
+#[cfg(not(target_arch = "wasm32"))]
+fn work(
+    device: &wgpu::Device,
+    jobs: &Arc<Vec<Job>>,
+    threads: usize,
+) -> Receiver<(PipelineId, Built, Duration)> {
+    let next = Arc::new(AtomicUsize::new(0));
+    let (sender, results) = mpsc::channel();
+    for _ in 0..threads {
+        let (jobs, next) = (Arc::clone(jobs), Arc::clone(&next));
+        let (device, sender) = (device.clone(), sender.clone());
+        std::thread::spawn(move || {
+            while let Some(job) = jobs.get(next.fetch_add(1, Ordering::Relaxed)) {
+                let watch = Stopwatch::start();
+                // Error scopes belong to a thread, so a pipeline the
+                // device refuses is left out here: the caller's thread
+                // creates it again, where the application hears of it.
+                let scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
+                let built = job.build(&device);
+                let refused = !matches!(ready(scope.pop()), Some(None));
+                if refused {
+                    continue;
+                }
+                if sender.send((job.id, built, watch.elapsed())).is_err() {
+                    return;
                 }
             }
-            let buffers: &[Option<wgpu::VertexBufferLayout>] = &layouts;
-            let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some(&variant.label),
-                layout: Some(&layout),
-                vertex: wgpu::VertexState {
-                    module: &variant.module,
-                    entry_point: Some(vertex_entry),
-                    buffers,
-                    compilation_options: Default::default(),
-                },
-                fragment: fragment_entry.map(|entry| wgpu::FragmentState {
-                    module: &variant.module,
-                    entry_point: Some(entry),
-                    targets,
-                    compilation_options: Default::default(),
-                }),
-                primitive: wgpu::PrimitiveState {
-                    cull_mode: state.cull_mode.map(WgpuType::to_wgpu),
-                    polygon_mode: match lines {
-                        true => wgpu::PolygonMode::Line,
-                        false => wgpu::PolygonMode::Fill,
-                    },
-                    ..Default::default()
-                },
-                depth_stencil: types::depth_stencil(state),
-                multisample: Default::default(),
-                multiview_mask: None,
-                cache: None,
-            });
-            self.record_creation(watch.elapsed());
-            self.render.insert(key.clone(), pipeline);
-        }
-        &self.render[&key]
+        });
     }
+    results
+}
+
+/// A device stays on its thread in a browser: every job is left to the caller.
+#[cfg(target_arch = "wasm32")]
+fn work(_: &wgpu::Device, _: &Arc<Vec<Job>>, _: usize) -> Receiver<(PipelineId, Built, Duration)> {
+    mpsc::channel().1
 }

@@ -24,6 +24,7 @@ use std::collections::HashMap;
 use wxsl_core::abi;
 use wxsl_core::node::{Value, ValueType};
 use wxsl_core::resources::MaterialInterface;
+use wxsl_core::wxsl::stable_hash;
 
 use crate::error::RenderError;
 use crate::material::Material;
@@ -242,7 +243,7 @@ impl MaterialBindings {
 /// a value, so changing a parameter cannot land in a different bucket.
 #[derive(Default)]
 pub struct BindingLayouts {
-    entries: HashMap<String, GroupLayouts>,
+    entries: HashMap<u64, GroupLayouts>,
 }
 
 /// The two layouts a material's interface implies. Either may be absent:
@@ -268,13 +269,23 @@ impl BindingLayouts {
         device: &wgpu::Device,
         interface: &MaterialInterface,
     ) -> &GroupLayouts {
-        self.entries
-            .entry(interface.signature())
-            .or_insert_with(|| GroupLayouts {
-                material: (!interface.material_group_is_empty())
-                    .then(|| material_layout(device, interface)),
-                user: interface.user.as_ref().map(|_| user_layout(device)),
-            })
+        let key = stable_hash(interface.signature().as_bytes());
+        self.layouts_keyed(device, interface, key)
+    }
+
+    /// The same, for a caller that has the signature's hash: a frame asks
+    /// once per draw.
+    pub(crate) fn layouts_keyed(
+        &mut self,
+        device: &wgpu::Device,
+        interface: &MaterialInterface,
+        key: u64,
+    ) -> &GroupLayouts {
+        self.entries.entry(key).or_insert_with(|| GroupLayouts {
+            material: (!interface.material_group_is_empty())
+                .then(|| material_layout(device, interface)),
+            user: interface.user.as_ref().map(|_| user_layout(device)),
+        })
     }
 
     /// How many distinct shapes have been seen.

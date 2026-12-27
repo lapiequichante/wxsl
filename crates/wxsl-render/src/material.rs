@@ -43,6 +43,7 @@ use wxsl_core::macros::MacroSet;
 use wxsl_core::node::NodeRegistry;
 use wxsl_core::resources::{BufferLayout, FieldLayout, MaterialInterface, VertexAttributeBinding};
 use wxsl_core::scene::Tags;
+use wxsl_core::wxsl::stable_hash;
 
 use crate::error::RenderError;
 
@@ -63,6 +64,8 @@ pub struct Material {
     /// per frame is an allocation for something that cannot change while
     /// the material exists.
     signature: String,
+    /// The hash of `signature`, which the per-draw lookups key on.
+    signature_key: u64,
     /// `interface().geometry.instance().signature()`, built once.
     ///
     /// Consulted per draw per pass — it is what the frame's instance
@@ -165,9 +168,11 @@ impl Material {
         resolved
             .check_feature_demands(&stages[0].macros)
             .map_err(named)?;
+        let signature = stages[0].interface.signature();
         Ok(Material {
             name: graph.name().to_string(),
-            signature: stages[0].interface.signature(),
+            signature_key: stable_hash(signature.as_bytes()),
+            signature,
             instance_signature: stages[0].interface.geometry.instance().signature(),
             variant_keys: stages.iter().map(GeneratedShader::variant_key).collect(),
             stages,
@@ -283,6 +288,11 @@ impl Material {
     /// what makes changing a parameter free.
     pub fn signature(&self) -> &str {
         &self.signature
+    }
+
+    /// The hash of [`Material::signature`].
+    pub(crate) fn signature_key(&self) -> u64 {
+        self.signature_key
     }
 
     /// The macro values this material was compiled with.

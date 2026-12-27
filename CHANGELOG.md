@@ -19,8 +19,22 @@ an entry.
 - `Renderer::compile_stats` answers a `CompileStats`: shader modules,
   distinct WGSL texts, WXSL module parses and native pipelines created, the
   time each step took, and how much of it the calling thread waited for.
+- **Compiling ahead.** `ShaderLibrary::record_compiled` and `compiled` keep
+  the WGSL a run compiles as a `CompiledShaders`, which reads and writes a
+  file; `ShaderLibrary::use_compiled` starts from it.
+- **Preparing a frame.** `Renderer::prepare_frame` starts creating what a
+  frame needs without drawing it, `Renderer::preparing` reports progress, and
+  `Renderer::drop_pipelines` forgets the pipelines but not the shaders.
 - `Modules::parse_count` and `ShaderLibrary::parse_count`: the WXSL module
   parses compiling against them has cost, readable without a device.
+
+### Changed
+
+- A frame creates the pipelines it lacks on several threads (one on GL and in
+  a browser), and does not bind again what the draw before had bound.
+- A geometry pass with nothing to draw nor clear, and a shadow pass whose tile
+  no light claimed, are no longer recorded.
+- The mips of sRGB textures are computed through tables, with the same result.
 
 ### Fixed
 

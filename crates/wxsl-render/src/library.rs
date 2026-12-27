@@ -15,10 +15,14 @@
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::fmt::Write as _;
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use wxsl_core::abi;
+use wxsl_core::macros::MacroSet;
+use wxsl_core::wxsl::stable_hash;
 
+use crate::compiled::CompiledShaders;
 use crate::error::RenderError;
 use crate::stats::WxslCounters;
 
@@ -28,6 +32,12 @@ pub struct ShaderLibrary {
     modules: BTreeMap<String, Cow<'static, str>>,
     /// Shared by clones: a background compile reads one.
     counters: Arc<WxslCounters>,
+    /// Hash of every module, taken once per edit.
+    fingerprint: OnceLock<u64>,
+    compiled: Arc<CompiledShaders>,
+    /// What compiling against this library or a clone of it made, once
+    /// asked to keep it.
+    recorded: Arc<Mutex<Option<CompiledShaders>>>,
 }
 
 impl ShaderLibrary {
@@ -42,6 +52,7 @@ impl ShaderLibrary {
         path: impl Into<String>,
         source: impl Into<Cow<'static, str>>,
     ) -> Option<Cow<'static, str>> {
+        self.fingerprint = OnceLock::new();
         self.modules.insert(path.into(), source.into())
     }
 
@@ -81,6 +92,70 @@ impl ShaderLibrary {
         self.modules
             .iter()
             .map(|(path, source)| (path.as_str(), source.as_ref()))
+    }
+
+    /// Take the WGSL of the shaders in `compiled` instead of compiling them.
+    /// One compiled from anything else than what this library and the
+    /// materials hold is ignored.
+    pub fn use_compiled(&mut self, compiled: CompiledShaders) {
+        self.compiled = Arc::new(compiled);
+    }
+
+    /// Keep what is compiled against this library, or a clone of it, from
+    /// here on.
+    pub fn record_compiled(&self) {
+        self.recorded().get_or_insert_default();
+    }
+
+    /// What was compiled since [`ShaderLibrary::record_compiled`].
+    pub fn compiled(&self) -> CompiledShaders {
+        self.recorded().clone().unwrap_or_default()
+    }
+
+    fn recorded(&self) -> MutexGuard<'_, Option<CompiledShaders>> {
+        self.recorded.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The WGSL of `root` with `extra` mounted and `macros` bound, from what
+    /// was compiled ahead or from `compile`.
+    pub(crate) fn wgsl(
+        &self,
+        extra: &[(&str, Cow<'_, str>)],
+        root: &str,
+        macros: &MacroSet,
+        compile: impl FnOnce() -> Result<String, RenderError>,
+    ) -> Result<String, RenderError> {
+        let recording = self.recorded().is_some();
+        if !recording && self.compiled.is_empty() {
+            return compile();
+        }
+        let mut inputs = format!("{}|{root}|{}", self.fingerprint(), macros.signature());
+        for (path, source) in extra {
+            let _ = write!(inputs, "|{path}|{}|{source}", source.len());
+        }
+        let key = stable_hash(inputs.as_bytes());
+        let ahead = self.compiled.get(key).map(str::to_string);
+        if ahead.is_some() {
+            self.counters.found_ahead();
+        }
+        let wgsl = ahead.map_or_else(compile, Ok)?;
+        if let Some(recorded) = self.recorded().as_mut() {
+            recorded.insert(key, wgsl.clone());
+        }
+        Ok(wgsl)
+    }
+
+    fn fingerprint(&self) -> u64 {
+        *self.fingerprint.get_or_init(|| {
+            let mut hash = stable_hash(env!("CARGO_PKG_VERSION").as_bytes());
+            for (path, source) in &self.modules {
+                for text in [path.as_str(), source] {
+                    hash =
+                        stable_hash(format!("{hash}|{}", stable_hash(text.as_bytes())).as_bytes());
+                }
+            }
+            hash
+        })
     }
 
     /// How many WXSL module parses compiling against this library, or a

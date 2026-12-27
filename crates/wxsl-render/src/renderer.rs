@@ -37,7 +37,7 @@ use std::sync::Arc;
 use wxsl_core::abi::{self, MaterialStage};
 use wxsl_core::lighting::LightingSet;
 use wxsl_core::node::Value;
-use wxsl_core::resources::BufferLayout;
+use wxsl_core::resources::{BufferLayout, VertexAttributeBinding};
 
 use crate::bindings::{BindingLayouts, MaterialBindings};
 use crate::draw::{DrawItem, DrawList};
@@ -47,9 +47,13 @@ use crate::error::RenderError;
 use crate::graph::{PassBinding, PassEncoder, RecordedPass, RenderGraph, ResourcePool, Schedule};
 use crate::library::ShaderLibrary;
 use crate::material::Material;
+use crate::mesh::Mesh;
 use crate::pass::ResourceId;
-use crate::pass::{DrawSource, LayerFilter, PassKind, PassView, Policy, SortOrder};
-use crate::pipeline::{MaterialGroups, PipelineCache, PipelineConfig, StockPipeline, TargetConfig};
+use crate::pass::{DrawSource, LayerFilter, Load, PassKind, PassView, Policy, SortOrder};
+use crate::pipeline::{
+    MaterialGroups, PassShape, PipelineCache, PipelineConfig, PipelineId, StockPipeline,
+    TargetConfig,
+};
 use crate::stats::{CompileStats, Stopwatch};
 use crate::swap::{PipelineSwap, Request, SwapProgress};
 use crate::timing::PassTimer;
@@ -1092,14 +1096,15 @@ impl Renderer {
     ///
     /// The interface layer's own pipelines are not counted.
     pub fn compile_stats(&self) -> CompileStats {
-        let (pipelines, pipeline_time) = self.pipelines.created();
+        let (pipelines, pipeline_time, waited) = self.pipelines.created();
         let compiled = self.variants.compiled();
         CompileStats {
             module_parses: self.library.counters().parses(),
+            compiled_ahead: self.library.counters().ahead(),
             wxsl_time: self.library.counters().time(),
             pipelines,
             pipeline_time,
-            blocking_time: compiled.blocking_time + pipeline_time,
+            blocking_time: compiled.blocking_time + waited,
             ..compiled
         }
     }
@@ -1196,6 +1201,50 @@ impl Renderer {
         Ok(())
     }
 
+    /// Start creating everything a frame of `draws` under `environment` needs,
+    /// without drawing it: the shaders now, the pipelines on worker threads.
+    /// Only the small environment BRDF table is left to the first render.
+    ///
+    /// Creating pipelines is most of what a first frame takes. Show something
+    /// else while [`Renderer::preparing`] answers, and the first
+    /// [`Renderer::render`] finds them ready; one that comes earlier waits
+    /// for those still being created. Where there are no threads (a browser,
+    /// GL) they are created before this returns.
+    pub fn prepare_frame(
+        &mut self,
+        device: &wgpu::Device,
+        environment: &Environment,
+        draws: &DrawList<'_>,
+    ) -> Result<(), RenderError> {
+        self.poll_swap(device)?;
+        let passes = self.graph.passes().len();
+        self.drawn = vec![0; passes];
+        self.triangles = vec![0; passes];
+        self.calls = vec![0; passes];
+        let kept = ShadowFrame::default();
+        let mut plan = self.compile_frame(device, environment, draws, &kept)?;
+        self.resolve_pipelines(device, draws, &vec![true; passes], &mut plan)?;
+        self.pipelines.start(device);
+        Ok(())
+    }
+
+    /// How far creating the pipelines of [`Renderer::prepare_frame`] has got,
+    /// or `None` once they are ready.
+    pub fn preparing(&mut self, device: &wgpu::Device) -> Option<SwapProgress> {
+        let (done, total) = self.pipelines.poll(device)?;
+        Some(SwapProgress { done, total })
+    }
+
+    /// Drop every pipeline, keeping the shaders: the next frame creates those
+    /// it needs again.
+    ///
+    /// For a page that has the browser compile ahead: it calls
+    /// [`Renderer::prepare_frame`] with the browser's own asynchronous calls
+    /// put in place of the blocking ones, and what that made is not usable.
+    pub fn drop_pipelines(&mut self) {
+        self.pipelines.clear();
+    }
+
     /// The WGSL `material` compiles to on this pipeline's display stage.
     ///
     /// This is the answer to "what did my graph actually become", which is
@@ -1267,23 +1316,11 @@ impl Renderer {
         // the same `PassBinding` a `pass.compute` would have produced, so
         // the pipeline cache keys it the same way.
         let format = wgpu::TextureFormat::Rgba16Float;
-        let shape = [PassBinding::StorageTexture {
+        let bindings = vec![PassBinding::StorageTexture {
             format,
             view_dimension: wgpu::TextureViewDimension::D2,
         }];
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("wxsl environment bake"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::COMPUTE,
-                ty: wgpu::BindingType::StorageTexture {
-                    access: wgpu::StorageTextureAccess::WriteOnly,
-                    format,
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                },
-                count: None,
-            }],
-        });
+        let layout = self.pool.bind_layout(device, &bindings);
         let view = self.bindings.environment_lut_view();
         let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("wxsl environment bake"),
@@ -1298,14 +1335,14 @@ impl Renderer {
             label: Some("wxsl environment bake"),
         });
         {
-            let pipeline = self
-                .pipelines
-                .compute(device, Some(&layout), &variant, entry, &shape);
+            let shape = PassShape::new(Vec::new(), bindings, Some(layout));
+            let pipeline = self.pipelines.compute(device, &shape, &variant, entry);
+            self.pipelines.finish(device);
             let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
                 label: Some("wxsl environment bake"),
                 timestamp_writes: None,
             });
-            pass.set_pipeline(pipeline);
+            pass.set_pipeline(self.pipelines.compute_pipeline(pipeline));
             pass.set_bind_group(abi::GROUP_PASS, &group, &[]);
             pass.dispatch_workgroups(workgroups[0], workgroups[1], workgroups[2]);
         }
@@ -1468,7 +1505,7 @@ impl Renderer {
         if kept.keeps_any() && self.shadow_clear.is_none() {
             self.shadow_clear = Some(self.shadow_clear_pipeline(device)?);
         }
-        let plan = self.compile_frame(device, request.environment, request.draws, &kept)?;
+        let mut plan = self.compile_frame(device, request.environment, request.draws, &kept)?;
 
         // One row per draw, in every shape the frame's materials asked
         // for — and the place a draw that forgot a declared per-instance
@@ -1581,10 +1618,15 @@ impl Renderer {
         let generation = self.pool.generation();
         let size = (self.config.target.width, self.config.target.height);
         let mut run = vec![false; self.graph.passes().len()];
+        let claimed = request.environment.shadow_tiles().len();
         for (index, pass) in self.graph.passes().iter().enumerate() {
-            // A kept tile's pass is left out, its last drawing kept.
+            // A kept tile's pass is left out, its last drawing kept; so is
+            // that of a tile no light claimed, which nothing samples, unless
+            // it clears the atlas for the others. A tiler would load and
+            // store the whole atlas for each.
             if let PassView::Shadow { tile } = pass.view {
-                if kept.keeps(tile as usize) {
+                let clears = pass.depth.is_some_and(|depth| depth.clear.is_some());
+                if kept.keeps(tile as usize) || (tile as usize >= claimed && !clears) {
                     continue;
                 }
             }
@@ -1601,8 +1643,23 @@ impl Renderer {
                 run[index] = true;
                 self.runs[index] += 1;
                 self.last_run[index] = (generation, size);
+                // One that selected no draw and clears nothing has nothing to
+                // record; it did run, as far as its policy goes.
+                let empty = matches!(
+                    pass.kind,
+                    PassKind::Geometry {
+                        source: DrawSource::Scene(_),
+                        ..
+                    }
+                ) && plan.geometry.get(&index).is_none_or(Vec::is_empty);
+                let clears = pass.depth.is_some_and(|depth| depth.clear.is_some())
+                    || pass.color.iter().any(|color| color.load != Load::Load);
+                run[index] = !empty || clears;
             }
         }
+
+        self.resolve_pipelines(device, request.draws, &run, &mut plan)?;
+        self.pipelines.finish(device);
 
         // The host-owned imports, resolved against the current pass list
         // before the field borrows below: a label nothing declares is an
@@ -1626,7 +1683,6 @@ impl Renderer {
         // beside them, by label, for the graph's pass groups.
         let Renderer {
             bindings,
-            layouts,
             pipelines,
             pool,
             graph,
@@ -1637,7 +1693,6 @@ impl Renderer {
         } = self;
         let pass_params = &self.pass_params;
         let profile = self.config.profile;
-        let wireframe = self.wireframe;
 
         // A pass drawing *into* the shadow maps must not also have them
         // bound, so which of the two frame groups it gets is decided from
@@ -1648,7 +1703,6 @@ impl Renderer {
         // its clear becomes a load, and each claimed tile drawn clears its
         // own rect first.
         let shadow_clear = self.shadow_clear.as_ref().filter(|_| kept.keeps_any());
-        let claimed = request.environment.shadow_tiles().len();
         let passes = graph.passes();
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("wxsl frame"),
@@ -1699,9 +1753,7 @@ impl Renderer {
                     matches!(pass.desc.view, PassView::Shadow { tile } if (tile as usize) < claimed)
                 });
                 record_pass(
-                    device,
                     bindings,
-                    layouts,
                     pipelines,
                     effects,
                     profile,
@@ -1709,7 +1761,6 @@ impl Renderer {
                     request.draws,
                     pass,
                     shadows,
-                    wireframe,
                     clear_tile,
                     encoder,
                 )
@@ -1791,11 +1842,9 @@ impl Renderer {
             match &pass.kind {
                 PassKind::Geometry { source, stage } => {
                     // A shadow pass built for a tile no light claimed this
-                    // frame draws nothing at all. Its tile is still
-                    // cleared to the far plane, which reads as "lit" —
-                    // the same answer as an empty shadow map, for the cost
-                    // of a clear rather than of a pass list rebuilt every
-                    // time the application moves a light.
+                    // frame draws nothing at all, and mostly does not run:
+                    // the pass list is not rebuilt every time the
+                    // application moves a light.
                     // A kept static tile draws nothing either,
                     // and is not even cleared.
                     let mut casters = None;
@@ -2024,6 +2073,122 @@ impl Renderer {
         }
         Ok(plan)
     }
+
+    /// Name the pipeline of every call the passes in `run` issue, queueing
+    /// those that do not exist: all of a frame's are known before one is
+    /// created, so they can be created together.
+    fn resolve_pipelines(
+        &mut self,
+        device: &wgpu::Device,
+        draws: &DrawList<'_>,
+        run: &[bool],
+        plan: &mut FramePlan,
+    ) -> Result<(), RenderError> {
+        for (index, pass) in self.graph.passes().iter().enumerate() {
+            if !run[index] {
+                continue;
+            }
+            let params = self.pass_params.get(&pass.label);
+            let kinds = self
+                .graph
+                .pass_binding_kinds(pass, params.map(|block| block.layout.size()));
+            let layout = (!kinds.is_empty()).then(|| self.pool.bind_layout(device, &kinds));
+            let shape = PassShape::new(self.graph.pass_targets(pass)?, kinds, layout);
+            match &pass.kind {
+                PassKind::Geometry { stage, .. } => {
+                    // Every camera pass alike, so a prepass's depth matches
+                    // the lines the forward pass draws; shadows stay filled.
+                    let lines = self.wireframe && pass.view == PassView::Camera;
+                    let runs = plan.geometry.get(&index).map_or(&[][..], Vec::as_slice);
+                    let mut calls = Vec::with_capacity(runs.len());
+                    for (run, variant) in runs {
+                        let material = draws.items()[run.start as usize].material;
+                        let groups = self.layouts.layouts_keyed(
+                            device,
+                            material.interface(),
+                            material.signature_key(),
+                        );
+                        // Once per side the material draws in this pass, with
+                        // the state for that side: one call for nearly every
+                        // draw, two for a double-sided one that blends.
+                        for state in pass.state.sides(material.double_sided()) {
+                            let pipeline = self.pipelines.geometry(
+                                device,
+                                self.bindings.layout(),
+                                &MaterialGroups {
+                                    vertex: material.vertex_attributes(),
+                                    material: groups.material.as_ref(),
+                                    user: groups.user.as_ref(),
+                                    signature: material.signature(),
+                                },
+                                material.signature_key(),
+                                &shape,
+                                variant,
+                                material.shader(*stage).fragment_entry.as_deref(),
+                                state,
+                                lines,
+                            );
+                            calls.push(Call {
+                                run: run.clone(),
+                                pipeline,
+                                material: groups.material.is_some(),
+                                user: groups.user.is_some(),
+                            });
+                        }
+                    }
+                    plan.calls.insert(index, calls);
+                }
+                PassKind::Screen { effect } => {
+                    // The entry points are the effect's, not the ABI's: the
+                    // pipeline is built from whichever module it mounted.
+                    let unknown = || RenderError::UnknownEffect {
+                        effect: effect.clone(),
+                    };
+                    let known = self
+                        .effects
+                        .get_on(self.config.profile, effect)
+                        .ok_or_else(unknown)?;
+                    let (EffectKind::Screen {
+                        vertex_entry,
+                        fragment_entry,
+                    }
+                    | EffectKind::Sprites {
+                        vertex_entry,
+                        fragment_entry,
+                        ..
+                    }) = known.kind
+                    else {
+                        return Err(unknown());
+                    };
+                    let variant = plan.screen.get(&index).ok_or_else(unknown)?;
+                    let pipeline = self.pipelines.screen(
+                        device,
+                        self.bindings.screen_layout(),
+                        &shape,
+                        variant,
+                        vertex_entry,
+                        fragment_entry,
+                        pass.state,
+                    );
+                    plan.pipelines.insert(index, pipeline);
+                }
+                PassKind::Compute { effect } => {
+                    let unknown = || RenderError::UnknownEffect {
+                        effect: effect.clone(),
+                    };
+                    let (known, variant) = plan.compute.get(&index).ok_or_else(unknown)?;
+                    let EffectKind::Compute { entry, .. } = known.kind else {
+                        return Err(unknown());
+                    };
+                    // No frame group: a compute effect declares only
+                    // `@group(3)`, and the pipeline layout says so.
+                    let pipeline = self.pipelines.compute(device, &shape, variant, entry);
+                    plan.pipelines.insert(index, pipeline);
+                }
+            }
+        }
+        Ok(())
+    }
 }
 
 /// Instance rows drawn by one call, and the variant they are drawn with.
@@ -2040,6 +2205,21 @@ struct FramePlan {
     /// Per compute pass: its effect and shader — the effect carries the
     /// entry point and workgroup count the dispatch needs.
     compute: HashMap<usize, (Effect, Arc<ShaderVariant>)>,
+    /// Per geometry pass that runs: what `geometry` becomes once each run's
+    /// pipelines are known.
+    calls: HashMap<usize, Vec<Call>>,
+    /// Per screen or compute pass that runs: its pipeline.
+    pipelines: HashMap<usize, PipelineId>,
+}
+
+/// One draw call: a run on one of the sides its material draws.
+struct Call {
+    run: Range<u32>,
+    pipeline: PipelineId,
+    /// Whether the material has a group of its own, and one the application
+    /// fills.
+    material: bool,
+    user: bool,
 }
 
 /// Whether `next` can be drawn as one more instance of `first`'s call: the
@@ -2059,149 +2239,153 @@ fn same_draw(first: &DrawItem<'_>, next: &DrawItem<'_>) -> bool {
         && same(first.user, next.user)
 }
 
+/// One draw, with everything bound for it.
+struct Draw<'a> {
+    pipeline: &'a wgpu::RenderPipeline,
+    frame: &'a wgpu::BindGroup,
+    material: Option<&'a wgpu::BindGroup>,
+    user: Option<&'a wgpu::BindGroup>,
+    mesh: &'a Mesh,
+    attributes: &'a [VertexAttributeBinding],
+    instances: Range<u32>,
+}
+
+/// Issue `draws`, binding only what differs from the draw before; `issue`
+/// makes the call itself.
+fn encode(
+    render: &mut wgpu::RenderPass<'_>,
+    view: u32,
+    pass_group: Option<&wgpu::BindGroup>,
+    draws: &[Draw<'_>],
+    issue: impl Fn(&mut wgpu::RenderPass<'_>, &Draw<'_>),
+) {
+    fn changed<T>(last: Option<&T>, next: &T) -> bool {
+        last.is_none_or(|last| !std::ptr::eq(last, next))
+    }
+    if draws.is_empty() {
+        return;
+    }
+    if let Some(group) = pass_group {
+        render.set_bind_group(abi::GROUP_PASS, group, &[]);
+    }
+    let mut last: Option<&Draw<'_>> = None;
+    let (mut material, mut user) = (None, None);
+    for draw in draws {
+        if changed(last.map(|last| last.pipeline), draw.pipeline) {
+            render.set_pipeline(draw.pipeline);
+        }
+        if changed(last.map(|last| last.frame), draw.frame) {
+            render.set_bind_group(abi::GROUP_FRAME, draw.frame, &[view]);
+        }
+        for (slot, group, bound) in [
+            (abi::GROUP_MATERIAL, draw.material, &mut material),
+            (abi::GROUP_USER, draw.user, &mut user),
+        ] {
+            if let Some(group) = group {
+                if changed(*bound, group) {
+                    render.set_bind_group(slot, group, &[]);
+                    *bound = Some(group);
+                }
+            }
+        }
+        if changed(last.map(|last| last.mesh), draw.mesh)
+            || last.is_some_and(|last| !std::ptr::eq(last.attributes, draw.attributes))
+        {
+            draw.mesh.bind(render);
+            draw.mesh.bind_attributes(render, draw.attributes);
+        }
+        issue(render, draw);
+        last = Some(draw);
+    }
+}
+
 /// Issue one pass's work into the encoder the graph opened.
 #[allow(clippy::too_many_arguments)]
 fn record_pass(
-    device: &wgpu::Device,
     bindings: &FrameBindings,
-    layouts: &mut BindingLayouts,
-    pipelines: &mut PipelineCache,
+    pipelines: &PipelineCache,
     effects: &EffectRegistry,
     profile: crate::Profile,
     plan: &FramePlan,
     draws: &DrawList<'_>,
     pass: &RecordedPass<'_>,
     shadows: ShadowMaps,
-    wireframe: bool,
     clear_tile: Option<&wgpu::RenderPipeline>,
     encoder: PassEncoder<'_, '_>,
 ) -> Result<(), RenderError> {
     let index = pass.index;
     match (&pass.desc.kind, encoder) {
-        (PassKind::Geometry { source, stage }, PassEncoder::Render(render)) => {
+        (PassKind::Geometry { source, .. }, PassEncoder::Render(render)) => {
             // The far plane over this tile, before its casters, on a frame
             // whose atlas was loaded rather than cleared.
             if let Some(pipeline) = clear_tile {
                 render.set_pipeline(pipeline);
                 render.draw(0..3, 0..1);
             }
-            let Some(entries) = plan.geometry.get(&index) else {
+            let Some(calls) = plan.calls.get(&index) else {
                 return Ok(());
             };
-            // Every camera pass alike, so a prepass's depth matches the
-            // lines the forward pass draws; shadows stay filled.
-            pipelines.set_lines(wireframe && pass.desc.view == PassView::Camera);
             // Which point of view this pass renders from, as the dynamic
-            // offset of the frame group's camera binding. Zero for
-            // everything but a shadow pass, so the mechanism is invisible
-            // to a pipeline that has none.
-            let view = &[bindings.view_offset(pass.desc.view)];
+            // offset of the frame group's camera binding.
+            let view = bindings.view_offset(pass.desc.view);
             let environment = pass.desc.environment;
-            render.set_bind_group(
-                abi::GROUP_FRAME,
-                bindings.bind_group_in(shadows, environment),
-                view,
-            );
-            if let Some(group) = pass.pass_bind_group.as_ref() {
-                render.set_bind_group(abi::GROUP_PASS, group, &[]);
+            let mut recorded = Vec::with_capacity(calls.len());
+            for call in calls {
+                let item = &draws.items()[call.run.start as usize];
+                let missing = |group| RenderError::MissingDrawBindings {
+                    material: item.material.name.clone(),
+                    group,
+                };
+                // Groups 1 and 2 are the material's — one it fills and one it
+                // only describes — and both are per draw, because the
+                // resources behind them are the application's.
+                recorded.push(Draw {
+                    pipeline: pipelines.render(call.pipeline),
+                    frame: bindings.instance_group_in(
+                        item.material.instance_signature(),
+                        shadows,
+                        environment,
+                    ),
+                    material: match call.material {
+                        true => Some(
+                            item.bindings
+                                .and_then(MaterialBindings::bind_group)
+                                .ok_or_else(|| missing("material"))?,
+                        ),
+                        false => None,
+                    },
+                    user: match call.user {
+                        true => Some(item.user.ok_or_else(|| missing("user"))?),
+                        false => None,
+                    },
+                    mesh: item.mesh,
+                    attributes: item.material.vertex_attributes(),
+                    instances: call.run.clone(),
+                });
             }
-            // Group 0 is bound once above and rebound only when the
-            // instance row *shape* changes, which for a frame whose
-            // materials declare the same per-instance attributes — the
-            // usual frame, and every frame with none — is never.
-            let mut bound_shape: Option<&str> = None;
-            for (run, variant) in entries {
-                let item = &draws.items()[run.start as usize];
-                let shape = item.material.instance_signature();
-                if bound_shape != Some(shape) {
-                    render.set_bind_group(
-                        abi::GROUP_FRAME,
-                        bindings.instance_group_in(shape, shadows, environment),
-                        view,
-                    );
-                    bound_shape = Some(shape);
-                }
-                let groups = layouts.layouts(device, item.material.interface());
-                // Once per side the material draws in this pass, with the
-                // state for that side: one call for nearly
-                // every draw, two for a double-sided one that blends.
-                for state in pass.desc.state.sides(item.material.double_sided()) {
-                    let pipeline = pipelines.geometry(
-                        device,
-                        bindings.layout(),
-                        &MaterialGroups {
-                            vertex: item.material.vertex_attributes(),
-                            material: groups.material.as_ref(),
-                            user: groups.user.as_ref(),
-                            signature: item.material.signature(),
-                        },
-                        pass.pass_layout.as_ref(),
-                        variant,
-                        item.material.shader(*stage).fragment_entry.as_deref(),
-                        state,
-                        &pass.color_formats,
-                        &pass.pass_bindings,
-                    );
-                    render.set_pipeline(pipeline);
-                    // Groups 1 and 2 are the material's — one it fills and one
-                    // it only describes — and both are per draw, because the
-                    // resources behind them are the application's.
-                    if groups.material.is_some() {
-                        let group = item
-                            .bindings
-                            .and_then(MaterialBindings::bind_group)
-                            .ok_or_else(|| RenderError::MissingDrawBindings {
-                                material: item.material.name.clone(),
-                                group: "material",
-                            })?;
-                        render.set_bind_group(abi::GROUP_MATERIAL, group, &[]);
-                    }
-                    if groups.user.is_some() {
-                        let group = item.user.ok_or_else(|| RenderError::MissingDrawBindings {
-                            material: item.material.name.clone(),
-                            group: "user",
-                        })?;
-                        render.set_bind_group(abi::GROUP_USER, group, &[]);
-                    }
-                    item.mesh
-                        .bind_attributes(render, item.material.vertex_attributes());
-                    match source {
-                        DrawSource::Scene(_) => {
-                            item.mesh.draw_instances(render, run.clone());
+            let group = pass.pass_bind_group.as_ref();
+            match source {
+                DrawSource::Scene(_) => encode(render, view, group, &recorded, |render, draw| {
+                    render.draw_indexed(0..draw.mesh.index_count(), 0, draw.instances.clone());
+                }),
+                DrawSource::Indirect { offset, count, .. } => {
+                    let buffer = pass
+                        .indirect_buffer
+                        .as_ref()
+                        .expect("record resolved the indirect buffer");
+                    encode(render, view, group, &recorded, |render, _| {
+                        // One call per record rather than
+                        // `multi_draw_indexed_indirect`, which is a native
+                        // extension: the point here is that the draw path is
+                        // the same, not that it is already optimal.
+                        for record in 0..u64::from(*count) {
+                            render.draw_indexed_indirect(buffer, offset + record * 20);
                         }
-                        DrawSource::Indirect {
-                            buffer: _,
-                            offset,
-                            count,
-                            ..
-                        } => {
-                            // One call per record rather than
-                            // `multi_draw_indexed_indirect`, which is a native
-                            // extension: the point here is that the draw path
-                            // is the same, not that it is already optimal.
-                            item.mesh.bind(render);
-                            for record in 0..u64::from(*count) {
-                                render.draw_indexed_indirect(
-                                    pass.indirect_buffer
-                                        .as_ref()
-                                        .expect("record resolved the indirect buffer"),
-                                    offset + record * 20,
-                                );
-                            }
-                        }
-                    }
+                    });
                 }
             }
         }
         (PassKind::Screen { effect }, PassEncoder::Render(render)) => {
-            let variant = plan
-                .screen
-                .get(&index)
-                .ok_or_else(|| RenderError::UnknownEffect {
-                    effect: effect.clone(),
-                })?;
-            // The entry points are the effect's, not the ABI's: the
-            // pipeline is built from whichever module the effect mounted.
             let known =
                 effects
                     .get_on(profile, effect)
@@ -2210,35 +2394,15 @@ fn record_pass(
                     })?;
             // A fullscreen triangle, from the vertex index, or the
             // sprites' budget.
-            let (vertex_entry, fragment_entry, vertices, instances) = match known.kind {
-                EffectKind::Screen {
-                    vertex_entry,
-                    fragment_entry,
-                } => (vertex_entry, fragment_entry, 3, 1),
+            let (vertices, instances) = match known.kind {
                 EffectKind::Sprites {
-                    vertex_entry,
-                    fragment_entry,
                     vertices,
                     instances,
-                } => (vertex_entry, fragment_entry, vertices, instances),
-                EffectKind::Compute { .. } => {
-                    return Err(RenderError::UnknownEffect {
-                        effect: effect.clone(),
-                    })
-                }
+                    ..
+                } => (vertices, instances),
+                _ => (3, 1),
             };
-            let pipeline = pipelines.screen(
-                device,
-                bindings.screen_layout(),
-                pass.pass_layout.as_ref(),
-                variant,
-                vertex_entry,
-                fragment_entry,
-                pass.desc.state,
-                &pass.color_formats,
-                &pass.pass_bindings,
-            );
-            render.set_pipeline(pipeline);
+            render.set_pipeline(pipelines.render(plan.pipelines[&index]));
             render.set_bind_group(
                 abi::GROUP_FRAME,
                 bindings.screen_group(shadows, pass.desc.environment),
@@ -2250,27 +2414,14 @@ fn record_pass(
             render.draw(0..vertices, 0..instances);
         }
         (PassKind::Compute { effect }, PassEncoder::Compute(compute)) => {
-            let (known, variant) =
-                plan.compute
-                    .get(&index)
-                    .ok_or_else(|| RenderError::UnknownEffect {
-                        effect: effect.clone(),
-                    })?;
-            let EffectKind::Compute { entry, workgroups } = known.kind else {
-                return Err(RenderError::UnknownEffect {
-                    effect: effect.clone(),
-                });
+            let unknown = || RenderError::UnknownEffect {
+                effect: effect.clone(),
             };
-            // No frame group: a compute effect declares only `@group(3)`,
-            // and the pipeline layout was built to say so.
-            let pipeline = pipelines.compute(
-                device,
-                pass.pass_layout.as_ref(),
-                variant,
-                entry,
-                &pass.pass_bindings,
-            );
-            compute.set_pipeline(pipeline);
+            let (known, _) = plan.compute.get(&index).ok_or_else(unknown)?;
+            let EffectKind::Compute { workgroups, .. } = known.kind else {
+                return Err(unknown());
+            };
+            compute.set_pipeline(pipelines.compute_pipeline(plan.pipelines[&index]));
             if let Some(group) = pass.pass_bind_group.as_ref() {
                 compute.set_bind_group(abi::GROUP_PASS, group, &[]);
             }

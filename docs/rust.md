@@ -19,8 +19,9 @@ In the order a program meets them:
 | `Graph` | `wxsl::core` | A material, screen effect or pipeline, as nodes and edges. Loads from the JSON node format. |
 | `NodeRegistry` | `wxsl::core` | The node vocabulary. `wxsl::stdlib::registry()` is the shipped one. |
 | `ShaderLibrary` | `wxsl::render` | The WXSL modules the renderer compiles against. `wxsl::stdlib_library()` is the shipped one. |
+| `CompiledShaders` | `wxsl::render` | WGSL compiled in an earlier run, as a file. Record it with `ShaderLibrary::record_compiled`, ship it, and give it back with `ShaderLibrary::use_compiled`: what still matches is not compiled again. |
 | `Material` | `wxsl::render` | A graph compiled for the renderer, plus its `MaterialConfig`. |
-| `Renderer` | `wxsl::render` | Owns the pass list, pipelines and variant cache, and renders a frame. |
+| `Renderer` | `wxsl::render` | Owns the pass list, pipelines and variant cache, and renders a frame. `prepare_frame` creates what a first frame needs in the background. |
 | `StockPipeline` | `wxsl::render` | The shipped forward and deferred pipelines. Use `Renderer::set_pipeline`, or `request_pipeline` to swap without a hitch. |
 | `compile_pipeline` | `wxsl::render` | A pipeline document compiled to a `RenderGraph`, which you install with `Renderer::set_graph`. |
 | `Effect` | `wxsl::render` | A declared screen or compute pass. Register more with `Renderer::add_effect`. |

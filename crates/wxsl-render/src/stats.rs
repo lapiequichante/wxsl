@@ -23,15 +23,18 @@ pub struct CompileStats {
     pub wgsl_bytes: u64,
     /// WXSL modules parsed, each time one was.
     pub module_parses: u64,
+    /// Shaders whose WGSL was compiled ahead ([`crate::CompiledShaders`]).
+    pub compiled_ahead: u64,
     /// Native pipelines created.
     pub pipelines: u64,
     /// Time from WXSL to WGSL, on whichever thread it ran.
     pub wxsl_time: Duration,
     /// Time creating shader modules.
     pub module_time: Duration,
-    /// Time creating native pipelines.
+    /// Time creating native pipelines, summed over the threads that did.
     pub pipeline_time: Duration,
-    /// The part of those times spent on the thread that called the renderer.
+    /// The part of those times the thread that called the renderer worked or
+    /// waited.
     pub blocking_time: Duration,
 }
 
@@ -39,6 +42,7 @@ pub struct CompileStats {
 #[derive(Debug, Default)]
 pub(crate) struct WxslCounters {
     parses: AtomicU64,
+    ahead: AtomicU64,
     nanos: AtomicU64,
 }
 
@@ -47,6 +51,14 @@ impl WxslCounters {
         self.parses.fetch_add(parses, Ordering::Relaxed);
         self.nanos
             .fetch_add(time.as_nanos() as u64, Ordering::Relaxed);
+    }
+
+    pub(crate) fn found_ahead(&self) {
+        self.ahead.fetch_add(1, Ordering::Relaxed);
+    }
+
+    pub(crate) fn ahead(&self) -> u64 {
+        self.ahead.load(Ordering::Relaxed)
     }
 
     pub(crate) fn parses(&self) -> u64 {

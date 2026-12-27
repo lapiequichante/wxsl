@@ -875,30 +875,60 @@ fn sampler_descriptor<'a>(label: &'a str, sampler: &SamplerEntry) -> wgpu::Sampl
     }
 }
 
+/// sRGB bytes to linear light and back through tables: a `powf` per texel is
+/// most of what loading a scene takes in a browser. Both directions give
+/// exactly what the transfer function does.
+struct Srgb {
+    linear: [f32; 256],
+    /// The linear value from which each byte rounds up to the next.
+    next: [f32; 255],
+    /// The byte the start of each bucket of `0..=1` encodes to.
+    start: Vec<u8>,
+}
+
+impl Srgb {
+    const BUCKETS: usize = 4096;
+
+    fn new() -> Self {
+        let decode = |value: f32| {
+            if value <= 0.04045 {
+                value / 12.92
+            } else {
+                ((value + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        let next: [f32; 255] = std::array::from_fn(|byte| decode((byte as f32 + 0.5) / 255.0));
+        Srgb {
+            linear: std::array::from_fn(|byte| decode(byte as f32 / 255.0)),
+            start: (0..=Self::BUCKETS)
+                .map(|bucket| {
+                    let value = bucket as f32 / Self::BUCKETS as f32;
+                    next.partition_point(|&next| next <= value) as u8
+                })
+                .collect(),
+            next,
+        }
+    }
+
+    fn encode(&self, value: f32) -> u8 {
+        let value = value.clamp(0.0, 1.0);
+        let mut byte = self.start[(value * Self::BUCKETS as f32) as usize];
+        while self
+            .next
+            .get(byte as usize)
+            .is_some_and(|&next| next <= value)
+        {
+            byte += 1;
+        }
+        byte
+    }
+}
+
 /// Every mip level of `image`, the full-size one first, each a 2×2 box
 /// filter of the one above. An sRGB image is averaged in linear light, so a
 /// distant checker greys to its true mean rather than too dark.
 fn mip_chain(image: &Decoded, srgb: bool) -> Vec<Decoded> {
-    let to_linear = |byte: u8| {
-        let value = byte as f32 / 255.0;
-        if !srgb {
-            value
-        } else if value <= 0.04045 {
-            value / 12.92
-        } else {
-            ((value + 0.055) / 1.055).powf(2.4)
-        }
-    };
-    let from_linear = |value: f32| {
-        let encoded = if !srgb {
-            value
-        } else if value <= 0.0031308 {
-            value * 12.92
-        } else {
-            1.055 * value.powf(1.0 / 2.4) - 0.055
-        };
-        (encoded.clamp(0.0, 1.0) * 255.0).round() as u8
-    };
+    let table = srgb.then(Srgb::new);
 
     let mut levels = vec![Decoded {
         width: image.width.max(1),
@@ -923,23 +953,14 @@ fn mip_chain(image: &Decoded, srgb: bool) -> Vec<Decoded> {
                 };
                 let corners = [texel(0, 0), texel(1, 0), texel(0, 1), texel(1, 1)];
                 for channel in 0..4 {
-                    let sum: f32 = corners
-                        .iter()
-                        .map(|&at| above.pixels[at + channel])
-                        // Alpha is linear in either colour space.
-                        .map(|byte| {
-                            if channel == 3 {
-                                byte as f32 / 255.0
-                            } else {
-                                to_linear(byte)
-                            }
-                        })
-                        .sum();
-                    let mean = sum / 4.0;
-                    pixels.push(if channel == 3 {
-                        (mean.clamp(0.0, 1.0) * 255.0).round() as u8
-                    } else {
-                        from_linear(mean)
+                    let bytes = corners.map(|at| above.pixels[at + channel]);
+                    // Alpha is linear in either colour space.
+                    pixels.push(match &table {
+                        Some(table) if channel < 3 => {
+                            let sum: f32 = bytes.iter().map(|&b| table.linear[b as usize]).sum();
+                            table.encode(sum / 4.0)
+                        }
+                        _ => ((bytes.iter().map(|&b| u32::from(b)).sum::<u32>() + 2) / 4) as u8,
                     });
                 }
             }
@@ -1150,6 +1171,30 @@ impl From<RenderError> for LoadError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_srgb_table_encodes_as_the_transfer_function_does() {
+        let table = Srgb::new();
+        for step in 0..=1_000_000u32 {
+            let value = step as f32 / 1e6;
+            let encoded = if value <= 0.0031308 {
+                value * 12.92
+            } else {
+                1.055 * value.powf(1.0 / 2.4) - 0.055
+            };
+            // At a rounding boundary the two may fall on either side.
+            if ((encoded * 255.0).fract() - 0.5).abs() > 1e-3 {
+                assert_eq!(
+                    table.encode(value),
+                    (encoded * 255.0).round() as u8,
+                    "{value}"
+                );
+            }
+        }
+        for byte in 0..=255u8 {
+            assert_eq!(table.encode(table.linear[byte as usize]), byte);
+        }
+    }
 
     #[test]
     fn a_mip_chain_reaches_one_texel_and_averages_srgb_in_linear_light() {

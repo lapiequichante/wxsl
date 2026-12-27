@@ -68,6 +68,7 @@
 #![warn(missing_docs)]
 
 pub mod bindings;
+mod compiled;
 pub mod draw;
 pub mod environment;
 pub mod error;
@@ -104,6 +105,7 @@ pub use glam;
 pub use wgpu;
 
 pub use bindings::MaterialBindings;
+pub use compiled::CompiledShaders;
 pub use draw::{DrawItem, DrawList, InstanceAttributes};
 pub use effect::{
     Downlevel, Effect, EffectInput, EffectInputKind, EffectKind, EffectOutput, EffectOutputShape,

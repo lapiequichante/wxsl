@@ -400,7 +400,7 @@ pub fn wxsl_editor::Editor::set_msdf_backend(&mut self, &wgpu::api::device::Devi
 pub fn wxsl_editor::Editor::sync(&mut self, &wgpu::api::device::Device, &wgpu::api::queue::Queue)
 pub fn wxsl_editor::Editor::theme(&self) -> wxsl_editor::Theme
 pub fn wxsl_editor::Editor::watch_shaders(&mut self, impl core::convert::AsRef<std::path::Path>) -> usize
-impl core::marker::Freeze for wxsl_editor::Editor
+impl !core::marker::Freeze for wxsl_editor::Editor
 impl core::marker::Send for wxsl_editor::Editor
 impl !core::marker::Sync for wxsl_editor::Editor
 impl core::marker::Unpin for wxsl_editor::Editor
@@ -418,7 +418,7 @@ pub wxsl_editor::EditorConfig::scale: f32
 pub wxsl_editor::EditorConfig::ui_font: alloc::vec::Vec<u8>
 impl wxsl_editor::EditorConfig
 pub fn wxsl_editor::EditorConfig::new(wxsl_render::library::ShaderLibrary, wxsl_core::node::NodeRegistry, wxsl_core::graph::Graph, alloc::vec::Vec<u8>, alloc::vec::Vec<u8>) -> Self
-impl core::marker::Freeze for wxsl_editor::EditorConfig
+impl !core::marker::Freeze for wxsl_editor::EditorConfig
 impl core::marker::Send for wxsl_editor::EditorConfig
 impl core::marker::Sync for wxsl_editor::EditorConfig
 impl core::marker::Unpin for wxsl_editor::EditorConfig
@@ -718,7 +718,7 @@ pub fn wxsl_editor::Preview::timed(&self) -> bool
 pub fn wxsl_editor::Preview::variant_stats(&self) -> (usize, wxsl_render::variants::CacheStats)
 pub fn wxsl_editor::Preview::wgsl(&self) -> &str
 pub fn wxsl_editor::Preview::wxsl(&self) -> &str
-impl core::marker::Freeze for wxsl_editor::Preview
+impl !core::marker::Freeze for wxsl_editor::Preview
 impl core::marker::Send for wxsl_editor::Preview
 impl !core::marker::Sync for wxsl_editor::Preview
 impl core::marker::Unpin for wxsl_editor::Preview

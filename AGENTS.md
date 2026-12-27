@@ -113,6 +113,7 @@ Each test file's header says what it covers.
 | Dawn runtime or parity | `cargo test -p wxsl-ffi --example bake_docs`, then `bash dawn/tests/run_parity.sh` |
 | wgpu adapters, shader variants, renderer UI | `cargo test -p wxsl-render` |
 | what compiling a scene costs | `cargo test -p wxsl --features gltf --test compile_budget`, then `cargo run --release -p wxsl --features gltf --example compile_bench` |
+| preparing a frame, shaders compiled ahead | `cargo test -p wxsl --test compile_ahead` |
 | a surface style, the outline or the pixels | `cargo test -p wxsl-stdlib --test lighting_models`, then `cargo test -p wxsl --test surface_styles` |
 | a document format, or what a saved one means | `cargo test -p wxsl --test documents_0_1_0` (its fixtures are frozen) |
 | a material or pipeline feature on a device | the matching `cargo test -p wxsl --test <name>` |

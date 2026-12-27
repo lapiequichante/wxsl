@@ -545,7 +545,7 @@ fn compilation_errors(module: &wgpu::ShaderModule) -> Option<String> {
 }
 
 /// A future's output if it is ready on the first poll.
-fn ready<T>(future: impl core::future::Future<Output = T>) -> Option<T> {
+pub(crate) fn ready<T>(future: impl core::future::Future<Output = T>) -> Option<T> {
     let mut context = std::task::Context::from_waker(std::task::Waker::noop());
     match core::pin::pin!(future).poll(&mut context) {
         std::task::Poll::Ready(output) => Some(output),
@@ -560,6 +560,17 @@ fn ready<T>(future: impl core::future::Future<Output = T>) -> Option<T> {
 /// without a GPU — the `--dump-wgsl` flag of the demo, and the tests that
 /// check both render paths compile, both go through here.
 pub fn compile(
+    library: &ShaderLibrary,
+    extra: &[(&str, Cow<'_, str>)],
+    root: &str,
+    macros: &MacroSet,
+) -> Result<String, RenderError> {
+    library.wgsl(extra, root, macros, || {
+        compile_source(library, extra, root, macros)
+    })
+}
+
+fn compile_source(
     library: &ShaderLibrary,
     extra: &[(&str, Cow<'_, str>)],
     root: &str,
