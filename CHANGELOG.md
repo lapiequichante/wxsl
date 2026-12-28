@@ -12,11 +12,11 @@ an entry.
 
 - **Surface styles.** The same PBR materials rendered as a toon, low poly,
   pixel art, clay, graphite, shaded graphite, watercolor,
-  colored pencil or crayon: `LightingSet::with_styles` compiles
+  colored pencil, crayon, blueprint, neon, comic, manga or risograph: `LightingSet::with_styles` compiles
   `wxsl_core::style::STYLES` in, and `Renderer::set_surface_style` picks one
   per frame without compiling anything. `effect::stylize` has the passes
   that go with them: `wxsl.outline`, `wxsl.paper`, `wxsl.pixelate`, with three
-  palettes, `wxsl.watercolor` and `wxsl.style_sky`. `wxsl.outline` can also trace the textures of
+  palettes, `wxsl.watercolor`, `wxsl.misregister` and `wxsl.style_sky`. `wxsl.outline` can also trace the textures of
   a graphite drawing.
   The styles drawn on paper also draw lamps, glass and unlit materials, by
   `StyleLighting::emission`, `SurfaceStyle::glass` and `SurfaceStyle::unlit`;
@@ -24,8 +24,9 @@ an entry.
   A set without styles generates the shading code it did.
 - **A style per material**, by the output nodes `output.toon`, `output.low_poly`,
   `output.pixel_art`, `output.clay`, `output.graphite`,
-  `output.shaded_graphite`, `output.watercolor`, `output.colored_pencil` and
-  `output.crayon`, or
+  `output.shaded_graphite`, `output.watercolor`, `output.colored_pencil`,
+  `output.crayon`, `output.blueprint`, `output.neon`, `output.comic`,
+  `output.manga` and `output.risograph`, or
   `MaterialConfig::with_style`. The frame's style wins over it.
 - The editor's style menu and `set_surface_style` command, the `surface_style`
   of the MCP `view_set` tool, and `surface_styles` in the C ABI's `config`.

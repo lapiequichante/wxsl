@@ -96,7 +96,8 @@ fn style_sky_fs(@builtin(position) position: vec4f) -> @location(0) vec4f {
     let depth = textureSampleLevel(depth_image, point_sampler, uv, 0.0).x;
     let behind = textureLoad(color_image, vec2i(position.xy), 0);
     if depth >= 1.0 && scene.surface_style >= 5u {
-        light = drawn_light(light, DrawingSheet(sheet, sheet_dx, sheet_dy), scene.surface_style);
+        let page = 0.5 * xy * vec2f(size.x / size.y, 1.0);
+        light = drawn_light(light, DrawingSheet(sheet, sheet_dx, sheet_dy, page), scene.surface_style);
     }
     return select(behind, vec4f(light, 1.0), depth >= 1.0);
 }

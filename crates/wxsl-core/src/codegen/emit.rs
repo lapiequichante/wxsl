@@ -195,7 +195,7 @@ impl Emitter<'_> {
             self.request_import(abi::SURFACE_MODULE, abi::SURFACE_STRUCT);
             self.request_import(abi::SURFACE_MODULE, abi::DEFAULT_SURFACE_FN);
             for style in self.options.material.lighting.set().styles() {
-                if let Some(hook) = style.surface_in(self.options.stage) {
+                if let Some((hook, _)) = style.surface_in(self.options.stage) {
                     self.request_import("package::wxsl::bindings", "scene");
                     self.request_import(style.module, hook);
                 }
@@ -911,10 +911,14 @@ impl Emitter<'_> {
                 let _ = writeln!(out, "    surface.{field} = {expr};");
             }
             // The surface's style has the last word on the surface.
-            out.push_str(&options.material.lighting.styles().switch(|style| {
-                style
-                    .surface_in(options.stage)
-                    .map(|hook| format!("return {hook}(surface, {});", abi::CONTEXT_VAR))
+            let styles = options.material.lighting.styles();
+            out.push_str(&styles.switch(|style| {
+                let (hook, glass) = style.surface_in(options.stage)?;
+                let ctx = abi::CONTEXT_VAR;
+                Some(match glass {
+                    true => format!("return {hook}(surface, {ctx}, {});", styles.pick),
+                    false => format!("return {hook}(surface, {ctx});"),
+                })
             }));
             out.push_str("    return surface;\n}\n");
         }

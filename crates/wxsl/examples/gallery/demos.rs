@@ -879,5 +879,21 @@ pub(crate) fn demos() -> Vec<Demo> {
             motion: None,
             warmup: 0,
         },
+        Demo {
+            name: "style-risograph",
+            blurb: "the forward demo's cube and lights in the risograph style: three inks in dots, a little out of line",
+            pipeline: Pipeline::Document(styled_risograph_document),
+            instances: 1,
+            key_intensity: 42.0,
+            features: &[],
+            macros: &[],
+            model: None,
+            style: Some("risograph"),
+            sky: None,
+            params: &[],
+            material: None,
+            motion: None,
+            warmup: 0,
+        },
     ]
 }

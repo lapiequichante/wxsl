@@ -15,6 +15,7 @@
 //! surface shows no seam.
 
 import package::lighting::styles::crayon::pencil_strokes;
+import package::lighting::styles::paper::{in_drawing, within_paper};
 import package::wxsl::bindings::{camera, scene, point_sampler, sight};
 
 /// Keep in sync with `particles_simulate.wxsl`.
@@ -101,7 +102,7 @@ fn fragment(sprite: Sprite) -> @location(0) vec4f {
     // ones, or they would fill each other's gaps.
     let at = vec2f(sprite.world.x + sprite.world.z, sprite.world.y);
     let stroke = pencil_strokes(at, dpdx(at), dpdy(at));
-    if scene.surface_style >= 5u && scene.surface_style <= 9u {
+    if in_drawing() {
         falloff *= 0.1 + 1.3 * stroke;
     }
     let size = vec2f(textureDimensions(depth_image));
@@ -110,5 +111,5 @@ fn fragment(sprite: Sprite) -> @location(0) vec4f {
     let surface = unproject(vec3f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, depth));
     let gap = dot(surface - sprite.world, sight(sprite.world));
     let soft = saturate(gap / max(params.softness, 1e-4));
-    return vec4f(sprite.radiance * (falloff * soft), 0.0);
+    return vec4f(within_paper(sprite.radiance * (falloff * soft)), 0.0);
 }

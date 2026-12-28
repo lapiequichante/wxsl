@@ -107,6 +107,11 @@ pub(crate) fn styled_watercolor_document() -> Graph {
     finished("styled watercolor", "wxsl.watercolor")
 }
 
+/// Inks out of line.
+pub(crate) fn styled_risograph_document() -> Graph {
+    finished("styled risograph", "wxsl.misregister")
+}
+
 /// `effect` over the shaded frame.
 fn finished(name: &str, effect: &str) -> Graph {
     styled(name, |graph, registry, linear, _| {

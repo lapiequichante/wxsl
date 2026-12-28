@@ -1822,6 +1822,7 @@ impl EffectRegistry {
                 glare::GHOSTS,
                 glare::FLARE,
                 glare::ADD,
+                stylize::MISREGISTER,
                 stylize::OUTLINE,
                 stylize::PAPER,
                 stylize::PIXELATE,
@@ -2103,7 +2104,7 @@ mod tests {
         let registry = EffectRegistry::shipped();
         assert_eq!(
             registry.len(),
-            53,
+            54,
             "lighting, tonemap, bloom, the separable bloom pair, the bloom \
              pyramid's four passes, the depth-of-field chain's three, the \
              TAA resolve, the motion blur and its two tile passes, and the \
@@ -2114,7 +2115,7 @@ mod tests {
              glare's extract, cells, starburst, streak, ghosts, flare and \
              add, plus the sun's disc and the planar reflection, plain and mapped, \
              plus the particles' simulation and sprites, plus the outline, \
-             the paper, the large pixels, the watercolor and the stylized sky"
+             the paper, the large pixels, the watercolor, the misregistered plates and the stylized sky"
         );
 
         let lighting = registry

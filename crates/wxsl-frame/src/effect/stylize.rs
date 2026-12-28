@@ -2,7 +2,8 @@
 //! warm paper, the pixels of pixel art and a sky to match.
 //!
 //! [`sky`] goes over the background. [`outline`] and [`paper`] go over the
-//! shaded frame before the tonemap, and so does [`watercolor`]. [`pixelate`]
+//! shaded frame before the tonemap, and so do [`watercolor`] and
+//! [`misregister`]. [`pixelate`]
 //! goes after it, because a palette is made of display colours.
 
 use super::{
@@ -131,6 +132,34 @@ pub const WATERCOLOR: Effect = Effect {
     shader: EffectShader::Source {
         path: "package::wxsl::watercolor",
         wxsl: include_str!("../../shaders/watercolor.wxsl"),
+    },
+    downlevel: Downlevel::Portable,
+};
+
+/// A risograph's plates out of line by `offset` pixels: a fringe of pink and
+/// one of teal beside every edge. Before the tonemap, and after any ink.
+pub const MISREGISTER: Effect = Effect {
+    id: "wxsl.misregister",
+    label: "misregister",
+    description: "Lay two of a print's inks a little to a side.",
+    kind: EffectKind::Screen {
+        vertex_entry: "misregister_vs",
+        fragment_entry: "misregister_fs",
+    },
+    inputs: &[EffectInput {
+        name: "color",
+        kind: EffectInputKind::Image,
+        description: "The frame, as linear radiance.",
+        history: 0,
+    }],
+    outputs: &[],
+    parameters: &[EffectParameter {
+        name: "offset",
+        default: Value::F32(2.0),
+    }],
+    shader: EffectShader::Source {
+        path: "package::wxsl::misregister",
+        wxsl: include_str!("../../shaders/misregister.wxsl"),
     },
     downlevel: Downlevel::Portable,
 };
@@ -288,6 +317,17 @@ pub fn watercolor(graph: &mut FrameGraph, color: ResourceId, name: &str) -> Reso
     let into = graph.resource(ResourceDesc::color(name, TextureFormat::Rgba16Float));
     graph.pass(
         PassDesc::screen(name, WATERCOLOR.id)
+            .with_color(Attachment::clear(into, Color::TRANSPARENT))
+            .with_reads([Read::current(color)]),
+    );
+    into
+}
+
+/// Shift the plates of `color` in the pass labelled `name`.
+pub fn misregister(graph: &mut FrameGraph, color: ResourceId, name: &str) -> ResourceId {
+    let into = graph.resource(ResourceDesc::color(name, TextureFormat::Rgba16Float));
+    graph.pass(
+        PassDesc::screen(name, MISREGISTER.id)
             .with_color(Attachment::clear(into, Color::TRANSPARENT))
             .with_reads([Read::current(color)]),
     );

@@ -12,6 +12,7 @@
 // The shaded graphite style has the same strokes over greys that follow the
 // light, as if smudged.
 
+import package::wxsl::bindings::camera;
 import package::wxsl::surface::SurfaceContext;
 
 // In pixels: between two strokes in the lightest tone and in the darkest, a
@@ -126,11 +127,23 @@ fn graphite_shade(level: f32, first: vec2f, second: vec2f) -> f32 {
     return grey * (1.0 - mix(0.5, 0.9, dark) * graphite_ink(dark * 0.8, first, second));
 }
 
-// Where a drawing on the surface is laid, and how that changes in a pixel.
+// Where `world` is on the page, in heights of it from its middle.
+fn page_at(world: vec3f) -> vec2f {
+    let m = camera.view_proj;
+    let clip = m * vec4f(world, 1.0);
+    // The projection's own aspect: the view's axes are of one length.
+    let across = length(vec3f(m[0].x, m[1].x, m[2].x));
+    let up = length(vec3f(m[0].y, m[1].y, m[2].y));
+    return clip.xy / max(clip.w, 1e-6) * vec2f(0.5 * up / max(across, 1e-6), 0.5);
+}
+
+// Where a drawing on the surface is laid, how that changes in a pixel, and
+// where it is on the page, in heights of it.
 struct DrawingSheet {
     at: vec2f,
     dx: vec2f,
     dy: vec2f,
+    page: vec2f,
 }
 
 // The uv, or without a usable one, the world plane the surface faces most.
@@ -160,7 +173,7 @@ fn drawing_sheet(ctx: SurfaceContext) -> DrawingSheet {
             dy = py.xy;
         }
     }
-    return DrawingSheet(at, dx, dy);
+    return DrawingSheet(at, dx, dy, page_at(p));
 }
 
 fn sheet_noise(p: vec2f) -> f32 {

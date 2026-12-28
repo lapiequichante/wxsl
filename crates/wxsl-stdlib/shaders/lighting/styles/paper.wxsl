@@ -1,8 +1,8 @@
 // The styles drawn on paper
 //
 // The hooks of the graphite, shaded graphite, watercolor, colored pencil and
-// crayon styles, whose drawing is in the modules of those names. They share
-// their light, so a shader holds it once.
+// crayon styles, whose drawing is in the modules of those names, and of the
+// printed ones, in `print`. They share their light, so a shader holds it once.
 //
 // The G-buffer has no uv. What is laid on the surface goes to `resolve` in the
 // channels paint has no use for, in either render path: the strokes or the
@@ -15,7 +15,10 @@ import package::lighting::styles::crayon::{
 import package::lighting::styles::film::film_base_color;
 import package::lighting::styles::graphite::{
     DrawingSheet, drawing_noise, drawing_sheet, graphite_draw, graphite_rates, graphite_shade,
-    graphite_strokes, graphite_tint, pair, split_pair,
+    graphite_strokes, graphite_tint, page_at, pair, split_pair,
+};
+import package::lighting::styles::print::{
+    blueprint_draw, comic_draw, dots, manga_draw, neon_draw, neon_light, riso_draw,
 };
 import package::lighting::styles::toon::style_toon_ambient;
 import package::lighting::styles::watercolor::watercolor_paint;
@@ -38,6 +41,14 @@ const POOLED: f32 = 0.12;
 const GRAIN_ROUGHNESS: f32 = 0.2;
 // The strokes of clear glass.
 const GLASS: vec3f = vec3f(0.6, 0.78, 0.9);
+// The styles' ids in `wxsl_core::style::STYLES`.
+const FIRST: u32 = 5u;
+const LAST: u32 = 14u;
+const BLUEPRINT: u32 = 10u;
+const NEON: u32 = 11u;
+const MANGA: u32 = 13u;
+// The turn of the two screens of dots.
+const SCREENS: vec2f = vec2f(0.785, 0.26);
 
 // The paper's grain, -0.5 to 0.5, fixed to where the drawing is laid.
 fn paper_grain(at: vec2f, dx: vec2f, dy: vec2f) -> f32 {
@@ -52,6 +63,16 @@ fn on_paper(drawn: vec3f, grain: f32, strength: f32) -> vec3f {
     return pow(laid, vec3f(1.0 + strength * grain)) * (PAPER * (1.0 + 0.1 * grain));
 }
 
+// Whether the frame is drawn on paper, which nothing outshines.
+fn in_drawing() -> bool {
+    let style = scene.surface_style;
+    return style >= FIRST && style <= LAST && style != NEON;
+}
+
+fn screens(page: vec2f) -> vec2f {
+    return vec2f(dots(page, SCREENS.x), dots(page, SCREENS.y));
+}
+
 fn brightest(color: vec3f) -> f32 {
     return max(color.r, max(color.g, color.b));
 }
@@ -60,20 +81,27 @@ fn brightest(color: vec3f) -> f32 {
 // drawn on `sheet` in the style of id `style` in `wxsl_core::style::STYLES`.
 // Any other leaves it.
 fn drawn_light(light: vec3f, sheet: DrawingSheet, style: u32) -> vec3f {
-    if style < 5u || style > 9u {
+    if style < FIRST || style > LAST {
         return light;
     }
     let rate = graphite_rates(sheet.dx, sheet.dy);
     let level = max(luminance(light), 1e-6);
+    if style == NEON {
+        return neon_light(light);
+    }
     // The hue at its fullest, thinned by its own light.
     let hue = light / max(brightest(light), 1e-6);
     var drawn = light;
     switch style {
-        case 5u, 6u: {
+        case 5u, 6u, 10u: {
             let first = graphite_strokes(sheet.at, rate.xy);
             let second = graphite_strokes(sheet.at.yx, rate.zw);
-            let drawing = graphite_draw(level, first, second);
+            // The blueprint's sky is bare.
+            let drawing = graphite_draw(select(level, PAPER * 2.0, style == BLUEPRINT), first, second);
             drawn = vec3f(select(drawing, graphite_shade(level, first, second), style == 6u));
+            if style == BLUEPRINT {
+                drawn = blueprint_draw(1.0 - drawing / PAPER, 0.0);
+            }
         }
         case 7u: {
             let pool = drawing_noise(sheet.at, vec2f(rate.w, rate.y) * BLOTCH) - 0.5;
@@ -82,6 +110,15 @@ fn drawn_light(light: vec3f, sheet: DrawingSheet, style: u32) -> vec3f {
         case 8u: {
             let stroke = pencil_strokes(sheet.at, sheet.dx, sheet.dy);
             drawn = colored_pencil_draw(hue * hue, level, stroke, 0.2);
+        }
+        case 12u: {
+            drawn = comic_draw(hue, level * 2.0, screens(sheet.page).x);
+        }
+        case 13u: {
+            drawn = manga_draw(1.0, level * 2.0, screens(sheet.page).x);
+        }
+        case 14u: {
+            drawn = riso_draw(hue, level * 2.0, screens(sheet.page));
         }
         default: {
             let tooth = crayon_tooth(sheet.at, sheet.dx, sheet.dy);
@@ -94,7 +131,10 @@ fn drawn_light(light: vec3f, sheet: DrawingSheet, style: u32) -> vec3f {
 // Light over the drawing, as a reflection or a glow: in a frame drawn on
 // paper, nothing is brighter than the paper.
 fn within_paper(light: vec3f) -> vec3f {
-    return select(light, min(light, vec3f(PAPER)), scene.surface_style >= 5u && scene.surface_style <= 9u);
+    // One ink has no colours to glow in.
+    let single = scene.surface_style == BLUEPRINT || scene.surface_style == MANGA;
+    let shown = select(light, vec3f(luminance(light)), single);
+    return select(light, min(shown, vec3f(PAPER)), in_drawing());
 }
 
 fn on_sheet(surface: Surface, ctx: SurfaceContext, sheet: DrawingSheet) -> Surface {
@@ -160,10 +200,16 @@ fn style_crayon_surface(surface: Surface, ctx: SurfaceContext) -> Surface {
 
 // Glass is drawn as the pigment that tints what is behind it, and as pale
 // strokes that hide some of it: over a dark inside, a tint alone would not show.
-fn drawn_glass(surface: Surface, ctx: SurfaceContext, style: u32) -> Surface {
+fn style_paper_glass(surface: Surface, ctx: SurfaceContext, style: u32) -> Surface {
     let sheet = drawing_sheet(ctx);
     let rate = graphite_rates(sheet.dx, sheet.dy);
     var laid = 0.0;
+    var pale = GLASS;
+    if style == NEON {
+        var dark = surface;
+        dark.base_color = surface.base_color * 0.4;
+        return dark;
+    }
     switch style {
         case 7u: {
             laid = 0.15 + 0.35 * drawing_noise(sheet.at, vec2f(rate.w, rate.y) * BLOTCH);
@@ -175,6 +221,10 @@ fn drawn_glass(surface: Surface, ctx: SurfaceContext, style: u32) -> Surface {
             let tooth = crayon_tooth(sheet.at, sheet.dx, sheet.dy);
             laid = 0.75 * smoothstep(-0.12, 0.12, 0.5 - tooth);
         }
+        case 12u, 13u, 14u: {
+            laid = 0.6 * smoothstep(0.62, 0.8, 1.0 - screens(sheet.page).x);
+            pale = vec3f(0.92);
+        }
         default: {
             // Slanted, as glass is hatched.
             let turn = mat2x2f(0.77, -0.64, 0.64, 0.77);
@@ -184,36 +234,26 @@ fn drawn_glass(surface: Surface, ctx: SurfaceContext, style: u32) -> Surface {
         }
     }
     var out = surface;
-    let tint = drawn_light(surface.base_color, sheet, style) / PAPER;
+    let tint = select(
+        drawn_light(surface.base_color, sheet, style) / PAPER,
+        vec3f(0.75, 0.87, 1.0),
+        style == BLUEPRINT,
+    );
     let hidden = laid * surface.transmission;
-    out.base_color = mix(tint, mix(surface.base_color, GLASS, 0.6), hidden);
+    out.base_color = mix(tint, mix(surface.base_color, pale, 0.6), hidden);
     out.transmission = surface.transmission * (1.0 - laid);
     return out;
 }
 
-fn style_graphite_glass(surface: Surface, ctx: SurfaceContext) -> Surface {
-    return drawn_glass(surface, ctx, 5u);
-}
-
-fn style_shaded_graphite_glass(surface: Surface, ctx: SurfaceContext) -> Surface {
-    return drawn_glass(surface, ctx, 6u);
-}
-
-fn style_watercolor_glass(surface: Surface, ctx: SurfaceContext) -> Surface {
-    return drawn_glass(surface, ctx, 7u);
-}
-
-fn style_colored_pencil_glass(surface: Surface, ctx: SurfaceContext) -> Surface {
-    return drawn_glass(surface, ctx, 8u);
-}
-
-fn style_crayon_glass(surface: Surface, ctx: SurfaceContext) -> Surface {
-    return drawn_glass(surface, ctx, 9u);
-}
-
 // A sign, a screen or any other colour no light shades.
 fn style_paper_unlit(color: vec4f, ctx: SurfaceContext, style: u32) -> vec4f {
-    return vec4f(drawn_light(color.rgb, drawing_sheet(ctx), style), color.a);
+    // Light needs no drawing in the neon's night.
+    var drawn = drawn_light(color.rgb, drawing_sheet(ctx), style);
+    if style == BLUEPRINT {
+        // Filled in, as a lamp is.
+        drawn = blueprint_draw(0.0, 1.8 * sqrt(saturate(brightest(color.rgb))));
+    }
+    return vec4f(select(drawn, color.rgb, style == NEON), color.a);
 }
 
 fn style_paper_light(surface: Surface, ctx: SurfaceContext, light: LightSample) -> vec3f {
@@ -285,4 +325,41 @@ fn style_colored_pencil_resolve(surface: Surface, ctx: SurfaceContext, lit: vec3
 
 fn style_crayon_resolve(surface: Surface, ctx: SurfaceContext, lit: vec3f) -> vec3f {
     return finished(surface, crayon_draw(lit_color(surface, lit), exposed(surface, lit), surface.metallic), 0.5);
+}
+
+fn style_blueprint_resolve(surface: Surface, ctx: SurfaceContext, lit: vec3f) -> vec3f {
+    let strokes = surface.base_color;
+    // Only the shade is hatched, and never full.
+    let level = mix(0.28, 2.0 * PAPER, smoothstep(0.3, 0.9, exposed(surface, lit) * CLAY));
+    let drawing = graphite_draw(level, split_pair(strokes.y), split_pair(strokes.z));
+    // A lamp is filled in, as there is no other way to tell it.
+    let lamp = saturate(brightest(glow(surface)));
+    return finished(surface, blueprint_draw(1.0 - drawing / PAPER, max(strokes.x, 1.5 * lamp)), 0.3);
+}
+
+fn style_neon_resolve(surface: Surface, ctx: SurfaceContext, lit: vec3f) -> vec3f {
+    let edge = turned(surface, ctx);
+    let bend = split_pair(surface.metallic).y;
+    // Flat surfaces stay dark, however grazing.
+    let rim = edge * edge * edge * (0.06 + smoothstep(0.0, 0.3, bend));
+    let tube = saturate(0.8 * rim + 0.3 * bend * bend);
+    let side = normalize(surface.normal).y - 0.4;
+    let drawn = neon_draw(surface.base_color, luminance(lit) * scene.exposure, tube, -side);
+    return drawn / max(scene.exposure, 1e-6) + surface.emissive;
+}
+
+fn style_comic_resolve(surface: Surface, ctx: SurfaceContext, lit: vec3f) -> vec3f {
+    let dot = dots(page_at(ctx.world_position), SCREENS.x);
+    return finished(surface, comic_draw(lit_color(surface, lit), exposed(surface, lit), dot), 0.12);
+}
+
+fn style_manga_resolve(surface: Surface, ctx: SurfaceContext, lit: vec3f) -> vec3f {
+    let lightness = sqrt(saturate(luminance(lit_color(surface, lit))));
+    let dot = dots(page_at(ctx.world_position), SCREENS.x);
+    return finished(surface, manga_draw(lightness, exposed(surface, lit), dot), 0.12);
+}
+
+fn style_riso_resolve(surface: Surface, ctx: SurfaceContext, lit: vec3f) -> vec3f {
+    let laid = screens(page_at(ctx.world_position));
+    return finished(surface, riso_draw(lit_color(surface, lit), exposed(surface, lit), laid), 0.7);
 }

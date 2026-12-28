@@ -342,6 +342,56 @@ fn a_watercolor_keeps_its_colours_and_bleeds() {
     assert!(colourful > 200, "{colourful} coloured pixels");
 }
 
+#[test]
+fn the_printed_and_neon_styles_keep_to_their_inks() {
+    let Some(gpu) = probe::gpu() else { return };
+    let share = |image: &[u8], test: &dyn Fn(&[u8; 4]) -> bool| {
+        let texels = image.as_chunks::<4>().0;
+        texels.iter().filter(|texel| test(texel)).count() as f64 / texels.len() as f64
+    };
+    let drawn = |name: &str| {
+        // The same inks whichever way the frame is shaded.
+        [FORWARD, DEFERRED].map(|pipeline| {
+            let image = draw(&gpu, pipeline, Some(&format!("wxsl.{name}")), |_| {});
+            keep(name, &image);
+            image
+        })
+    };
+    for image in drawn("blueprint") {
+        assert!(share(&image, &|t| t[2] >= t[0]) > 0.95);
+    }
+    for image in drawn("manga") {
+        assert!(share(&image, &|t| t[0].abs_diff(t[2]) < 12) > 0.95);
+        assert!(share(&image, &|t| t[0] < 60) > 0.02, "no ink");
+        assert!(share(&image, &|t| t[0] > 200) > 0.02, "no paper");
+    }
+    for (comic, riso) in drawn("comic").iter().zip(&drawn("risograph")) {
+        assert!(mean_gap(comic, riso) > 4.0);
+    }
+    for image in drawn("neon") {
+        assert!(share(&image, &|t| t[0].max(t[1]).max(t[2]) < 90) > 0.3);
+    }
+}
+
+#[test]
+fn a_print_out_of_line_shifts_its_inks_only() {
+    let Some(gpu) = probe::gpu() else { return };
+    let shifted = |offset: f32| {
+        draw(&gpu, FORWARD, Some("wxsl.risograph"), |graph| {
+            let tonemap = tonemap_pass(graph);
+            let lit = graph.passes()[tonemap].reads[0].resource;
+            let print = stylize::misregister(graph, lit, "plates");
+            let last = graph.passes().len() - 1;
+            let pass = graph.pass_mut(last).unwrap();
+            pass.parameters.insert("offset".into(), Value::F32(offset));
+            graph.pass_mut(tonemap).unwrap().reads[0].resource = print;
+        })
+    };
+    let plain = draw(&gpu, FORWARD, Some("wxsl.risograph"), |_| {});
+    assert!(mean_gap(&plain, &shifted(0.0)) < 0.6);
+    assert!(mean_gap(&plain, &shifted(3.0)) > 1.0);
+}
+
 fn tonemap_pass(graph: &RenderGraph) -> usize {
     graph
         .passes()

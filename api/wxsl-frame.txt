@@ -237,11 +237,13 @@ pub fn wxsl_frame::effect::ssr::append_glass(&mut wxsl_frame::graph::FrameGraph,
 pub fn wxsl_frame::effect::ssr::append_half(&mut wxsl_frame::graph::FrameGraph, wxsl_frame::pass::ResourceId, wxsl_frame::pass::ResourceId, [wxsl_frame::pass::ResourceId; 2], wxsl_frame::effect::ssr::Quality, &str) -> wxsl_frame::pass::ResourceId
 pub fn wxsl_frame::effect::ssr::gbuffer(&mut wxsl_frame::graph::FrameGraph, alloc::vec::Vec<wxsl_core::abi::GBufferTarget>, &str) -> core::result::Result<[wxsl_frame::pass::ResourceId; 2], alloc::string::String>
 pub mod wxsl_frame::effect::stylize
+pub const wxsl_frame::effect::stylize::MISREGISTER: wxsl_frame::effect::Effect
 pub const wxsl_frame::effect::stylize::OUTLINE: wxsl_frame::effect::Effect
 pub const wxsl_frame::effect::stylize::PAPER: wxsl_frame::effect::Effect
 pub const wxsl_frame::effect::stylize::PIXELATE: wxsl_frame::effect::Effect
 pub const wxsl_frame::effect::stylize::SKY: wxsl_frame::effect::Effect
 pub const wxsl_frame::effect::stylize::WATERCOLOR: wxsl_frame::effect::Effect
+pub fn wxsl_frame::effect::stylize::misregister(&mut wxsl_frame::graph::FrameGraph, wxsl_frame::pass::ResourceId, &str) -> wxsl_frame::pass::ResourceId
 pub fn wxsl_frame::effect::stylize::outline(&mut wxsl_frame::graph::FrameGraph, wxsl_frame::pass::ResourceId, wxsl_frame::pass::ResourceId, wxsl_frame::pass::ResourceId, f32, &str)
 pub fn wxsl_frame::effect::stylize::paper(&mut wxsl_frame::graph::FrameGraph, wxsl_frame::pass::ResourceId, &str) -> wxsl_frame::pass::ResourceId
 pub fn wxsl_frame::effect::stylize::pixelate(&mut wxsl_frame::graph::FrameGraph, wxsl_frame::pass::ResourceId, wxsl_frame::pass::Attachment, f32, &str)

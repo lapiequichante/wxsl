@@ -163,6 +163,7 @@ modules! {
     "package::lighting::styles::graphite" => "lighting/styles/graphite.wxsl",
     "package::lighting::styles::low_poly" => "lighting/styles/low_poly.wxsl",
     "package::lighting::styles::paper" => "lighting/styles/paper.wxsl",
+    "package::lighting::styles::print" => "lighting/styles/print.wxsl",
     "package::lighting::styles::toon" => "lighting/styles/toon.wxsl",
     "package::lighting::styles::watercolor" => "lighting/styles/watercolor.wxsl",
     "package::lighting::models::lambert" => "lighting/models/lambert.wxsl",

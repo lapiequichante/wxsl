@@ -357,10 +357,16 @@ material's colour, more of it at bends, at grazing angles and in shade. The
 `wxsl.watercolor` effect then lets the washes bleed. `wxsl.colored_pencil` fills
 the same colours in with slanted strokes, and `wxsl.crayon` rubs them over a
 paper's tooth. Strokes, tooth, blotches and the paper's grain are all laid in
-the uv, never on the screen. `wxsl.style_sky` draws the background as
+the uv, not on the screen. `wxsl.style_sky` draws the background as
 the frame's style does.
 
-These five draw what a surface emits as well, in place of adding it, and tint
+`wxsl.blueprint` turns the graphite's strokes white on blue. `wxsl.comic`,
+`wxsl.manga` and `wxsl.risograph` print in screens of dots, laid on the page as a
+press does, so motion blur would smear them; `wxsl.misregister` then shifts the risograph's plates.
+`wxsl.neon` leaves surfaces black but for their bends: add a bright
+`wxsl.outline` and a bloom.
+
+These ten draw what a surface emits as well, in place of adding it, and tint
 refractive surfaces with the same strokes (`SurfaceStyle::glass`). The other
 styles leave glass alone. The `unlit` hook does the same for a material whose graph
 writes its colour without lighting: codegen applies it, so no shader has to know

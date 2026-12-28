@@ -6,11 +6,13 @@
 //! a module under `package::lighting::styles`, with these hooks, all optional:
 //!
 //! * `surface`, `fn(surface: Surface, ctx: SurfaceContext) -> Surface`: changes
-//!   the surface the graph produced, before it is shaded or stored; `glass`, the
-//!   same for a refractive one, whose base colour tints what is behind it;
+//!   the surface the graph produced, before it is shaded or stored;
+//! * `glass`, `fn(surface: Surface, ctx: SurfaceContext, style: u32) ->
+//!   Surface`: the same for a refractive one, whose base colour tints what is
+//!   behind it. `style` is the id;
 //! * `unlit`, `fn(color: vec4f, ctx: SurfaceContext, style: u32) -> vec4f`:
 //!   changes the colour of a material whose graph writes it without lighting,
-//!   except an [`crate::material::MaterialConfig::overlay`]. `style` is the id;
+//!   except an [`crate::material::MaterialConfig::overlay`];
 //! * `light`, `fn(surface: Surface, ctx: SurfaceContext, light: LightSample) ->
 //!   vec3f`: replaces the model's response to one light, and `ambient`,
 //!   `fn(surface: Surface, ctx: SurfaceContext) -> vec3f`, its response to the
@@ -100,11 +102,12 @@ impl SurfaceStyle {
         self
     }
 
-    /// The hook that changes the surface in `stage`.
-    pub(crate) fn surface_in(&self, stage: abi::MaterialStage) -> Option<&'static str> {
-        match stage {
-            abi::MaterialStage::REFRACTION_SURFACE => self.glass.or(self.surface),
-            _ => self.surface,
+    /// The hook that changes the surface in `stage`, and whether it is
+    /// `glass`, which also takes the style's id.
+    pub(crate) fn surface_in(&self, stage: abi::MaterialStage) -> Option<(&'static str, bool)> {
+        match (stage, self.glass) {
+            (abi::MaterialStage::REFRACTION_SURFACE, Some(glass)) => Some((glass, true)),
+            _ => self.surface.map(|surface| (surface, false)),
         }
     }
 
@@ -233,7 +236,7 @@ pub const STYLES: &[SurfaceStyle] = &[
         name: "wxsl.graphite",
         module: "package::lighting::styles::paper",
         surface: Some("style_graphite_surface"),
-        glass: Some("style_graphite_glass"),
+        glass: Some("style_paper_glass"),
         unlit: Some("style_paper_unlit"),
         lighting: Some(on_paper("style_graphite_resolve")),
         doc: "White clay drawn in pencil: strokes laid along the uv, closer and crossed in shadow.",
@@ -243,7 +246,7 @@ pub const STYLES: &[SurfaceStyle] = &[
         name: "wxsl.shaded_graphite",
         module: "package::lighting::styles::paper",
         surface: Some("style_graphite_surface"),
-        glass: Some("style_shaded_graphite_glass"),
+        glass: Some("style_paper_glass"),
         unlit: Some("style_paper_unlit"),
         lighting: Some(on_paper("style_shaded_graphite_resolve")),
         doc: "The graphite's strokes over greys that follow the light.",
@@ -253,7 +256,7 @@ pub const STYLES: &[SurfaceStyle] = &[
         name: "wxsl.watercolor",
         module: "package::lighting::styles::paper",
         surface: Some("style_watercolor_surface"),
-        glass: Some("style_watercolor_glass"),
+        glass: Some("style_paper_glass"),
         unlit: Some("style_paper_unlit"),
         lighting: Some(on_paper("style_watercolor_resolve")),
         doc: "Pale washes on white paper, denser at bends, grazing angles and in shade.",
@@ -263,7 +266,7 @@ pub const STYLES: &[SurfaceStyle] = &[
         name: "wxsl.colored_pencil",
         module: "package::lighting::styles::paper",
         surface: Some("style_colored_pencil_surface"),
-        glass: Some("style_colored_pencil_glass"),
+        glass: Some("style_paper_glass"),
         unlit: Some("style_paper_unlit"),
         lighting: Some(on_paper("style_colored_pencil_resolve")),
         doc: "Colour filled in with faint slanted strokes, pressed harder at bends and grazing angles.",
@@ -273,10 +276,60 @@ pub const STYLES: &[SurfaceStyle] = &[
         name: "wxsl.crayon",
         module: "package::lighting::styles::paper",
         surface: Some("style_crayon_surface"),
-        glass: Some("style_crayon_glass"),
+        glass: Some("style_paper_glass"),
         unlit: Some("style_paper_unlit"),
         lighting: Some(on_paper("style_crayon_resolve")),
         doc: "Wax crayon rubbed over the paper's tooth, which only the shade fills.",
+    },
+    SurfaceStyle {
+        id: 10,
+        name: "wxsl.blueprint",
+        module: "package::lighting::styles::paper",
+        surface: Some("style_graphite_surface"),
+        glass: Some("style_paper_glass"),
+        unlit: Some("style_paper_unlit"),
+        lighting: Some(on_paper("style_blueprint_resolve")),
+        doc: "White lines and hatching on blue paper; the shade alone sets how many.",
+    },
+    SurfaceStyle {
+        id: 11,
+        name: "wxsl.neon",
+        module: "package::lighting::styles::paper",
+        surface: Some("style_colored_pencil_surface"),
+        glass: Some("style_paper_glass"),
+        unlit: Some("style_paper_unlit"),
+        lighting: Some(on_paper("style_neon_resolve")),
+        doc: "Black surfaces edged with cyan and magenta light; what emits keeps its colour.",
+    },
+    SurfaceStyle {
+        id: 12,
+        name: "wxsl.comic",
+        module: "package::lighting::styles::paper",
+        surface: Some("style_colored_pencil_surface"),
+        glass: Some("style_paper_glass"),
+        unlit: Some("style_paper_unlit"),
+        lighting: Some(on_paper("style_comic_resolve")),
+        doc: "Flat, pure colours with shadows in halftone dots.",
+    },
+    SurfaceStyle {
+        id: 13,
+        name: "wxsl.manga",
+        module: "package::lighting::styles::paper",
+        surface: Some("style_colored_pencil_surface"),
+        glass: Some("style_paper_glass"),
+        unlit: Some("style_paper_unlit"),
+        lighting: Some(on_paper("style_manga_resolve")),
+        doc: "Black ink on white paper, greys in halftone dots.",
+    },
+    SurfaceStyle {
+        id: 14,
+        name: "wxsl.risograph",
+        module: "package::lighting::styles::paper",
+        surface: Some("style_colored_pencil_surface"),
+        glass: Some("style_paper_glass"),
+        unlit: Some("style_paper_unlit"),
+        lighting: Some(on_paper("style_riso_resolve")),
+        doc: "Fluorescent pink, teal and yellow inks over each other, two of them in dots.",
     },
 ];
 
@@ -383,11 +436,14 @@ mod tests {
 
         let glass = abi::MaterialStage::REFRACTION_SURFACE;
         let crayon = shipped("crayon").unwrap();
-        assert_eq!(crayon.surface_in(glass), Some("style_crayon_glass"));
+        assert_eq!(crayon.surface_in(glass), Some(("style_paper_glass", true)));
         let gbuffer = abi::MaterialStage::GBUFFER;
-        assert_eq!(crayon.surface_in(gbuffer), Some("style_crayon_surface"));
+        assert_eq!(
+            crayon.surface_in(gbuffer),
+            Some(("style_crayon_surface", false))
+        );
         let toon = shipped("toon").unwrap();
-        assert_eq!(toon.surface_in(glass), toon.surface);
+        assert_eq!(toon.surface_in(glass), Some(("style_toon_surface", false)));
     }
 
     #[test]
