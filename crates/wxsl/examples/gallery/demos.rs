@@ -863,5 +863,21 @@ pub(crate) fn demos() -> Vec<Demo> {
             motion: None,
             warmup: 0,
         },
+        Demo {
+            name: "style-watercolor",
+            blurb: "the forward demo's cube and lights in the watercolor style: washes that bleed on paper",
+            pipeline: Pipeline::Document(styled_watercolor_document),
+            instances: 1,
+            key_intensity: 42.0,
+            features: &[],
+            macros: &[],
+            model: None,
+            style: Some("watercolor"),
+            sky: None,
+            params: &[],
+            material: None,
+            motion: None,
+            warmup: 0,
+        },
     ]
 }

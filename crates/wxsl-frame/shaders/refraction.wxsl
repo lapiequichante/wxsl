@@ -1,6 +1,7 @@
 // Original bounded layered-depth ray marcher. Technique references:.
 // Normal/depth uses full precision: half-float device depth cannot distinguish
 // nearby interfaces. Colour is linear throughout; display encoding is downstream.
+import package::lighting::styles::paper::within_paper;
 import package::wxsl::bindings::{point_sampler, camera, scene, environment_lut_sampler, sight};
 
 @group(3) @binding(0) var scene_image: texture_2d<f32>;
@@ -55,7 +56,7 @@ fn on_screen(uv: vec2f) -> bool {
 }
 
 fn sky(ray: vec3f) -> vec3f {
-    return textureSampleLevel(environment, environment_lut_sampler, ray, 0.0).rgb * scene.environment_scale * scene.exposure;
+    return within_paper(textureSampleLevel(environment, environment_lut_sampler, ray, 0.0).rgb * scene.environment_scale * scene.exposure);
 }
 
 struct Hit {

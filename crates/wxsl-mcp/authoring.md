@@ -22,8 +22,8 @@ To change the lit colour itself (fog, a grade), wire `output.surface`'s
 `color` output through those nodes into an `output.fragment` node.
 
 `output.surface` is photoreal. `output.toon`, `output.low_poly`,
-`output.pixel_art`, `output.clay` and `output.graphite` take the same inputs
-and shade in that style. To see every material in one, use `view_set` with
+`output.pixel_art`, `output.clay`, `output.graphite`, `output.shaded_graphite`,
+`output.watercolor`, `output.colored_pencil` and `output.crayon` take the same inputs and shade in that style. To see every material in one, use `view_set` with
 `surface_style`.
 
 Look before editing: `graph_get` gives every node with its `id` and `def`,

@@ -174,7 +174,11 @@ fn both_pipelines_draw_each_style_alike_and_unlike_the_others() {
     let photoreal = draw(&gpu, FORWARD, None, |_| {});
     let mut drawn = vec![photoreal];
     // Pixel art shares the toon's light; its own test is below.
-    for style in ["wxsl.toon", "wxsl.low_poly", "wxsl.clay", "wxsl.graphite"] {
+    for style in STYLES
+        .iter()
+        .map(|style| style.name)
+        .filter(|name| *name != "wxsl.pixel_art")
+    {
         let forward = draw(&gpu, FORWARD, Some(style), |_| {});
         let deferred = draw(&gpu, DEFERRED, Some(style), |_| {});
         keep(&format!("forward-{style}"), &forward);
@@ -253,9 +257,89 @@ fn graphite_draws_in_grey_and_paper_warms_the_drawing() {
     keep("graphite-paper", &paper);
     // The velvet sphere is a lit surface, away from the background.
     let at = ((50 * SIZE + 20) * 4) as usize;
-    assert_eq!(plain[at], plain[at + 2]);
+    // But for the faint tint that carries the material's lightness.
+    assert!(plain[at].abs_diff(plain[at + 2]) <= 8);
     assert!(paper[at] > paper[at + 2]);
-    assert!(mean_gap(&plain, &paper) > 1.0);
+    let gap = mean_gap(&plain, &paper);
+    assert!(gap > 0.3, "{gap}");
+}
+
+#[test]
+fn the_outline_traces_the_textures_of_a_graphite_drawing() {
+    let Some(gpu) = probe::gpu() else { return };
+    let inked = |style: &str, texture: f32| {
+        draw(&gpu, FORWARD, Some(style), |graph| {
+            let tonemap = tonemap_pass(graph);
+            let lit = graph.passes()[tonemap].reads[0].resource;
+            let depth = graph
+                .passes()
+                .iter()
+                .filter_map(|pass| pass.depth.as_ref())
+                .next_back()
+                .expect("a depth")
+                .resource;
+            let into = graph.resource(ResourceDesc::color("inked", TextureFormat::Rgba16Float));
+            stylize::outline(graph, lit, depth, into, 1.5, "ink");
+            let last = graph.passes().len() - 1;
+            let ink = graph.pass_mut(last).unwrap();
+            ink.parameters.insert("texture".into(), Value::F32(texture));
+            graph.pass_mut(tonemap).unwrap().reads[0].resource = into;
+        })
+    };
+    let plain = inked("wxsl.graphite", 0.0);
+    let traced = inked("wxsl.graphite", 1.0);
+    keep("graphite-traced", &traced);
+    // Ink only darkens, and draws lines rather than washing the frame.
+    assert!(traced
+        .iter()
+        .zip(&plain)
+        .all(|(a, b)| *a <= b.saturating_add(1)));
+    let pixels = (SIZE * SIZE) as usize;
+    let lines = (0..pixels).filter(|at| plain[at * 4].abs_diff(traced[at * 4]) > 20);
+    let lines = lines.count();
+    println!("{lines} pixels of texture ink");
+    assert!(lines > 50 && lines < pixels / 4, "{lines} pixels inked");
+}
+
+#[test]
+fn a_watercolor_keeps_its_colours_and_bleeds() {
+    let Some(gpu) = probe::gpu() else { return };
+    let painted = |bleed: Option<f32>| {
+        draw(&gpu, FORWARD, Some("wxsl.watercolor"), |graph| {
+            let Some(bleed) = bleed else { return };
+            let tonemap = tonemap_pass(graph);
+            let lit = graph.passes()[tonemap].reads[0].resource;
+            let wet = stylize::watercolor(graph, lit, "wet");
+            let last = graph.passes().len() - 1;
+            let pass = graph.pass_mut(last).unwrap();
+            for (name, value) in [("bleed", bleed), ("rim", 0.0)] {
+                pass.parameters.insert(name.into(), Value::F32(value));
+            }
+            graph.pass_mut(tonemap).unwrap().reads[0].resource = wet;
+        })
+    };
+    let dry = painted(None);
+    let still = painted(Some(0.0));
+    let wet = painted(Some(4.0));
+    keep("watercolor", &dry);
+    keep("watercolor-wet", &wet);
+    // Nothing moves without bleed, and it softens the edges.
+    let gap = mean_gap(&dry, &still);
+    assert!(gap < 0.6, "{gap}");
+    let steps = |image: &[u8]| -> u64 {
+        (0..image.len() - 4)
+            .map(|at| u64::from(image[at].abs_diff(image[at + 4])))
+            .sum()
+    };
+    println!("{} of edges dry, {} wet", steps(&dry), steps(&wet));
+    assert!(steps(&wet) < steps(&dry));
+    let colourful = wet
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|texel| texel[0].abs_diff(texel[2]) > 24)
+        .count();
+    assert!(colourful > 200, "{colourful} coloured pixels");
 }
 
 fn tonemap_pass(graph: &RenderGraph) -> usize {

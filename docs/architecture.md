@@ -341,17 +341,31 @@ pass. `scene.surface_style` selects one for the whole frame, so a switch costs
 a uniform write. When it selects none, a material has the style its
 `MaterialConfig` names, or the one of its output node (`output.toon`), and the
 G-buffer keeps it beside the model id.
-Outlines, paper grain, pixelation and the restyled sky are ordinary passes
-(`effect::stylize`) the host adds. For `wxsl.graphite`, the light controls
-how densely the strokes cross. The projected tangent and bitangent guide
-the strokes, which have a fixed size in pixels. Set `graphite` to 1 on
-`wxsl.style_sky` for the same strokes on the background. The
-surface hook stores both coverages alongside the material's lightness for
-forward and deferred shading. Add `wxsl.outline` for
-silhouettes and `wxsl.paper` just before the tonemap for a warm monochrome
-finish with screen-space grain, including on glass and sky.
-Refractive and unlit surfaces keep their look: a style only answers where a
-surface is shaded. `MeshData::decimated` gives low poly the silhouette to
+Outlines, warm paper, pixelation and the restyled sky are ordinary passes
+(`effect::stylize`) the host adds.
+
+`wxsl.graphite` draws the scene as white clay in strokes on white paper: the
+light alone sets how many there are and where they cross. They are laid in the
+uv and spaced on the screen, so they stay on the surface. `wxsl.shaded_graphite`
+lays the same strokes over greys that follow the light. Both leave the
+material's lightness as a faint tint, from which `wxsl.outline` traces the
+textures when its `texture` is above zero. Add `wxsl.paper` just before the
+tonemap for a warm monochrome finish.
+
+`wxsl.watercolor` lays pigment on white paper, by density: a pale wash of the
+material's colour, more of it at bends, at grazing angles and in shade. The
+`wxsl.watercolor` effect then lets the washes bleed. `wxsl.colored_pencil` fills
+the same colours in with slanted strokes, and `wxsl.crayon` rubs them over a
+paper's tooth. Strokes, tooth, blotches and the paper's grain are all laid in
+the uv, never on the screen. `wxsl.style_sky` draws the background as
+the frame's style does.
+
+These five draw what a surface emits as well, in place of adding it, and tint
+refractive surfaces with the same strokes (`SurfaceStyle::glass`). The other
+styles leave glass alone. The `unlit` hook does the same for a material whose graph
+writes its colour without lighting: codegen applies it, so no shader has to know
+about styles. A material blended over the frame as a light or a factor says so
+with `MaterialConfig::overlay`, and is left alone. `MeshData::decimated` gives low poly the silhouette to
 match, and `wxsl.pixelate` has three drawn palettes besides its colour grid.
 
 ### Switching pipeline

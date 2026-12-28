@@ -99,12 +99,22 @@ pub(crate) fn styled_outline_document() -> Graph {
 
 /// A drawing on paper.
 pub(crate) fn styled_paper_document() -> Graph {
-    styled("styled paper", |graph, registry, linear, _| {
+    finished("styled paper", "wxsl.paper")
+}
+
+/// Washes that bleed.
+pub(crate) fn styled_watercolor_document() -> Graph {
+    finished("styled watercolor", "wxsl.watercolor")
+}
+
+/// `effect` over the shaded frame.
+fn finished(name: &str, effect: &str) -> Graph {
+    styled(name, |graph, registry, linear, _| {
         let paper = color(graph, "sheet");
         screen(
             graph,
             registry,
-            "wxsl.paper",
+            effect,
             &[(linear, "color", "image")],
             Some(paper),
         );

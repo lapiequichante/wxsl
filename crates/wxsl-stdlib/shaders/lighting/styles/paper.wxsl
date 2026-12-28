@@ -1,0 +1,288 @@
+// The styles drawn on paper
+//
+// The hooks of the graphite, shaded graphite, watercolor, colored pencil and
+// crayon styles, whose drawing is in the modules of those names. They share
+// their light, so a shader holds it once.
+//
+// The G-buffer has no uv. What is laid on the surface goes to `resolve` in the
+// channels paint has no use for, in either render path: the strokes or the
+// pooled pigment in the metallic one, and the paper's grain in the roughness.
+
+import package::color::luminance::luminance;
+import package::lighting::styles::crayon::{
+    colored_pencil_draw, crayon_draw, crayon_tooth, pencil_strokes,
+};
+import package::lighting::styles::film::film_base_color;
+import package::lighting::styles::graphite::{
+    DrawingSheet, drawing_noise, drawing_sheet, graphite_draw, graphite_rates, graphite_shade,
+    graphite_strokes, graphite_tint, pair, split_pair,
+};
+import package::lighting::styles::toon::style_toon_ambient;
+import package::lighting::styles::watercolor::watercolor_paint;
+import package::wxsl::bindings::{LightSample, scene};
+import package::wxsl::surface::{Surface, SurfaceContext};
+
+const INVERSE_PI: f32 = 0.3183098861837907;
+// The exposed radiance of the paper.
+const PAPER: f32 = 1.8;
+const CLAY: f32 = 0.8;
+// How much of a normal map is left.
+const RELIEF: f32 = 0.35;
+const FILM_STEP: f32 = 45.0;
+// In pixels, the paper's grain and a watercolor's blotch, and how much
+// pigment the blotch adds or takes.
+const GRAIN: f32 = 1.6;
+const BLOTCH: f32 = 70.0;
+const POOLED: f32 = 0.12;
+// The roughness the grain takes: little, so that nothing reflects.
+const GRAIN_ROUGHNESS: f32 = 0.2;
+// The strokes of clear glass.
+const GLASS: vec3f = vec3f(0.6, 0.78, 0.9);
+
+// The paper's grain, -0.5 to 0.5, fixed to where the drawing is laid.
+fn paper_grain(at: vec2f, dx: vec2f, dy: vec2f) -> f32 {
+    let rate = graphite_rates(dx, dy);
+    return drawing_noise(at, vec2f(rate.w, rate.y) * GRAIN) - 0.5;
+}
+
+// `drawn`, an exposed radiance, on that grain: what is laid settles in the
+// hollows, by `strength`.
+fn on_paper(drawn: vec3f, grain: f32, strength: f32) -> vec3f {
+    let laid = max(drawn / PAPER, vec3f(1e-5));
+    return pow(laid, vec3f(1.0 + strength * grain)) * (PAPER * (1.0 + 0.1 * grain));
+}
+
+fn brightest(color: vec3f) -> f32 {
+    return max(color.r, max(color.g, color.b));
+}
+
+// `light`, an exposed radiance no surface shades, such as a sky's or a pane's,
+// drawn on `sheet` in the style of id `style` in `wxsl_core::style::STYLES`.
+// Any other leaves it.
+fn drawn_light(light: vec3f, sheet: DrawingSheet, style: u32) -> vec3f {
+    if style < 5u || style > 9u {
+        return light;
+    }
+    let rate = graphite_rates(sheet.dx, sheet.dy);
+    let level = max(luminance(light), 1e-6);
+    // The hue at its fullest, thinned by its own light.
+    let hue = light / max(brightest(light), 1e-6);
+    var drawn = light;
+    switch style {
+        case 5u, 6u: {
+            let first = graphite_strokes(sheet.at, rate.xy);
+            let second = graphite_strokes(sheet.at.yx, rate.zw);
+            let drawing = graphite_draw(level, first, second);
+            drawn = vec3f(select(drawing, graphite_shade(level, first, second), style == 6u));
+        }
+        case 7u: {
+            let pool = drawing_noise(sheet.at, vec2f(rate.w, rate.y) * BLOTCH) - 0.5;
+            drawn = watercolor_paint(hue, level * 2.0, 1.0 + 0.5 * pool);
+        }
+        case 8u: {
+            let stroke = pencil_strokes(sheet.at, sheet.dx, sheet.dy);
+            drawn = colored_pencil_draw(hue * hue, level, stroke, 0.2);
+        }
+        default: {
+            let tooth = crayon_tooth(sheet.at, sheet.dx, sheet.dy);
+            drawn = crayon_draw(hue * hue, level * 2.0, tooth);
+        }
+    }
+    return on_paper(drawn, paper_grain(sheet.at, sheet.dx, sheet.dy), 0.5);
+}
+
+// Light over the drawing, as a reflection or a glow: in a frame drawn on
+// paper, nothing is brighter than the paper.
+fn within_paper(light: vec3f) -> vec3f {
+    return select(light, min(light, vec3f(PAPER)), scene.surface_style >= 5u && scene.surface_style <= 9u);
+}
+
+fn on_sheet(surface: Surface, ctx: SurfaceContext, sheet: DrawingSheet) -> Surface {
+    var out = surface;
+    out.normal = normalize(mix(normalize(ctx.world_normal), surface.normal, RELIEF));
+    out.metallic = 0.0;
+    out.roughness = 1.0 - GRAIN_ROUGHNESS * (paper_grain(sheet.at, sheet.dx, sheet.dy) + 0.5);
+    out.clearcoat = 0.0;
+    out.sheen_color = vec3f(0.0);
+    out.iridescence_strength = 0.0;
+    return out;
+}
+
+fn colored(surface: Surface, ctx: SurfaceContext) -> vec3f {
+    let normal = normalize(ctx.world_normal);
+    return film_base_color(surface, saturate(dot(normal, normalize(ctx.view_direction))), FILM_STEP);
+}
+
+// How sharply the surface bends on the screen, 0 to 1.
+fn bent(ctx: SurfaceContext) -> f32 {
+    return smoothstep(0.01, 0.15, length(fwidth(normalize(ctx.world_normal))));
+}
+
+fn style_graphite_surface(surface: Surface, ctx: SurfaceContext) -> Surface {
+    let sheet = drawing_sheet(ctx);
+    let rate = graphite_rates(sheet.dx, sheet.dy);
+    var out = on_sheet(surface, ctx, sheet);
+    out.emissive = vec3f(luminance(surface.emissive));
+    out.base_color = vec3f(
+        sqrt(saturate(luminance(surface.base_color))),
+        pair(graphite_strokes(sheet.at, rate.xy)),
+        pair(graphite_strokes(sheet.at.yx, rate.zw)),
+    );
+    return out;
+}
+
+fn style_watercolor_surface(surface: Surface, ctx: SurfaceContext) -> Surface {
+    let sheet = drawing_sheet(ctx);
+    let bend = bent(ctx);
+    let rate = graphite_rates(sheet.dx, sheet.dy);
+    let pool = drawing_noise(sheet.at, vec2f(rate.w, rate.y) * BLOTCH);
+    var out = on_sheet(surface, ctx, sheet);
+    out.base_color = colored(surface, ctx);
+    out.metallic = saturate(0.7 * bend + 2.0 * POOLED * pool);
+    return out;
+}
+
+fn style_colored_pencil_surface(surface: Surface, ctx: SurfaceContext) -> Surface {
+    let sheet = drawing_sheet(ctx);
+    var out = on_sheet(surface, ctx, sheet);
+    out.base_color = colored(surface, ctx);
+    out.metallic = pair(vec2f(pencil_strokes(sheet.at, sheet.dx, sheet.dy), bent(ctx)));
+    return out;
+}
+
+fn style_crayon_surface(surface: Surface, ctx: SurfaceContext) -> Surface {
+    let sheet = drawing_sheet(ctx);
+    var out = on_sheet(surface, ctx, sheet);
+    out.base_color = colored(surface, ctx);
+    out.metallic = crayon_tooth(sheet.at, sheet.dx, sheet.dy);
+    return out;
+}
+
+// Glass is drawn as the pigment that tints what is behind it, and as pale
+// strokes that hide some of it: over a dark inside, a tint alone would not show.
+fn drawn_glass(surface: Surface, ctx: SurfaceContext, style: u32) -> Surface {
+    let sheet = drawing_sheet(ctx);
+    let rate = graphite_rates(sheet.dx, sheet.dy);
+    var laid = 0.0;
+    switch style {
+        case 7u: {
+            laid = 0.15 + 0.35 * drawing_noise(sheet.at, vec2f(rate.w, rate.y) * BLOTCH);
+        }
+        case 8u: {
+            laid = 0.1 + 0.5 * smoothstep(0.1, 0.75, pencil_strokes(sheet.at, sheet.dx, sheet.dy));
+        }
+        case 9u: {
+            let tooth = crayon_tooth(sheet.at, sheet.dx, sheet.dy);
+            laid = 0.75 * smoothstep(-0.12, 0.12, 0.5 - tooth);
+        }
+        default: {
+            // Slanted, as glass is hatched.
+            let turn = mat2x2f(0.77, -0.64, 0.64, 0.77);
+            let across = graphite_rates(turn * sheet.dx, turn * sheet.dy).xy;
+            let stroke = graphite_strokes(turn * sheet.at, across);
+            laid = 0.3 * stroke.x * (1.0 - smoothstep(0.35, 0.45, stroke.y));
+        }
+    }
+    var out = surface;
+    let tint = drawn_light(surface.base_color, sheet, style) / PAPER;
+    let hidden = laid * surface.transmission;
+    out.base_color = mix(tint, mix(surface.base_color, GLASS, 0.6), hidden);
+    out.transmission = surface.transmission * (1.0 - laid);
+    return out;
+}
+
+fn style_graphite_glass(surface: Surface, ctx: SurfaceContext) -> Surface {
+    return drawn_glass(surface, ctx, 5u);
+}
+
+fn style_shaded_graphite_glass(surface: Surface, ctx: SurfaceContext) -> Surface {
+    return drawn_glass(surface, ctx, 6u);
+}
+
+fn style_watercolor_glass(surface: Surface, ctx: SurfaceContext) -> Surface {
+    return drawn_glass(surface, ctx, 7u);
+}
+
+fn style_colored_pencil_glass(surface: Surface, ctx: SurfaceContext) -> Surface {
+    return drawn_glass(surface, ctx, 8u);
+}
+
+fn style_crayon_glass(surface: Surface, ctx: SurfaceContext) -> Surface {
+    return drawn_glass(surface, ctx, 9u);
+}
+
+// A sign, a screen or any other colour no light shades.
+fn style_paper_unlit(color: vec4f, ctx: SurfaceContext, style: u32) -> vec4f {
+    return vec4f(drawn_light(color.rgb, drawing_sheet(ctx), style), color.a);
+}
+
+fn style_paper_light(surface: Surface, ctx: SurfaceContext, light: LightSample) -> vec3f {
+    return light.radiance * (INVERSE_PI * saturate(dot(normalize(surface.normal), light.direction)));
+}
+
+fn style_paper_ambient(surface: Surface, ctx: SurfaceContext) -> vec3f {
+    var matte = surface;
+    matte.metallic = 0.0;
+    matte.roughness = 1.0;
+    return style_toon_ambient(matte, ctx);
+}
+
+// `drawn` as the frame's radiance, on the surface's grain.
+fn finished(surface: Surface, drawn: vec3f, strength: f32) -> vec3f {
+    let grain = (1.0 - surface.roughness) / GRAIN_ROUGHNESS - 0.5;
+    return on_paper(drawn, grain, strength) / max(scene.exposure, 1e-6);
+}
+
+fn glow(surface: Surface) -> vec3f {
+    return max(surface.emissive, vec3f(0.0)) * scene.exposure;
+}
+
+// The exposed light on a white surface, what it emits included: a lamp is
+// drawn too.
+fn exposed(surface: Surface, lit: vec3f) -> f32 {
+    return luminance(lit) * scene.exposure + brightest(glow(surface));
+}
+
+// The base colour under a light that keeps a little of its hue, or that of
+// what the surface emits as it outshines it.
+fn lit_color(surface: Surface, lit: vec3f) -> vec3f {
+    let light = glow(surface);
+    let bright = brightest(light);
+    let color = surface.base_color * mix(vec3f(1.0), lit / max(luminance(lit), 1e-8), 0.35);
+    return mix(color, light / max(bright, 1e-6), bright / max(exposed(surface, lit), 1e-6));
+}
+
+// How far the surface turns away from the viewer, 0 to 1.
+fn turned(surface: Surface, ctx: SurfaceContext) -> f32 {
+    return 1.0 - saturate(dot(normalize(surface.normal), normalize(ctx.view_direction)));
+}
+
+fn style_graphite_resolve(surface: Surface, ctx: SurfaceContext, lit: vec3f) -> vec3f {
+    let strokes = surface.base_color;
+    let drawn = graphite_draw(exposed(surface, lit) * CLAY, split_pair(strokes.y), split_pair(strokes.z));
+    return finished(surface, vec3f(drawn), 0.5) * graphite_tint(strokes.x);
+}
+
+fn style_shaded_graphite_resolve(surface: Surface, ctx: SurfaceContext, lit: vec3f) -> vec3f {
+    let strokes = surface.base_color;
+    let drawn = graphite_shade(exposed(surface, lit) * CLAY, split_pair(strokes.y), split_pair(strokes.z));
+    return finished(surface, vec3f(drawn), 0.5) * graphite_tint(strokes.x);
+}
+
+fn style_watercolor_resolve(surface: Surface, ctx: SurfaceContext, lit: vec3f) -> vec3f {
+    let edge = turned(surface, ctx);
+    let gathered = clamp(edge * edge * edge + surface.metallic - POOLED, -POOLED, 1.0);
+    return finished(surface, watercolor_paint(lit_color(surface, lit), exposed(surface, lit), gathered), 0.4);
+}
+
+fn style_colored_pencil_resolve(surface: Surface, ctx: SurfaceContext, lit: vec3f) -> vec3f {
+    let edge = turned(surface, ctx);
+    let laid = split_pair(surface.metallic);
+    let gathered = saturate(edge * edge * edge + 0.8 * laid.y);
+    let drawn = colored_pencil_draw(lit_color(surface, lit), exposed(surface, lit), laid.x, gathered);
+    return finished(surface, drawn, 0.5);
+}
+
+fn style_crayon_resolve(surface: Surface, ctx: SurfaceContext, lit: vec3f) -> vec3f {
+    return finished(surface, crayon_draw(lit_color(surface, lit), exposed(surface, lit), surface.metallic), 0.5);
+}

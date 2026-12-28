@@ -1,0 +1,52 @@
+//! Wet paint over the linear frame: the washes bleed past their edges
+//! and leave a darker rim inside them.
+//!
+//! It works on densities, the paper being clear, so two colours that meet
+//! mix as pigments do. What is brighter than the paper is light, and stays.
+
+import package::wxsl::bindings::scene;
+
+@group(3) @binding(0) var color_image: texture_2d<f32>;
+
+// The exposed radiance of the paper, as in the style.
+const PAPER: f32 = 1.8;
+const TAPS: i32 = 14;
+// How far the wash goes towards the paint around it, and how much of the
+// difference dries as a rim on the denser side.
+const SPREAD: f32 = 0.6;
+const RIM: f32 = 1.1;
+
+@vertex
+fn watercolor_vs(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
+    let x = f32(i32(index & 1u) * 4 - 1);
+    let y = f32(i32(index >> 1u) * 4 - 1);
+    return vec4f(x, y, 0.0, 1.0);
+}
+
+fn density_at(at: vec2f, last: vec2f) -> vec3f {
+    let pixel = vec2i(clamp(at, vec2f(0.0), last));
+    let level = textureLoad(color_image, pixel, 0).rgb * scene.exposure / PAPER;
+    return -log(clamp(level, vec3f(1e-5), vec3f(1.0)));
+}
+
+@fragment
+fn watercolor_fs(@builtin(position) position: vec4f) -> @location(0) vec4f {
+    let last = vec2f(textureDimensions(color_image)) - vec2f(1.0);
+    let color = textureLoad(color_image, vec2i(position.xy), 0);
+    let bleed = max(params.bleed, 0.0);
+    let own = density_at(position.xy, last);
+    var density = own;
+    // Only the paint spreads: no line or shape moves.
+    if bleed > 0.0 {
+        var around = vec3f(0.0);
+        for (var i = 0; i < TAPS; i = i + 1) {
+            let angle = f32(i) * 2.399963;
+            let radius = bleed * 1.25 * sqrt((f32(i) + 0.5) / f32(TAPS));
+            around += density_at(position.xy + radius * vec2f(cos(angle), sin(angle)), last);
+        }
+        around = around / f32(TAPS);
+        density = mix(own, around, SPREAD) + max(own - around, vec3f(0.0)) * RIM * params.rim;
+    }
+    let light = max(color.rgb - vec3f(PAPER / scene.exposure), vec3f(0.0));
+    return vec4f(exp(-density) * (PAPER / scene.exposure) + light, color.a);
+}

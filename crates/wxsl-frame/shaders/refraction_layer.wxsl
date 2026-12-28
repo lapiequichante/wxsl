@@ -3,6 +3,7 @@
 // Thin-walled glass and the transmission factor follow glTF: a
 // thin layer is one interface over whatever is behind it, tinted by its
 // base colour, and 1 - transmission of every layer is diffuse base colour.
+import package::lighting::styles::paper::within_paper;
 import package::wxsl::bindings::{point_sampler, camera, scene, environment_lut_sampler, sight};
 import package::lighting::iridescence::iridescence;
 
@@ -35,7 +36,7 @@ fn on_screen(uv: vec2f) -> bool {
 }
 
 fn sky(ray: vec3f) -> vec3f {
-    return textureSampleLevel(environment, environment_lut_sampler, ray, 0.0).rgb * scene.environment_scale * scene.exposure;
+    return within_paper(textureSampleLevel(environment, environment_lut_sampler, ray, 0.0).rgb * scene.environment_scale * scene.exposure);
 }
 
 // Interpolate normals/depth only inside a covered, consistently oriented quad.

@@ -1,87 +1,203 @@
-// Graphite on paper. Strokes run along the mesh's tangent and bitangent,
-// with their length and spacing measured on the screen. Light sets the pressure.
+// The graphite style
+//
+// A pencil drawing of the scene in white clay, on white paper: there are only
+// strokes, and the light alone decides how many. Each stroke has a darkness of
+// its own from which it is drawn, so a shadow is the same strokes as the light
+// around it and more between them, then more across them.
+//
+// They are drawn in the mesh's uv, so they stay on the surface, and measured
+// on the screen. The material's own lightness is only a faint tint, from which
+// `wxsl.outline` traces the drawing in a texture.
+//
+// The shaded graphite style has the same strokes over greys that follow the
+// light, as if smudged.
 
-import package::color::luminance::luminance;
-import package::generative::hash13::hash13;
-import package::lighting::styles::toon::style_toon_ambient;
-import package::wxsl::bindings::{LightSample, camera, scene, world_origin};
-import package::wxsl::surface::{Surface, SurfaceContext};
+import package::wxsl::surface::SurfaceContext;
 
-// A sheet of staggered strokes, in pixels. Each stroke has its own drift,
-// pressure and tapered ends. The sky uses the same sheet as the surfaces.
-fn graphite_stroke(pixel: vec2f, direction: vec2f) -> f32 {
-    let along = dot(pixel, direction);
-    let across = dot(pixel, vec2f(-direction.y, direction.x));
-    let row = floor(across / 7.0 + 0.5);
-    let offset = hash13(vec3f(row, 2.0, 0.0)) * 36.0;
-    let segment = (along + offset) / 36.0;
-    let seed = hash13(vec3f(row, floor(segment), 1.0));
-    let t = fract(segment);
-    let drift = 0.55 * sin(6.28 * t + seed * 9.0);
-    let distance = abs(across - row * 7.0 + (seed - 0.5) * 2.0 + drift);
-    let taper = smoothstep(0.0, 0.17, min(t, 1.0 - t));
-    let radius = (0.55 + 0.45 * seed) * taper;
-    return (1.0 - smoothstep(radius - 0.5, radius + 0.5, distance)) * taper;
+// In pixels: between two strokes in the lightest tone and in the darkest, a
+// stroke's length, half its width in each of those tones, and how far from its
+// middle it is still known.
+const SPARSE: f32 = 40.0;
+const DENSE: f32 = 2.8;
+const LENGTH: f32 = 64.0;
+const THIN: f32 = 0.5;
+const THICK: f32 = 1.0;
+const REACH: f32 = 1.6;
+// The exposed radiance of the paper and of the lead.
+const PAPER: f32 = 1.8;
+const LEAD: f32 = 0.03;
+// Red over blue for a white material; a black one has its inverse.
+const TINT: f32 = 0.04;
+
+// 0 to 1, from the exact bits of two numbers.
+fn bits_hash(a: f32, b: f32) -> f32 {
+    var h = (bitcast<u32>(a) * 0x9E3779B1u) ^ (bitcast<u32>(b) * 0x85EBCA77u);
+    h = (h ^ (h >> 15u)) * 0x2C1B3C6Du;
+    h = (h ^ (h >> 12u)) * 0x297A2D39u;
+    return f32((h ^ (h >> 15u)) >> 8u) / 16777216.0;
 }
 
-// Blend neighbouring directions rather than rotating a grid per fragment.
-// Otherwise even a small change in the tangent stretches the pattern.
-fn sheet(pixel: vec2f, direction: vec2f) -> f32 {
-    let angle = atan2(direction.y, direction.x) * (12.0 / 3.14159265);
-    let a = fract(floor(angle) / 12.0) * 3.14159265;
-    let b = fract((floor(angle) + 1.0) / 12.0) * 3.14159265;
-    let first = graphite_stroke(pixel, vec2f(cos(a), sin(a)));
-    let second = graphite_stroke(pixel, vec2f(cos(b), sin(b)));
-    return mix(first, second, smoothstep(0.0, 1.0, fract(angle)));
+// Two to the whole power `k`, to the bit.
+fn power_of_two(k: f32) -> f32 {
+    return bitcast<f32>(u32(i32(clamp(k, -100.0, 100.0)) + 127) << 23u);
 }
 
-fn projected_axis(ndc: vec2f, axis: vec3f) -> vec2f {
-    let clip = camera.view_proj * vec4f(axis, 0.0);
-    return (clip.xy - ndc * clip.w) * vec2f(1.0, -1.0);
+// Strokes along `at.x`, in rows across `at.y`, where one pixel along or across
+// them is `rate` of each: how near the middle of the nearest one is, 1 on
+// it and 0 from `REACH`, and the darkness, 0 to 1, it is drawn from.
+//
+// Rows are found at a power of two, and one that is also a row of a larger
+// power is drawn from a lighter tone. That is measured in pixels, so
+// perspective takes strokes away one by one, and never moves one.
+fn graphite_strokes(at: vec2f, rate: vec2f) -> vec2f {
+    let pixel = max(rate, vec2f(1e-12));
+    var spacing = power_of_two(ceil(log2(pixel.y * DENSE * 0.6)));
+    var row = round(at.y / spacing);
+    // The same number, and so the same seed, whatever the power.
+    let line = row * spacing;
+    let length = power_of_two(floor(log2(pixel.x * LENGTH) + bits_hash(line, 1.0)));
+    let along = at.x / length + bits_hash(line, 2.0);
+    let seed = bits_hash(line, floor(along) + 0.5);
+    let t = fract(along);
+
+    for (var i = 0; i < 6; i = i + 1) {
+        if fract(row * 0.5) != 0.0 {
+            break;
+        }
+        row = row * 0.5;
+        spacing = spacing * 2.0;
+    }
+    let apart = spacing / pixel.y * exp2(1.8 * fract(seed * 13.0) - 0.4);
+    let drawn_from = saturate(log2(SPARSE / apart) / log2(SPARSE / DENSE));
+
+    let drift = 0.4 * sin(6.28 * t + seed * 40.0);
+    let away = abs(at.y - line) / pixel.y + drift * 0.5;
+    let taper = smoothstep(0.0, 0.2, min(t, 1.0 - t));
+    return vec2f(saturate(1.0 - (abs(away) + 1.0 - taper) / REACH), drawn_from);
 }
 
-fn style_graphite_surface(surface: Surface, ctx: SurfaceContext) -> Surface {
-    var out = surface;
-    out.normal = normalize(ctx.world_normal);
-    out.emissive = vec3f(luminance(surface.emissive));
-
-    // The projected position changes by one pixel per derivative, including
-    // in the smaller viewports used for reflections. No viewport uniform.
-    let clip = camera.view_proj * vec4f(ctx.world_position + world_origin(), 1.0);
-    let ndc = clip.xy / clip.w;
-    let step = vec2f(dpdx(ndc.x), dpdy(ndc.y));
-    let pixel = ndc / step;
-    let tangent = projected_axis(ndc, ctx.world_tangent);
-    let bitangent = projected_axis(ndc, ctx.world_bitangent);
-    let first = select(vec2f(0.866, 0.5), tangent, dot(tangent, tangent) > 1e-8);
-    let cross = select(vec2f(-first.y, first.x), bitangent, dot(bitangent, bitangent) > 1e-8);
-    // The G-buffer has no tangent frame. Carry the graphite value and both
-    // stroke coverages in place of RGB until resolve, in either render path.
-    out.base_color = vec3f(saturate(luminance(surface.base_color)), sheet(pixel, first), sheet(pixel, cross));
-    return out;
+// The `rate` of the strokes along `x` in `xy`, and of those along `y` in `zw`,
+// where the uv changes by `dx` and `dy` a pixel. Across a stroke that is a
+// gradient; along it, what is left when the axes are not square on the screen.
+fn graphite_rates(dx: vec2f, dy: vec2f) -> vec4f {
+    let across = max(vec2f(length(vec2f(dx.x, dy.x)), length(vec2f(dx.y, dy.y))), vec2f(1e-12));
+    let along = abs(dx.x * dy.y - dx.y * dy.x) / across.yx;
+    return vec4f(along.x, across.y, along.y, across.x);
 }
 
-fn style_graphite_light(surface: Surface, ctx: SurfaceContext, light: LightSample) -> vec3f {
-    let normal = normalize(surface.normal);
-    let incidence = saturate(dot(normal, light.direction));
-    let halfway = normalize(light.direction + normalize(ctx.view_direction));
-    let shine = pow(saturate(dot(normal, halfway)), 32.0) * (1.0 - saturate(surface.roughness));
-    return light.radiance * (0.318309886 * incidence * (1.0 + 4.0 * shine));
+// Two numbers of 4 bits in one the G-buffer keeps to the bit, and back.
+fn pair(stroke: vec2f) -> f32 {
+    let steps = round(saturate(stroke) * 15.0);
+    return (steps.x * 16.0 + steps.y) / 255.0;
 }
 
-fn style_graphite_ambient(surface: Surface, ctx: SurfaceContext) -> vec3f {
-    return style_toon_ambient(surface, ctx);
+fn split_pair(value: f32) -> vec2f {
+    let whole = round(value * 255.0);
+    let high = floor(whole / 16.0);
+    return vec2f(high, whole - high * 16.0) / 15.0;
 }
 
-fn style_graphite_resolve(surface: Surface, ctx: SurfaceContext, lit: vec3f) -> vec3f {
-    let exposure = max(scene.exposure, 1e-6);
-    let albedo = surface.base_color.x;
-    let light = luminance(lit) * exposure;
-    let value = light * (0.25 + 0.75 * albedo);
-    let pressure = 1.0 - smoothstep(-5.0, 1.0, log2(max(value, 1e-6)));
-    let first = surface.base_color.y * smoothstep(0.1, 0.7, pressure);
-    let cross = surface.base_color.z * smoothstep(0.68, 0.98, pressure) * 0.8;
-    let paper = mix(1.8, 0.035, pressure);
-    let ink = paper * (1.0 - 0.94 * first) * (1.0 - 0.94 * cross);
-    return vec3f(ink / exposure);
+// How much lead is on the paper at `dark`, 0 to 1, with the strokes one way in
+// `first` and those across them in `second`, both `graphite_strokes`'s.
+fn graphite_ink(dark: f32, first: vec2f, second: vec2f) -> f32 {
+    let tone = vec2f(saturate((dark - 0.03) / 0.65), saturate((dark - 0.4) / 0.6));
+    let drawn_from = vec2f(first.y, second.y);
+    let drawn = smoothstep(drawn_from, drawn_from + vec2f(0.1), tone * 1.1);
+    let half_width = mix(THIN, THICK, smoothstep(0.5, 1.0, dark));
+    let away = (vec2f(1.0) - vec2f(first.x, second.x)) * REACH;
+    let ink = saturate(vec2f(half_width + 0.5) - away) * drawn;
+    return 1.0 - (1.0 - ink.x) * (1.0 - ink.y);
+}
+
+// How dark the drawing is where the clay's exposed radiance is `level`.
+fn graphite_darkness(level: f32) -> f32 {
+    return saturate((1.0 - log2(max(level, 1e-6))) / 6.0);
+}
+
+// The exposed radiance of the drawing where the clay's is `level`.
+fn graphite_draw(level: f32, first: vec2f, second: vec2f) -> f32 {
+    return mix(PAPER, LEAD, graphite_ink(graphite_darkness(level), first, second));
+}
+
+// The same with the light's own greys under the strokes, which are fewer.
+fn graphite_shade(level: f32, first: vec2f, second: vec2f) -> f32 {
+    let dark = graphite_darkness(level);
+    let grey = PAPER * exp2(-4.2 * dark);
+    return grey * (1.0 - mix(0.5, 0.9, dark) * graphite_ink(dark * 0.8, first, second));
+}
+
+// Where a drawing on the surface is laid, and how that changes in a pixel.
+struct DrawingSheet {
+    at: vec2f,
+    dx: vec2f,
+    dy: vec2f,
+}
+
+// The uv, or without a usable one, the world plane the surface faces most.
+fn drawing_sheet(ctx: SurfaceContext) -> DrawingSheet {
+    var at = ctx.uv;
+    var dx = dpdx(ctx.uv);
+    var dy = dpdy(ctx.uv);
+    // Every derivative is taken here: a browser refuses one under a condition
+    // that differs between pixels.
+    let p = ctx.world_position;
+    let px = dpdx(p);
+    let py = dpdy(p);
+    let area = abs(dx.x * dy.y - dx.y * dy.x);
+    if area <= 0.02 * length(vec2f(dx.x, dy.x)) * length(vec2f(dx.y, dy.y)) + 1e-14 {
+        let facing = abs(ctx.world_normal);
+        if facing.y >= max(facing.x, facing.z) {
+            at = p.xz;
+            dx = px.xz;
+            dy = py.xz;
+        } else if facing.x >= facing.z {
+            at = p.zy;
+            dx = px.zy;
+            dy = py.zy;
+        } else {
+            at = p.xy;
+            dx = px.xy;
+            dy = py.xy;
+        }
+    }
+    return DrawingSheet(at, dx, dy);
+}
+
+fn sheet_noise(p: vec2f) -> f32 {
+    let cell = floor(p);
+    let t = smoothstep(vec2f(0.0), vec2f(1.0), p - cell);
+    let a = bits_hash(cell.x + 0.5, cell.y + 0.5);
+    let b = bits_hash(cell.x + 1.5, cell.y + 0.5);
+    let c = bits_hash(cell.x + 0.5, cell.y + 1.5);
+    let d = bits_hash(cell.x + 1.5, cell.y + 1.5);
+    return mix(mix(a, b, t.x), mix(c, d, t.x), t.y);
+}
+
+// Blotches about `size` of `at` across, 0 to 1. They keep to the sheet: a
+// size between two powers of two is a blend of both.
+fn drawing_noise(at: vec2f, size: vec2f) -> f32 {
+    let level = log2(max(size, vec2f(1e-12)));
+    let low = floor(level);
+    let t = level - low;
+    let fine = vec2f(power_of_two(low.x), power_of_two(low.y));
+    let near = at / fine;
+    let far = near * 0.5;
+    return mix(
+        mix(sheet_noise(near), sheet_noise(vec2f(far.x, near.y)), t.x),
+        mix(sheet_noise(vec2f(near.x, far.y)), sheet_noise(far), t.x),
+        t.y,
+    );
+}
+
+// The faint tint that carries a material's `lightness`.
+fn graphite_tint(lightness: f32) -> vec3f {
+    let tint = TINT * (lightness * 2.0 - 1.0);
+    return vec3f(1.0 + tint, 1.0, 1.0 - tint);
+}
+
+// The lightness `resolve` left in the drawing's tint, and in `y` whether it
+// is there at all: a coloured light over the drawing hides it.
+fn graphite_lightness(color: vec3f) -> vec2f {
+    let tint = (color.r - color.b) / max(color.r + color.b, 1e-6) / TINT;
+    return vec2f(saturate(tint * 0.5 + 0.5), 1.0 - smoothstep(1.1, 1.6, abs(tint)));
 }

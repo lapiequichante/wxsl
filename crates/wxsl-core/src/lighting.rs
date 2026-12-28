@@ -1291,7 +1291,13 @@ fn shade_surface_from(
     // No analytic integral: the light loop samples the light instead.
     let area_styles = styled(&|_| "return vec4f(0.0);".to_string());
     let ambient_styles = styled(&|hooks| format!("return {}(surface, ctx);", hooks.ambient));
-    let resolve_styles = styled(&|hooks| format!("lit = {}(surface, ctx, lit);", hooks.resolve));
+    let resolve_styles = styled(&|hooks| {
+        let resolved = format!("{}(surface, ctx, lit)", hooks.resolve);
+        match hooks.emission {
+            true => format!("return vec4f({resolved} * scene.exposure, saturate(surface.alpha));"),
+            false => format!("lit = {resolved};"),
+        }
+    });
     let mut imports = vec![
         (abi::SURFACE_MODULE, abi::SURFACE_STRUCT),
         (abi::SURFACE_MODULE, abi::CONTEXT_STRUCT),

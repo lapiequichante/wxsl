@@ -98,6 +98,14 @@ pub struct MaterialConfig {
         serde(default, skip_serializing_if = "std::ops::Not::not")
     )]
     pub double_sided: bool,
+    /// Whether this material is blended over the frame as a light or a
+    /// factor, such as a glow or a baked shadow, rather than as a colour. A
+    /// surface style then leaves it alone when it is not lit.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "std::ops::Not::not")
+    )]
+    pub overlay: bool,
     /// What this material *is*, for a pass's tag expression to select on.
     #[cfg_attr(feature = "serde", serde(default))]
     pub tags: Tags,
@@ -173,6 +181,7 @@ impl Default for MaterialConfig {
             cast_shadow: true,
             receive_shadow: true,
             double_sided: false,
+            overlay: false,
             tags: Tags::new(),
             render_order: 0,
             forward_shaded: false,
@@ -214,6 +223,12 @@ impl MaterialConfig {
     /// Draw both faces.
     pub fn with_double_sided(mut self, double_sided: bool) -> Self {
         self.double_sided = double_sided;
+        self
+    }
+
+    /// Mark this material as a light or a factor over the frame.
+    pub fn with_overlay(mut self, overlay: bool) -> Self {
+        self.overlay = overlay;
         self
     }
 
@@ -292,6 +307,7 @@ impl MaterialConfig {
             lighting,
             cast_shadow: self.cast_shadow,
             double_sided: self.double_sided,
+            overlay: self.overlay,
             tags: self.tags.clone(),
             render_order: self.render_order,
             forward_shaded: self.forward_shaded,
@@ -320,6 +336,8 @@ pub struct ResolvedMaterialConfig {
     /// Whether both faces are drawn: codegen flips a back
     /// face's frame, and the renderer draws with `PassState::sides`.
     pub double_sided: bool,
+    /// Whether a surface style leaves its unlit colour alone.
+    pub overlay: bool,
     /// Which group of a pass draws this material, ascending.
     pub render_order: i32,
     /// How many peel layers this transparent may consume: zero

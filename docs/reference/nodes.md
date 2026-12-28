@@ -2,7 +2,7 @@
 
 Every node a graph can place, generated from the registries. A node is added with `add_node` by its id, and its sockets are named as listed here. A socket with a default can be left unconnected. `T`, `U`… are generic: they take the type of what is connected, or the one `set_generic` picks.
 
-- [Shader nodes](#shader-nodes) (202)
+- [Shader nodes](#shader-nodes) (206)
 - [Pipeline nodes](#pipeline-nodes) (44)
 
 ## Shader nodes
@@ -1442,6 +1442,62 @@ The surface output, in the `wxsl.clay` style. Matte grey modelling clay, lit as 
 - out `color: vec4f`: The surface lit by the pipeline: linear radiance and alpha. Only an `output.fragment` chain can read it.
 - only in surface graphs
 
+#### `output.colored_pencil` · Colored pencil output
+
+The surface output, in the `wxsl.colored_pencil` style. Colour filled in with faint slanted strokes, pressed harder at bends and grazing angles. The pipeline's lighting set must enable it; a style the frame is drawn in wins over it.
+
+- in `ior: f32 = 1.5f` (optional): Optical index of refraction; 1 means no bending. Read by pass.refraction.
+- in `attenuation_distance: f32 = 1.0f` (optional): World distance at which transmitted white becomes base_color (Beer absorption).
+- in `base_color: vec3f = vec3f(0.8, 0.8, 0.8)` (optional): Linear-space diffuse albedo (metals: reflectance tint).
+- in `metallic: f32 = 0.0f` (optional): 0 = dielectric, 1 = conductor.
+- in `roughness: f32 = 0.5f` (optional): Perceptual roughness; squared into the GGX alpha.
+- in `normal: vec3f` (optional): Shading normal in world space. Unconnected: geometric normal.
+- in `emissive: vec3f = vec3f(0.0, 0.0, 0.0)` (optional): Light emitted by the surface, added after shading.
+- in `occlusion: f32 = 1.0f` (optional): Ambient occlusion multiplier, 1 = unoccluded.
+- in `alpha: f32 = 1.0f` (optional): Opacity. The deferred path ignores it (the G-buffer is opaque).
+- in `iridescence_strength: f32 = 0.0f` (optional): Thin-film specular weight, 0..1; read by the iridescent model.
+- in `iridescence_thickness: f32 = 300.0f` (optional): Thin-film thickness in nanometres; zero disables the film.
+- in `iridescence_ior: f32 = 1.3f` (optional): Thin-film index of refraction, 1..3.
+- in `sheen_color: vec3f = vec3f(0.0, 0.0, 0.0)` (optional): Linear RGB sheen reflectance, 0..1; black disables the layer.
+- in `sheen_roughness: f32 = 0.5f` (optional): Perceptual roughness of the Charlie sheen layer, 0..1.
+- in `clearcoat: f32 = 0.0f` (optional): Clear-coat strength, 0..1 (glTF clearcoat); read by the glTF clear-coat model.
+- in `clearcoat_roughness: f32 = 0.0f` (optional): Perceptual roughness of the clear coat, 0..1.
+- in `clearcoat_normal: vec3f` (optional): Clear-coat normal in world space. Unconnected: geometric normal.
+- in `diffuse_occlusion: vec3f = vec3f(1.0, 1.0, 1.0)` (optional): Share of the environment maps' diffuse light that arrives, per channel (PRT).
+- in `specular_occlusion: f32 = 1.0f` (optional): Share of the environment maps' reflection that arrives, 1 = unoccluded.
+- in `transmission: f32 = 1.0f` (optional): Share of light pass.refraction lets through; the rest is the glass's diffuse base colour.
+- in `thickness: f32 = 1.0f` (optional): 0 is thin-walled glass for pass.refraction: one interface, no bending, tinted by base_color.
+- out `color: vec4f`: The surface lit by the pipeline: linear radiance and alpha. Only an `output.fragment` chain can read it.
+- only in surface graphs
+
+#### `output.crayon` · Crayon output
+
+The surface output, in the `wxsl.crayon` style. Wax crayon rubbed over the paper's tooth, which only the shade fills. The pipeline's lighting set must enable it; a style the frame is drawn in wins over it.
+
+- in `ior: f32 = 1.5f` (optional): Optical index of refraction; 1 means no bending. Read by pass.refraction.
+- in `attenuation_distance: f32 = 1.0f` (optional): World distance at which transmitted white becomes base_color (Beer absorption).
+- in `base_color: vec3f = vec3f(0.8, 0.8, 0.8)` (optional): Linear-space diffuse albedo (metals: reflectance tint).
+- in `metallic: f32 = 0.0f` (optional): 0 = dielectric, 1 = conductor.
+- in `roughness: f32 = 0.5f` (optional): Perceptual roughness; squared into the GGX alpha.
+- in `normal: vec3f` (optional): Shading normal in world space. Unconnected: geometric normal.
+- in `emissive: vec3f = vec3f(0.0, 0.0, 0.0)` (optional): Light emitted by the surface, added after shading.
+- in `occlusion: f32 = 1.0f` (optional): Ambient occlusion multiplier, 1 = unoccluded.
+- in `alpha: f32 = 1.0f` (optional): Opacity. The deferred path ignores it (the G-buffer is opaque).
+- in `iridescence_strength: f32 = 0.0f` (optional): Thin-film specular weight, 0..1; read by the iridescent model.
+- in `iridescence_thickness: f32 = 300.0f` (optional): Thin-film thickness in nanometres; zero disables the film.
+- in `iridescence_ior: f32 = 1.3f` (optional): Thin-film index of refraction, 1..3.
+- in `sheen_color: vec3f = vec3f(0.0, 0.0, 0.0)` (optional): Linear RGB sheen reflectance, 0..1; black disables the layer.
+- in `sheen_roughness: f32 = 0.5f` (optional): Perceptual roughness of the Charlie sheen layer, 0..1.
+- in `clearcoat: f32 = 0.0f` (optional): Clear-coat strength, 0..1 (glTF clearcoat); read by the glTF clear-coat model.
+- in `clearcoat_roughness: f32 = 0.0f` (optional): Perceptual roughness of the clear coat, 0..1.
+- in `clearcoat_normal: vec3f` (optional): Clear-coat normal in world space. Unconnected: geometric normal.
+- in `diffuse_occlusion: vec3f = vec3f(1.0, 1.0, 1.0)` (optional): Share of the environment maps' diffuse light that arrives, per channel (PRT).
+- in `specular_occlusion: f32 = 1.0f` (optional): Share of the environment maps' reflection that arrives, 1 = unoccluded.
+- in `transmission: f32 = 1.0f` (optional): Share of light pass.refraction lets through; the rest is the glass's diffuse base colour.
+- in `thickness: f32 = 1.0f` (optional): 0 is thin-walled glass for pass.refraction: one interface, no bending, tinted by base_color.
+- out `color: vec4f`: The surface lit by the pipeline: linear radiance and alpha. Only an `output.fragment` chain can read it.
+- only in surface graphs
+
 #### `output.discard` · Discard
 
 Throws the fragment away when true, writing neither colour nor depth. This is the only part of a material a depth or shadow pass compiles, so keep what feeds it cheap.
@@ -1458,7 +1514,7 @@ The colour this material writes, in place of its shaded surface. Feed it from th
 
 #### `output.graphite` · Graphite output
 
-The surface output, in the `wxsl.graphite` style. Screen-sized graphite strokes follow the projected tangent frame and cross in shadow. The pipeline's lighting set must enable it; a style the frame is drawn in wins over it.
+The surface output, in the `wxsl.graphite` style. White clay drawn in pencil: strokes laid along the uv, closer and crossed in shadow. The pipeline's lighting set must enable it; a style the frame is drawn in wins over it.
 
 - in `ior: f32 = 1.5f` (optional): Optical index of refraction; 1 means no bending. Read by pass.refraction.
 - in `attenuation_distance: f32 = 1.0f` (optional): World distance at which transmitted white becomes base_color (Beer absorption).
@@ -1548,6 +1604,34 @@ The colour one fullscreen pass writes. Unconnected inputs keep the value shown i
 - in `alpha: f32 = 1.0f` (optional): Alpha written to the target.
 - only in screen graphs
 
+#### `output.shaded_graphite` · Shaded graphite output
+
+The surface output, in the `wxsl.shaded_graphite` style. The graphite's strokes over greys that follow the light. The pipeline's lighting set must enable it; a style the frame is drawn in wins over it.
+
+- in `ior: f32 = 1.5f` (optional): Optical index of refraction; 1 means no bending. Read by pass.refraction.
+- in `attenuation_distance: f32 = 1.0f` (optional): World distance at which transmitted white becomes base_color (Beer absorption).
+- in `base_color: vec3f = vec3f(0.8, 0.8, 0.8)` (optional): Linear-space diffuse albedo (metals: reflectance tint).
+- in `metallic: f32 = 0.0f` (optional): 0 = dielectric, 1 = conductor.
+- in `roughness: f32 = 0.5f` (optional): Perceptual roughness; squared into the GGX alpha.
+- in `normal: vec3f` (optional): Shading normal in world space. Unconnected: geometric normal.
+- in `emissive: vec3f = vec3f(0.0, 0.0, 0.0)` (optional): Light emitted by the surface, added after shading.
+- in `occlusion: f32 = 1.0f` (optional): Ambient occlusion multiplier, 1 = unoccluded.
+- in `alpha: f32 = 1.0f` (optional): Opacity. The deferred path ignores it (the G-buffer is opaque).
+- in `iridescence_strength: f32 = 0.0f` (optional): Thin-film specular weight, 0..1; read by the iridescent model.
+- in `iridescence_thickness: f32 = 300.0f` (optional): Thin-film thickness in nanometres; zero disables the film.
+- in `iridescence_ior: f32 = 1.3f` (optional): Thin-film index of refraction, 1..3.
+- in `sheen_color: vec3f = vec3f(0.0, 0.0, 0.0)` (optional): Linear RGB sheen reflectance, 0..1; black disables the layer.
+- in `sheen_roughness: f32 = 0.5f` (optional): Perceptual roughness of the Charlie sheen layer, 0..1.
+- in `clearcoat: f32 = 0.0f` (optional): Clear-coat strength, 0..1 (glTF clearcoat); read by the glTF clear-coat model.
+- in `clearcoat_roughness: f32 = 0.0f` (optional): Perceptual roughness of the clear coat, 0..1.
+- in `clearcoat_normal: vec3f` (optional): Clear-coat normal in world space. Unconnected: geometric normal.
+- in `diffuse_occlusion: vec3f = vec3f(1.0, 1.0, 1.0)` (optional): Share of the environment maps' diffuse light that arrives, per channel (PRT).
+- in `specular_occlusion: f32 = 1.0f` (optional): Share of the environment maps' reflection that arrives, 1 = unoccluded.
+- in `transmission: f32 = 1.0f` (optional): Share of light pass.refraction lets through; the rest is the glass's diffuse base colour.
+- in `thickness: f32 = 1.0f` (optional): 0 is thin-walled glass for pass.refraction: one interface, no bending, tinted by base_color.
+- out `color: vec4f`: The surface lit by the pipeline: linear radiance and alpha. Only an `output.fragment` chain can read it.
+- only in surface graphs
+
 #### `output.surface` · Surface output
 
 The material a graph produces. Unconnected inputs keep their default: the geometric normal for `normal`, the value shown in the editor for the rest.
@@ -1620,6 +1704,34 @@ Moves the vertex, in object space, before it is transformed. The one place a mat
 - in `position_offset: vec3f = vec3f(0.0, 0.0, 0.0)` (optional): Object-space offset added to the vertex position.
 - in `normal: vec3f` (optional): Object-space normal replacing the mesh's; unconnected, the mesh's.
 - in `tangent: vec3f` (optional): Object-space tangent replacing the mesh's, its bitangent sign kept; unconnected, the mesh's.
+- only in surface graphs
+
+#### `output.watercolor` · Watercolor output
+
+The surface output, in the `wxsl.watercolor` style. Pale washes on white paper, denser at bends, grazing angles and in shade. The pipeline's lighting set must enable it; a style the frame is drawn in wins over it.
+
+- in `ior: f32 = 1.5f` (optional): Optical index of refraction; 1 means no bending. Read by pass.refraction.
+- in `attenuation_distance: f32 = 1.0f` (optional): World distance at which transmitted white becomes base_color (Beer absorption).
+- in `base_color: vec3f = vec3f(0.8, 0.8, 0.8)` (optional): Linear-space diffuse albedo (metals: reflectance tint).
+- in `metallic: f32 = 0.0f` (optional): 0 = dielectric, 1 = conductor.
+- in `roughness: f32 = 0.5f` (optional): Perceptual roughness; squared into the GGX alpha.
+- in `normal: vec3f` (optional): Shading normal in world space. Unconnected: geometric normal.
+- in `emissive: vec3f = vec3f(0.0, 0.0, 0.0)` (optional): Light emitted by the surface, added after shading.
+- in `occlusion: f32 = 1.0f` (optional): Ambient occlusion multiplier, 1 = unoccluded.
+- in `alpha: f32 = 1.0f` (optional): Opacity. The deferred path ignores it (the G-buffer is opaque).
+- in `iridescence_strength: f32 = 0.0f` (optional): Thin-film specular weight, 0..1; read by the iridescent model.
+- in `iridescence_thickness: f32 = 300.0f` (optional): Thin-film thickness in nanometres; zero disables the film.
+- in `iridescence_ior: f32 = 1.3f` (optional): Thin-film index of refraction, 1..3.
+- in `sheen_color: vec3f = vec3f(0.0, 0.0, 0.0)` (optional): Linear RGB sheen reflectance, 0..1; black disables the layer.
+- in `sheen_roughness: f32 = 0.5f` (optional): Perceptual roughness of the Charlie sheen layer, 0..1.
+- in `clearcoat: f32 = 0.0f` (optional): Clear-coat strength, 0..1 (glTF clearcoat); read by the glTF clear-coat model.
+- in `clearcoat_roughness: f32 = 0.0f` (optional): Perceptual roughness of the clear coat, 0..1.
+- in `clearcoat_normal: vec3f` (optional): Clear-coat normal in world space. Unconnected: geometric normal.
+- in `diffuse_occlusion: vec3f = vec3f(1.0, 1.0, 1.0)` (optional): Share of the environment maps' diffuse light that arrives, per channel (PRT).
+- in `specular_occlusion: f32 = 1.0f` (optional): Share of the environment maps' reflection that arrives, 1 = unoccluded.
+- in `transmission: f32 = 1.0f` (optional): Share of light pass.refraction lets through; the rest is the glass's diffuse base colour.
+- in `thickness: f32 = 1.0f` (optional): 0 is thin-walled glass for pass.refraction: one interface, no bending, tinted by base_color.
+- out `color: vec4f`: The surface lit by the pipeline: linear radiance and alpha. Only an `output.fragment` chain can read it.
 - only in surface graphs
 
 <a id="shader-param"></a>
@@ -2217,7 +2329,7 @@ Smear the frame along its velocity buffer, foreground over background. Reads: `c
 
 #### `pass.screen.wxsl.outline` · outline
 
-Ink silhouettes and creases found in the depth. Reads: `color` (The frame, as linear radiance.), `depth` (The opaque depth the lines are found in.).
+Ink silhouettes and creases found in the depth, and a graphite drawing's textures. Reads: `color` (The frame, as linear radiance.), `depth` (The opaque depth the lines are found in.).
 
 - in `into: color_target` (optional): Where to write. Unconnected means the frame's own target.
 - in `color: color_target`: The frame, as linear radiance.
@@ -2398,7 +2510,7 @@ The half-resolution reflections, spread over the surfaces that mirror them and a
 
 #### `pass.screen.wxsl.style_sky` · stylized sky
 
-Redraw the background in flat bands, facets or graphite strokes. Reads: `color` (The frame, as linear radiance.), `depth` (The opaque depth the background shows past.), `radiance` (The background's radiance cube.).
+Redraw the background in flat bands or facets, or as the frame's style draws on paper. Reads: `color` (The frame, as linear radiance.), `depth` (The opaque depth the background shows past.), `radiance` (The background's radiance cube.).
 
 - in `into: color_target` (optional): Where to write. Unconnected means the frame's own target.
 - in `color: color_target`: The frame, as linear radiance.

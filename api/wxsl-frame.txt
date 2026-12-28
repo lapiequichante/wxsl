@@ -241,10 +241,12 @@ pub const wxsl_frame::effect::stylize::OUTLINE: wxsl_frame::effect::Effect
 pub const wxsl_frame::effect::stylize::PAPER: wxsl_frame::effect::Effect
 pub const wxsl_frame::effect::stylize::PIXELATE: wxsl_frame::effect::Effect
 pub const wxsl_frame::effect::stylize::SKY: wxsl_frame::effect::Effect
+pub const wxsl_frame::effect::stylize::WATERCOLOR: wxsl_frame::effect::Effect
 pub fn wxsl_frame::effect::stylize::outline(&mut wxsl_frame::graph::FrameGraph, wxsl_frame::pass::ResourceId, wxsl_frame::pass::ResourceId, wxsl_frame::pass::ResourceId, f32, &str)
 pub fn wxsl_frame::effect::stylize::paper(&mut wxsl_frame::graph::FrameGraph, wxsl_frame::pass::ResourceId, &str) -> wxsl_frame::pass::ResourceId
 pub fn wxsl_frame::effect::stylize::pixelate(&mut wxsl_frame::graph::FrameGraph, wxsl_frame::pass::ResourceId, wxsl_frame::pass::Attachment, f32, &str)
 pub fn wxsl_frame::effect::stylize::sky(&mut wxsl_frame::graph::FrameGraph, wxsl_frame::pass::ResourceId, wxsl_frame::pass::ResourceId, wxsl_frame::pass::ResourceId, [f32; 2], &str) -> wxsl_frame::pass::ResourceId
+pub fn wxsl_frame::effect::stylize::watercolor(&mut wxsl_frame::graph::FrameGraph, wxsl_frame::pass::ResourceId, &str) -> wxsl_frame::pass::ResourceId
 pub mod wxsl_frame::effect::sun
 pub const wxsl_frame::effect::sun::SUN: wxsl_frame::effect::Effect
 pub const wxsl_frame::effect::sun::SUN_RADIUS: f32

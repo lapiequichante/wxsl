@@ -278,7 +278,7 @@ view_get lists, or shaded: a surface channel (albedo, normal, depth, metallic-ro
 occlusion; uv, mip level, instance id and material id in forward; feature channels in \
 deferred), or a view of the frame (wireframe, overdraw in forward, light count per cluster, \
 cascades, shadow atlas). A view of the frame stays on across a pipeline change. surface_style: a style view_get lists \
-(toon, low_poly, pixel_art, clay, graphite) for every surface, or photoreal for each its own.",
+(toon, low_poly, pixel_art, clay, graphite, shaded_graphite, watercolor, colored_pencil, crayon) for every surface, or photoreal for each its own.",
             json!({"type": "object", "properties": {
                 "mode": {"type": "string", "enum": ["material", "pipeline", "scene"]},
                 "pipeline": {"type": "string"},

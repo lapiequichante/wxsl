@@ -16,3 +16,4 @@ category-sample sample sample all
 category-filter sample filter filter
 style-toon style toon all
 style-graphite style graphite all
+style-watercolor style watercolor all

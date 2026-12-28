@@ -3,10 +3,12 @@
 //! Reads the radiance cube along each ray where no opaque surface is.
 //! `params.facets` triangles across half a cube face hold one direction
 //! each, so the sky becomes flat polygons; `params.bands` is how many stops
-//! of light one flat band covers. Zero leaves either out.
+//! of light one flat band covers. Zero leaves either out. In a frame drawn on
+//! paper, by its style, the sky is drawn the same way instead.
 
 import package::color::luminance::luminance;
-import package::lighting::styles::graphite::graphite_stroke;
+import package::lighting::styles::graphite::DrawingSheet;
+import package::lighting::styles::paper::drawn_light;
 import package::wxsl::bindings::{point_sampler, camera, scene, environment_lut_sampler};
 
 @group(3) @binding(0) var color_image: texture_2d<f32>;
@@ -15,6 +17,7 @@ import package::wxsl::bindings::{point_sampler, camera, scene, environment_lut_s
 
 // How much lighter or darker one facet may be than the sky it covers.
 const JITTER: f32 = 0.07;
+const TURN: f32 = 6.283185307179586;
 
 @vertex
 fn style_sky_vs(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
@@ -68,6 +71,16 @@ fn style_sky_fs(@builtin(position) position: vec4f) -> @location(0) vec4f {
     let near = camera.inverse_view_proj * vec4f(xy, 0.0, 1.0);
     let far = camera.inverse_view_proj * vec4f(xy, 0.5, 1.0);
     var ray = vec4f(normalize(far.xyz / far.w - near.xyz / near.w), 1.0);
+    // Pencil strokes along the horizon and across it, fixed to the sky. The
+    // angles' derivatives are the ray's, which has no seam behind the viewer.
+    let dx = dpdx(ray.xyz);
+    let dy = dpdy(ray.xyz);
+    let ring = max(dot(ray.xz, ray.xz), 1e-6);
+    let turn = vec2f(ray.x * dx.z - ray.z * dx.x, ray.x * dy.z - ray.z * dy.x) / ring;
+    let climb = vec2f(dx.y, dy.y) / sqrt(ring);
+    let sheet = vec2f(atan2(ray.z, ray.x), asin(clamp(ray.y, -1.0, 1.0))) / TURN;
+    let sheet_dx = vec2f(turn.x, climb.x) / TURN;
+    let sheet_dy = vec2f(turn.y, climb.y) / TURN;
     if params.facets >= 1.0 {
         ray = facet(ray.xyz, round(params.facets));
     }
@@ -82,12 +95,8 @@ fn style_sky_fs(@builtin(position) position: vec4f) -> @location(0) vec4f {
     }
     let depth = textureSampleLevel(depth_image, point_sampler, uv, 0.0).x;
     let behind = textureLoad(color_image, vec2i(position.xy), 0);
-    if params.graphite > 0.0 && depth >= 1.0 {
-        // Keep the sky light enough to see the pencil, even at night.
-        let pencil = graphite_stroke(position.xy, vec2f(0.966, -0.259));
-        let paper = mix(0.35, 1.65, level / (level + 0.4));
-        let pressure = mix(0.74, 0.38, saturate(level));
-        light = vec3f(paper * (1.0 - pencil * pressure * saturate(params.graphite)));
+    if depth >= 1.0 && scene.surface_style >= 5u {
+        light = drawn_light(light, DrawingSheet(sheet, sheet_dx, sheet_dy), scene.surface_style);
     }
     return select(behind, vec4f(light, 1.0), depth >= 1.0);
 }

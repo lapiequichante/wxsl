@@ -1,7 +1,6 @@
-//! Paper tooth and pencil edges over the assembled linear frame.
+//! Warm paper and pencil edges over the assembled linear frame.
 
 import package::color::luminance::luminance;
-import package::generative::hash13::hash13;
 
 @group(3) @binding(0) var color_image: texture_2d<f32>;
 
@@ -30,9 +29,7 @@ fn paper_fs(@builtin(position) position: vec4f) -> @location(0) vec4f {
         min(value_at(pixel - y, last), value_at(pixel + y, last)),
     );
     let edge = smoothstep(0.12, 0.65, (value - neighbor) / max(value, 0.08));
-    let tooth = hash13(vec3f(position.xy, 0.0)) - 0.5;
     let ink = 1.0 - saturate(params.strength) * edge;
-    let paper = 1.0 + saturate(params.grain) * tooth;
     let tint = vec3f(1.0, 0.975, 0.91);
-    return vec4f(tint * (value * ink * paper), color.a);
+    return vec4f(tint * (value * ink), color.a);
 }

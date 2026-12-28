@@ -1751,6 +1751,7 @@ pub wxsl_core::material::MaterialConfig::forward_shaded: bool
 pub wxsl_core::material::MaterialConfig::macros: wxsl_core::macros::MacroSet
 pub wxsl_core::material::MaterialConfig::max_layers: i32
 pub wxsl_core::material::MaterialConfig::model: core::option::Option<alloc::string::String>
+pub wxsl_core::material::MaterialConfig::overlay: bool
 pub wxsl_core::material::MaterialConfig::receive_shadow: bool
 pub wxsl_core::material::MaterialConfig::render_order: i32
 pub wxsl_core::material::MaterialConfig::style: core::option::Option<alloc::string::String>
@@ -1763,6 +1764,7 @@ pub fn wxsl_core::material::MaterialConfig::with_features(self, alloc::vec::Vec<
 pub fn wxsl_core::material::MaterialConfig::with_macros(wxsl_core::macros::MacroSet) -> Self
 pub fn wxsl_core::material::MaterialConfig::with_max_layers(self, i32) -> Self
 pub fn wxsl_core::material::MaterialConfig::with_model(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn wxsl_core::material::MaterialConfig::with_overlay(self, bool) -> Self
 pub fn wxsl_core::material::MaterialConfig::with_render_order(self, i32) -> Self
 pub fn wxsl_core::material::MaterialConfig::with_shadows(self, bool, bool) -> Self
 pub fn wxsl_core::material::MaterialConfig::with_style(self, impl core::convert::Into<alloc::string::String>) -> Self
@@ -1795,6 +1797,7 @@ pub wxsl_core::material::ResolvedMaterialConfig::forward_shaded: bool
 pub wxsl_core::material::ResolvedMaterialConfig::lighting: wxsl_core::lighting::MaterialLighting
 pub wxsl_core::material::ResolvedMaterialConfig::macros: wxsl_core::macros::MacroSet
 pub wxsl_core::material::ResolvedMaterialConfig::max_layers: i32
+pub wxsl_core::material::ResolvedMaterialConfig::overlay: bool
 pub wxsl_core::material::ResolvedMaterialConfig::render_order: i32
 pub wxsl_core::material::ResolvedMaterialConfig::tags: wxsl_core::scene::Tags
 impl wxsl_core::material::ResolvedMaterialConfig
@@ -3302,6 +3305,7 @@ pub fn wxsl_core::stages::analyze(&wxsl_core::graph::Graph, &wxsl_core::node::No
 pub mod wxsl_core::style
 pub struct wxsl_core::style::StyleLighting
 pub wxsl_core::style::StyleLighting::ambient: &'static str
+pub wxsl_core::style::StyleLighting::emission: bool
 pub wxsl_core::style::StyleLighting::light: &'static str
 pub wxsl_core::style::StyleLighting::resolve: &'static str
 impl core::clone::Clone for wxsl_core::style::StyleLighting
@@ -3324,16 +3328,20 @@ impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::style::StyleLighting
 impl core::panic::unwind_safe::UnwindSafe for wxsl_core::style::StyleLighting
 #[non_exhaustive] pub struct wxsl_core::style::SurfaceStyle
 pub wxsl_core::style::SurfaceStyle::doc: &'static str
+pub wxsl_core::style::SurfaceStyle::glass: core::option::Option<&'static str>
 pub wxsl_core::style::SurfaceStyle::id: u32
 pub wxsl_core::style::SurfaceStyle::lighting: core::option::Option<wxsl_core::style::StyleLighting>
 pub wxsl_core::style::SurfaceStyle::module: &'static str
 pub wxsl_core::style::SurfaceStyle::name: &'static str
 pub wxsl_core::style::SurfaceStyle::surface: core::option::Option<&'static str>
+pub wxsl_core::style::SurfaceStyle::unlit: core::option::Option<&'static str>
 impl wxsl_core::style::SurfaceStyle
+pub const fn wxsl_core::style::SurfaceStyle::glass(self, &'static str) -> Self
 pub const fn wxsl_core::style::SurfaceStyle::lighting(self, wxsl_core::style::StyleLighting) -> Self
 pub const fn wxsl_core::style::SurfaceStyle::new(u32, &'static str, &'static str, &'static str) -> Self
 pub fn wxsl_core::style::SurfaceStyle::output_def(&self) -> wxsl_core::node::NodeDefinition
 pub const fn wxsl_core::style::SurfaceStyle::surface(self, &'static str) -> Self
+pub const fn wxsl_core::style::SurfaceStyle::unlit(self, &'static str) -> Self
 impl core::clone::Clone for wxsl_core::style::SurfaceStyle
 pub fn wxsl_core::style::SurfaceStyle::clone(&self) -> Self
 impl core::cmp::Eq for wxsl_core::style::SurfaceStyle
@@ -4351,6 +4359,7 @@ pub wxsl_core::MaterialConfig::forward_shaded: bool
 pub wxsl_core::MaterialConfig::macros: wxsl_core::macros::MacroSet
 pub wxsl_core::MaterialConfig::max_layers: i32
 pub wxsl_core::MaterialConfig::model: core::option::Option<alloc::string::String>
+pub wxsl_core::MaterialConfig::overlay: bool
 pub wxsl_core::MaterialConfig::receive_shadow: bool
 pub wxsl_core::MaterialConfig::render_order: i32
 pub wxsl_core::MaterialConfig::style: core::option::Option<alloc::string::String>
@@ -4363,6 +4372,7 @@ pub fn wxsl_core::material::MaterialConfig::with_features(self, alloc::vec::Vec<
 pub fn wxsl_core::material::MaterialConfig::with_macros(wxsl_core::macros::MacroSet) -> Self
 pub fn wxsl_core::material::MaterialConfig::with_max_layers(self, i32) -> Self
 pub fn wxsl_core::material::MaterialConfig::with_model(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn wxsl_core::material::MaterialConfig::with_overlay(self, bool) -> Self
 pub fn wxsl_core::material::MaterialConfig::with_render_order(self, i32) -> Self
 pub fn wxsl_core::material::MaterialConfig::with_shadows(self, bool, bool) -> Self
 pub fn wxsl_core::material::MaterialConfig::with_style(self, impl core::convert::Into<alloc::string::String>) -> Self
@@ -4711,6 +4721,7 @@ pub wxsl_core::ResolvedMaterialConfig::forward_shaded: bool
 pub wxsl_core::ResolvedMaterialConfig::lighting: wxsl_core::lighting::MaterialLighting
 pub wxsl_core::ResolvedMaterialConfig::macros: wxsl_core::macros::MacroSet
 pub wxsl_core::ResolvedMaterialConfig::max_layers: i32
+pub wxsl_core::ResolvedMaterialConfig::overlay: bool
 pub wxsl_core::ResolvedMaterialConfig::render_order: i32
 pub wxsl_core::ResolvedMaterialConfig::tags: wxsl_core::scene::Tags
 impl wxsl_core::material::ResolvedMaterialConfig
@@ -4971,6 +4982,7 @@ impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::graph::SocketRef
 impl core::panic::unwind_safe::UnwindSafe for wxsl_core::graph::SocketRef
 pub struct wxsl_core::StyleLighting
 pub wxsl_core::StyleLighting::ambient: &'static str
+pub wxsl_core::StyleLighting::emission: bool
 pub wxsl_core::StyleLighting::light: &'static str
 pub wxsl_core::StyleLighting::resolve: &'static str
 impl core::clone::Clone for wxsl_core::style::StyleLighting
@@ -4993,16 +5005,20 @@ impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::style::StyleLighting
 impl core::panic::unwind_safe::UnwindSafe for wxsl_core::style::StyleLighting
 #[non_exhaustive] pub struct wxsl_core::SurfaceStyle
 pub wxsl_core::SurfaceStyle::doc: &'static str
+pub wxsl_core::SurfaceStyle::glass: core::option::Option<&'static str>
 pub wxsl_core::SurfaceStyle::id: u32
 pub wxsl_core::SurfaceStyle::lighting: core::option::Option<wxsl_core::style::StyleLighting>
 pub wxsl_core::SurfaceStyle::module: &'static str
 pub wxsl_core::SurfaceStyle::name: &'static str
 pub wxsl_core::SurfaceStyle::surface: core::option::Option<&'static str>
+pub wxsl_core::SurfaceStyle::unlit: core::option::Option<&'static str>
 impl wxsl_core::style::SurfaceStyle
+pub const fn wxsl_core::style::SurfaceStyle::glass(self, &'static str) -> Self
 pub const fn wxsl_core::style::SurfaceStyle::lighting(self, wxsl_core::style::StyleLighting) -> Self
 pub const fn wxsl_core::style::SurfaceStyle::new(u32, &'static str, &'static str, &'static str) -> Self
 pub fn wxsl_core::style::SurfaceStyle::output_def(&self) -> wxsl_core::node::NodeDefinition
 pub const fn wxsl_core::style::SurfaceStyle::surface(self, &'static str) -> Self
+pub const fn wxsl_core::style::SurfaceStyle::unlit(self, &'static str) -> Self
 impl core::clone::Clone for wxsl_core::style::SurfaceStyle
 pub fn wxsl_core::style::SurfaceStyle::clone(&self) -> Self
 impl core::cmp::Eq for wxsl_core::style::SurfaceStyle

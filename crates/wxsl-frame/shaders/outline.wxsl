@@ -6,7 +6,11 @@
 //! nearest of the points, which makes the threshold a proportion of the depth
 //! rather than a distance. In an orthographic view it is the depth itself that
 //! is linear, and the view's height the threshold is a proportion of.
+//!
+//! In a graphite frame it also traces the textures: a Sobel filter over the
+//! lightness that style leaves in its tint.
 
+import package::lighting::styles::graphite::graphite_lightness;
 import package::wxsl::bindings::{camera, point_sampler};
 
 @group(3) @binding(0) var color_image: texture_2d<f32>;
@@ -47,6 +51,23 @@ fn bend(pixel: vec2f, step: vec2f, here: f32, size: vec2f) -> f32 {
     return abs(a + b - 2.0 * here) / scale;
 }
 
+// How sharply the surfaces' own lightness changes at `pixel`: Sobel's two
+// gradients. None next to a pixel that is not graphite.
+fn texture_edge(pixel: vec2i, last: vec2i) -> f32 {
+    var across = vec2f(0.0);
+    var known = 1.0;
+    for (var y = -1; y <= 1; y = y + 1) {
+        for (var x = -1; x <= 1; x = x + 1) {
+            let at = clamp(pixel + vec2i(x, y), vec2i(0), last);
+            let tone = graphite_lightness(textureLoad(color_image, at, 0).rgb);
+            let weight = vec2f(f32(x * (2 - abs(y))), f32(y * (2 - abs(x))));
+            across += weight * tone.x;
+            known = min(known, tone.y);
+        }
+    }
+    return length(across) * 0.25 * known;
+}
+
 @fragment
 fn outline_fs(@builtin(position) position: vec4f) -> @location(0) vec4f {
     let color = textureLoad(color_image, vec2i(position.xy), 0);
@@ -64,6 +85,11 @@ fn outline_fs(@builtin(position) position: vec4f) -> @location(0) vec4f {
         near = 1.0 / view_height();
     }
     let fade = saturate(near * params.reach - 1.0);
-    let ink = smoothstep(FAINT, FULL, max(across, down)) * fade * saturate(params.strength);
+    var ink = smoothstep(FAINT, FULL, max(across, down)) * fade;
+    if params.texture > 0.0 {
+        let edge = texture_edge(vec2i(position.xy), vec2i(size) - vec2i(1));
+        ink = max(ink, smoothstep(0.05, 0.35, edge) * saturate(params.texture));
+    }
+    ink = ink * saturate(params.strength);
     return vec4f(mix(color.rgb, params.color.rgb, ink), color.a);
 }

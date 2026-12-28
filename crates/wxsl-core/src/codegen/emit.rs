@@ -195,7 +195,11 @@ impl Emitter<'_> {
             self.request_import(abi::SURFACE_MODULE, abi::SURFACE_STRUCT);
             self.request_import(abi::SURFACE_MODULE, abi::DEFAULT_SURFACE_FN);
             for style in self.options.material.lighting.set().styles() {
-                if let Some(hook) = style.surface {
+                if let Some(hook) = style.surface_in(self.options.stage) {
+                    self.request_import("package::wxsl::bindings", "scene");
+                    self.request_import(style.module, hook);
+                }
+                if let Some(hook) = style.unlit {
                     self.request_import("package::wxsl::bindings", "scene");
                     self.request_import(style.module, hook);
                 }
@@ -868,11 +872,21 @@ impl Emitter<'_> {
                 abi::SHADED_VAR,
             );
             out.push_str(&fragment.body);
-            let _ = writeln!(
-                out,
-                "    return {};",
-                fragment.input(abi::SOCKET_FRAGMENT_COLOR, abi::SHADED_VAR)
-            );
+            let color = fragment.input(abi::SOCKET_FRAGMENT_COLOR, abi::SHADED_VAR);
+            // A lit colour is already in its style.
+            let styles = options.material.lighting.styles();
+            let styled = match parts.unlit && !options.material.overlay {
+                true => styles.switch(|style| {
+                    let hook = style.unlit?;
+                    let ctx = abi::CONTEXT_VAR;
+                    Some(format!("return {hook}(color, {ctx}, {});", styles.pick))
+                }),
+                false => String::new(),
+            };
+            let _ = match styled.is_empty() {
+                true => writeln!(out, "    return {color};"),
+                false => writeln!(out, "    let color = {color};\n{styled}    return color;"),
+            };
             out.push_str("}\n");
         }
 
@@ -899,7 +913,7 @@ impl Emitter<'_> {
             // The surface's style has the last word on the surface.
             out.push_str(&options.material.lighting.styles().switch(|style| {
                 style
-                    .surface
+                    .surface_in(options.stage)
                     .map(|hook| format!("return {hook}(surface, {});", abi::CONTEXT_VAR))
             }));
             out.push_str("    return surface;\n}\n");

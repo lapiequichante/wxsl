@@ -1,8 +1,8 @@
 //! The screen half of the surface styles (`wxsl_core::style`): ink outlines,
-//! paper grain, the pixels of pixel art and a sky to match.
+//! warm paper, the pixels of pixel art and a sky to match.
 //!
 //! [`sky`] goes over the background. [`outline`] and [`paper`] go over the
-//! shaded frame before the tonemap. [`pixelate`]
+//! shaded frame before the tonemap, and so does [`watercolor`]. [`pixelate`]
 //! goes after it, because a palette is made of display colours.
 
 use super::{
@@ -15,11 +15,13 @@ use wxsl_core::node::Value;
 
 /// Ink where the depth breaks: silhouettes and sharp creases, `width` pixels
 /// wide, `color` mixed in by `strength`. A plane never inks itself, however
-/// grazing, and distant lines fade out past `reach` world units.
+/// grazing, and distant lines fade out past `reach` world units. `texture`
+/// also inks the edges in the textures of a frame in the graphite style.
 pub const OUTLINE: Effect = Effect {
     id: "wxsl.outline",
     label: "outline",
-    description: "Ink silhouettes and creases found in the depth.",
+    description:
+        "Ink silhouettes and creases found in the depth, and a graphite drawing's textures.",
     kind: EffectKind::Screen {
         vertex_entry: "outline_vs",
         fragment_entry: "outline_fs",
@@ -56,6 +58,10 @@ pub const OUTLINE: Effect = Effect {
             name: "reach",
             default: Value::F32(200.0),
         },
+        EffectParameter {
+            name: "texture",
+            default: Value::F32(0.0),
+        },
     ],
     shader: EffectShader::Source {
         path: "package::wxsl::outline",
@@ -64,11 +70,14 @@ pub const OUTLINE: Effect = Effect {
     downlevel: Downlevel::Portable,
 };
 
-/// A monochrome drawing on warm paper, with grain fixed to the sheet.
+/// A monochrome drawing on warm paper. The paper's grain is the style's own,
+/// laid on the surfaces.
+/// `strength` also darkens the light side of every change in value, which
+/// thickens a pencil's strokes.
 pub const PAPER: Effect = Effect {
     id: "wxsl.paper",
     label: "paper",
-    description: "Finish a graphite drawing with paper grain and fine lines at changes in value.",
+    description: "Finish a graphite drawing on warm paper, with lines at changes in value.",
     kind: EffectKind::Screen {
         vertex_entry: "paper_vs",
         fragment_entry: "paper_fs",
@@ -80,19 +89,48 @@ pub const PAPER: Effect = Effect {
         history: 0,
     }],
     outputs: &[],
-    parameters: &[
-        EffectParameter {
-            name: "grain",
-            default: Value::F32(0.18),
-        },
-        EffectParameter {
-            name: "strength",
-            default: Value::F32(0.6),
-        },
-    ],
+    parameters: &[EffectParameter {
+        name: "strength",
+        default: Value::F32(0.0),
+    }],
     shader: EffectShader::Source {
         path: "package::wxsl::paper",
         wxsl: include_str!("../../shaders/paper.wxsl"),
+    },
+    downlevel: Downlevel::Portable,
+};
+
+/// A frame in the watercolor style left to bleed, `bleed` pixels far, with
+/// a dark `rim` inside each wash.
+/// Before the tonemap, and after any ink that should run too.
+pub const WATERCOLOR: Effect = Effect {
+    id: "wxsl.watercolor",
+    label: "watercolor",
+    description: "Let a watercolor's washes bleed and dry with a rim.",
+    kind: EffectKind::Screen {
+        vertex_entry: "watercolor_vs",
+        fragment_entry: "watercolor_fs",
+    },
+    inputs: &[EffectInput {
+        name: "color",
+        kind: EffectInputKind::Image,
+        description: "The frame, as linear radiance.",
+        history: 0,
+    }],
+    outputs: &[],
+    parameters: &[
+        EffectParameter {
+            name: "bleed",
+            default: Value::F32(5.0),
+        },
+        EffectParameter {
+            name: "rim",
+            default: Value::F32(1.0),
+        },
+    ],
+    shader: EffectShader::Source {
+        path: "package::wxsl::watercolor",
+        wxsl: include_str!("../../shaders/watercolor.wxsl"),
     },
     downlevel: Downlevel::Portable,
 };
@@ -143,11 +181,13 @@ pub const PIXELATE: Effect = Effect {
 
 /// The background redrawn from its radiance cube in flat bands of `bands`
 /// stops, in flat triangles, `facets` across half a cube face, or both. Zero
-/// leaves either out. The styles do not reach it: no surface is there.
+/// leaves either out. The styles do not reach it, as no surface is there; in
+/// a frame in one that draws on paper, this draws the background to match.
 pub const SKY: Effect = Effect {
     id: "wxsl.style_sky",
     label: "stylized sky",
-    description: "Redraw the background in flat bands, facets or graphite strokes.",
+    description:
+        "Redraw the background in flat bands or facets, or as the frame's style draws on paper.",
     kind: EffectKind::Screen {
         vertex_entry: "style_sky_vs",
         fragment_entry: "style_sky_fs",
@@ -180,10 +220,6 @@ pub const SKY: Effect = Effect {
         },
         EffectParameter {
             name: "facets",
-            default: Value::F32(0.0),
-        },
-        EffectParameter {
-            name: "graphite",
             default: Value::F32(0.0),
         },
     ],
@@ -241,6 +277,17 @@ pub fn paper(graph: &mut FrameGraph, color: ResourceId, name: &str) -> ResourceI
     let into = graph.resource(ResourceDesc::color(name, TextureFormat::Rgba16Float));
     graph.pass(
         PassDesc::screen(name, PAPER.id)
+            .with_color(Attachment::clear(into, Color::TRANSPARENT))
+            .with_reads([Read::current(color)]),
+    );
+    into
+}
+
+/// Let the washes of `color` bleed in the pass labelled `name`.
+pub fn watercolor(graph: &mut FrameGraph, color: ResourceId, name: &str) -> ResourceId {
+    let into = graph.resource(ResourceDesc::color(name, TextureFormat::Rgba16Float));
+    graph.pass(
+        PassDesc::screen(name, WATERCOLOR.id)
             .with_color(Attachment::clear(into, Color::TRANSPARENT))
             .with_reads([Read::current(color)]),
     );
