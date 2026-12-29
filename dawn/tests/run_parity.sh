@@ -17,6 +17,7 @@ while read -r scene_name mode input pipeline || [[ -n "$scene_name" ]]; do
         default) args+=(--probes) ;;
         scene) args+=(--scene "$input") ;;
         pipeline) args+=(--pipeline "$input") ;;
+        style) args+=(--style "$input" --width 320 --height 240) ;;
         sample) args+=(--sample "$input" --width 192 --height 144) ;;
         *) echo "Unknown fixture mode: $mode" >&2; exit 1 ;;
     esac

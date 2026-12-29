@@ -188,15 +188,8 @@ impl Stage {
                             * Mat4::from_rotation_x(0.3),
                     ),
             );
-            self.renderer.render(
-                &self.gpu.device,
-                &self.gpu.queue,
-                &RenderRequest {
-                    view,
-                    environment: &environment,
-                    draws: &draws,
-                },
-            )?;
+            self.renderer
+                .render(&RenderRequest::new(view, &environment, &draws))?;
             return Ok(());
         }
         if matches!(demo.name, "ibl-grid" | "ibl-grid-sky") {
@@ -212,15 +205,8 @@ impl Stage {
                         .with_bindings(bindings),
                 );
             }
-            self.renderer.render(
-                &self.gpu.device,
-                &self.gpu.queue,
-                &RenderRequest {
-                    view,
-                    environment: &environment,
-                    draws: &draws,
-                },
-            )?;
+            self.renderer
+                .render(&RenderRequest::new(view, &environment, &draws))?;
             return Ok(());
         }
         if demo.name == "shadow" {
@@ -242,15 +228,8 @@ impl Stage {
             ]
             .into_iter()
             .collect();
-            self.renderer.render(
-                &self.gpu.device,
-                &self.gpu.queue,
-                &RenderRequest {
-                    view,
-                    environment: &environment,
-                    draws: &draws,
-                },
-            )?;
+            self.renderer
+                .render(&RenderRequest::new(view, &environment, &draws))?;
             return Ok(());
         }
         if demo.name == "cascade" {
@@ -289,15 +268,8 @@ impl Stage {
                         .with_attributes(tint),
                 );
             }
-            self.renderer.render(
-                &self.gpu.device,
-                &self.gpu.queue,
-                &RenderRequest {
-                    view,
-                    environment: &environment,
-                    draws: &draws,
-                },
-            )?;
+            self.renderer
+                .render(&RenderRequest::new(view, &environment, &draws))?;
             return Ok(());
         }
         if matches!(
@@ -366,15 +338,8 @@ impl Stage {
                         .with_transform(transform),
                 );
             }
-            self.renderer.render(
-                &self.gpu.device,
-                &self.gpu.queue,
-                &RenderRequest {
-                    view,
-                    environment: &environment,
-                    draws: &draws,
-                },
-            )?;
+            self.renderer
+                .render(&RenderRequest::new(view, &environment, &draws))?;
             return Ok(());
         }
         if matches!(demo.name, "area-texture" | "neon" | "headlights") {
@@ -388,15 +353,8 @@ impl Stage {
                 demo.name,
                 time,
             );
-            self.renderer.render(
-                &self.gpu.device,
-                &self.gpu.queue,
-                &RenderRequest {
-                    view,
-                    environment: &environment,
-                    draws: &draws,
-                },
-            )?;
+            self.renderer
+                .render(&RenderRequest::new(view, &environment, &draws))?;
             return Ok(());
         }
         if matches!(demo.name, "sixteen" | "clustered") {
@@ -421,15 +379,8 @@ impl Stage {
             ]
             .into_iter()
             .collect();
-            self.renderer.render(
-                &self.gpu.device,
-                &self.gpu.queue,
-                &RenderRequest {
-                    view,
-                    environment: &environment,
-                    draws: &draws,
-                },
-            )?;
+            self.renderer
+                .render(&RenderRequest::new(view, &environment, &draws))?;
             return Ok(());
         }
         if demo.name == "peel" {
@@ -474,15 +425,8 @@ impl Stage {
                         .with_attributes(&tint)
                 })
                 .collect();
-            self.renderer.render(
-                &self.gpu.device,
-                &self.gpu.queue,
-                &RenderRequest {
-                    view,
-                    environment: &environment,
-                    draws: &draws,
-                },
-            )?;
+            self.renderer
+                .render(&RenderRequest::new(view, &environment, &draws))?;
             return Ok(());
         }
         if demo.name == "render-order" {
@@ -519,15 +463,8 @@ impl Stage {
                     .with_attributes(&tint),
             ];
             let draws: DrawList = items.into_iter().collect();
-            self.renderer.render(
-                &self.gpu.device,
-                &self.gpu.queue,
-                &RenderRequest {
-                    view,
-                    environment: &environment,
-                    draws: &draws,
-                },
-            )?;
+            self.renderer
+                .render(&RenderRequest::new(view, &environment, &draws))?;
             return Ok(());
         }
         if demo.name == "sdf-aa" {
@@ -541,15 +478,8 @@ impl Stage {
                 .with_bindings(&self.sdf_aa.bindings)]
             .into_iter()
             .collect();
-            self.renderer.render(
-                &self.gpu.device,
-                &self.gpu.queue,
-                &RenderRequest {
-                    view,
-                    environment: &environment,
-                    draws: &draws,
-                },
-            )?;
+            self.renderer
+                .render(&RenderRequest::new(view, &environment, &draws))?;
             return Ok(());
         }
         if matches!(demo.name, "iridescence" | "sheen" | "ibl-mirror") {
@@ -565,15 +495,8 @@ impl Stage {
                 .with_bindings(&layer.bindings)]
             .into_iter()
             .collect();
-            self.renderer.render(
-                &self.gpu.device,
-                &self.gpu.queue,
-                &RenderRequest {
-                    view,
-                    environment: &environment,
-                    draws: &draws,
-                },
-            )?;
+            self.renderer
+                .render(&RenderRequest::new(view, &environment, &draws))?;
             return Ok(());
         }
         // A demo with a material of its own draws it; every other demo
@@ -606,15 +529,8 @@ impl Stage {
                 step,
             },
         );
-        self.renderer.render(
-            &self.gpu.device,
-            &self.gpu.queue,
-            &RenderRequest {
-                view,
-                environment: &environment,
-                draws: &draws,
-            },
-        )?;
+        self.renderer
+            .render(&RenderRequest::new(view, &environment, &draws))?;
         Ok(())
     }
 }

@@ -1,13 +1,14 @@
 [package]
 name = "wxsl-core"
 description = "GUI-agnostic shader node graph model, node/socket traits and WXSL codegen glue for wxsl. No wgpu, no GUI toolkit."
-version = "0.1.0"
+version = "0.2.0"
 edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 repository.workspace = true
-homepage.workspace = true
 license.workspace = true
+keywords = ["shader", "wgsl", "node-graph", "codegen", "material"]
+categories = ["graphics", "rendering"]
 
 [dependencies]
 serde = { workspace = true, optional = true }

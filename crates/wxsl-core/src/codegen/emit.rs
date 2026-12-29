@@ -194,6 +194,16 @@ impl Emitter<'_> {
         if shades {
             self.request_import(abi::SURFACE_MODULE, abi::SURFACE_STRUCT);
             self.request_import(abi::SURFACE_MODULE, abi::DEFAULT_SURFACE_FN);
+            for style in self.options.material.lighting.set().styles() {
+                if let Some((hook, _)) = style.surface_in(self.options.stage) {
+                    self.request_import("package::wxsl::bindings", "scene");
+                    self.request_import(style.module, hook);
+                }
+                if let Some(hook) = style.unlit {
+                    self.request_import("package::wxsl::bindings", "scene");
+                    self.request_import(style.module, hook);
+                }
+            }
         }
         self.request_import(abi::SURFACE_MODULE, abi::CONTEXT_STRUCT);
         // Both halves of the vertex stage read it: the displacement and
@@ -257,6 +267,7 @@ impl Emitter<'_> {
                             &crate::lighting::Dispatch::Direct(
                                 *self.options.material.lighting.model(),
                             ),
+                            self.options.material.lighting.styles(),
                             self.options.material.lighting.features(),
                             // This module declares the macros in effect itself;
                             // a second declaration would not compile.
@@ -290,6 +301,7 @@ impl Emitter<'_> {
                             &crate::lighting::Dispatch::Direct(
                                 *self.options.material.lighting.model(),
                             ),
+                            self.options.material.lighting.styles(),
                             self.options.material.lighting.features(),
                             false,
                         );
@@ -860,11 +872,21 @@ impl Emitter<'_> {
                 abi::SHADED_VAR,
             );
             out.push_str(&fragment.body);
-            let _ = writeln!(
-                out,
-                "    return {};",
-                fragment.input(abi::SOCKET_FRAGMENT_COLOR, abi::SHADED_VAR)
-            );
+            let color = fragment.input(abi::SOCKET_FRAGMENT_COLOR, abi::SHADED_VAR);
+            // A lit colour is already in its style.
+            let styles = options.material.lighting.styles();
+            let styled = match parts.unlit && !options.material.overlay {
+                true => styles.switch(|style| {
+                    let hook = style.unlit?;
+                    let ctx = abi::CONTEXT_VAR;
+                    Some(format!("return {hook}(color, {ctx}, {});", styles.pick))
+                }),
+                false => String::new(),
+            };
+            let _ = match styled.is_empty() {
+                true => writeln!(out, "    return {color};"),
+                false => writeln!(out, "    let color = {color};\n{styled}    return color;"),
+            };
             out.push_str("}\n");
         }
 
@@ -888,6 +910,16 @@ impl Emitter<'_> {
             for (field, expr) in &surface.inputs {
                 let _ = writeln!(out, "    surface.{field} = {expr};");
             }
+            // The surface's style has the last word on the surface.
+            let styles = options.material.lighting.styles();
+            out.push_str(&styles.switch(|style| {
+                let (hook, glass) = style.surface_in(options.stage)?;
+                let ctx = abi::CONTEXT_VAR;
+                Some(match glass {
+                    true => format!("return {hook}(surface, {ctx}, {});", styles.pick),
+                    false => format!("return {hook}(surface, {ctx});"),
+                })
+            }));
             out.push_str("    return surface;\n}\n");
         }
 

@@ -156,6 +156,16 @@ modules! {
     // The lighting models (`wxsl_core::lighting::DEFAULT_MODELS`). Kept out
     // of the node derivation on purpose: they are shaded through the
     // registry's contract, not placed on a canvas.
+    // The surface styles, rows of `wxsl_core::style::STYLES`.
+    "package::lighting::styles::clay" => "lighting/styles/clay.wxsl",
+    "package::lighting::styles::crayon" => "lighting/styles/crayon.wxsl",
+    "package::lighting::styles::film" => "lighting/styles/film.wxsl",
+    "package::lighting::styles::graphite" => "lighting/styles/graphite.wxsl",
+    "package::lighting::styles::low_poly" => "lighting/styles/low_poly.wxsl",
+    "package::lighting::styles::paper" => "lighting/styles/paper.wxsl",
+    "package::lighting::styles::print" => "lighting/styles/print.wxsl",
+    "package::lighting::styles::toon" => "lighting/styles/toon.wxsl",
+    "package::lighting::styles::watercolor" => "lighting/styles/watercolor.wxsl",
     "package::lighting::models::lambert" => "lighting/models/lambert.wxsl",
     "package::lighting::models::phong" => "lighting/models/phong.wxsl",
     "package::lighting::models::pbr" => "lighting/models/pbr.wxsl",

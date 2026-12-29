@@ -31,5 +31,8 @@ current design, see [Architecture](../architecture.md).
 | [Render planar reflections with a mirrored view](0023-planar-reflections.md) | Accepted |
 | [Simulate and draw GPU particles through effects](0024-gpu-particles.md) | Accepted |
 | [Select the environment BRDF LUT](0025-selectable-environment-brdf.md) | Accepted |
+| [Select surface styles at runtime](0026-surface-styles.md) | Accepted |
+| [Compile shaders ahead, create pipelines together](0027-compile-ahead.md) | Accepted |
+| [Compile lit shaders for a class of lights](0028-light-classes.md) | Accepted |
 
 Record new architectural decisions as short files in this directory and link them here.

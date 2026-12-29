@@ -41,6 +41,8 @@ composition against wgpu. Add `--hdri <file>`
 to both the exporter and `pbr_cube_cpp` for a real Radiance environment; without
 it the shared constant HDR fixture isolates thickness-dependent absorption.
 
+`bake_docs --style <name>` compiles a surface style in and draws the frame in it.
+
 Omit `--reference` to export without a device. `--scene`, `--graph`, `--width`
 and `--height` customize export input; the two stock pipeline documents stay
 shared. Mesh generation, draw selection, scheduling, layouts and shader

@@ -1,13 +1,17 @@
 [package]
 name = "wxsl"
 description = "WXSL shader node graphs on wgpu, with an optional visual node editor. See README for feature flags."
-version = "0.1.0"
+version = "0.2.0"
 edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 repository.workspace = true
-homepage.workspace = true
 license.workspace = true
+keywords = ["shader", "wgsl", "wgpu", "node-graph", "renderer"]
+categories = ["graphics", "rendering", "game-development"]
+
+[package.metadata.docs.rs]
+all-features = true
 
 [dependencies]
 wxsl-core = { workspace = true }
@@ -54,6 +58,11 @@ mcp = ["editor", "dep:wxsl-mcp"]
 [[example]]
 name = "viewer"
 # A glTF file imported as a scene document, lit by an HDR.
+required-features = ["gltf", "stdlib"]
+
+[[example]]
+name = "compile_bench"
+# Compiles an imported scene and reports what each step cost.
 required-features = ["gltf", "stdlib"]
 
 [[example]]
@@ -104,9 +113,25 @@ name = "mcp"
 required-features = ["mcp", "stdlib"]
 
 [[test]]
+name = "compile_budget"
+# Counts what compiling an imported scene asks for; no device.
+required-features = ["gltf", "stdlib"]
+
+[[test]]
 name = "gltf_import"
 # Imported glTF scenes on a device; skips without an adapter.
 required-features = ["gltf", "stdlib"]
+
+[[test]]
+name = "documents_0_1_0"
+# Files saved by 0.1.0 load and draw alike; the picture skips without an
+# adapter.
+required-features = ["render", "stdlib"]
+
+[[test]]
+name = "surface_styles"
+# One scene in every surface style, forward and deferred, on a device.
+required-features = ["render", "stdlib"]
 
 [[test]]
 name = "scene"

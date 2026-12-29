@@ -207,13 +207,16 @@ fn lights_and_cameras_become_the_environment_block() {
         environment.lights[1].kind,
         SceneLightKind::Spot { inner_angle, outer_angle } if inner_angle == 0.2 && outer_angle == 0.5
     ));
-    assert_eq!(environment.cameras.len(), 1);
-    assert_eq!(environment.cameras[0].fov_y, 0.8);
+    assert_eq!(environment.cameras.len(), 2);
+    assert_eq!(
+        environment.cameras[0].projection,
+        wxsl_core::scene::Projection::Perspective { fov_y: 0.8 }
+    );
     assert_eq!(environment.cameras[0].far, 50.0);
-    assert!(imported.warnings.iter().any(|warning| matches!(
-        warning,
-        ImportWarning::Node { node, .. } if node == "plan"
-    )));
+    assert_eq!(
+        environment.cameras[1].projection,
+        wxsl_core::scene::Projection::Orthographic { height: 2.0 }
+    );
 }
 
 #[test]

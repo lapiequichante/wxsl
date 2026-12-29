@@ -1,0 +1,129 @@
+//! pixelate — large pixels of a small palette (`effect::stylize`).
+//!
+//! Every pixel of a block answers the block's own colour: the average of a
+//! few points of it, so a thin line is dimmed rather than dropped at random.
+//! The palette is a grid in OKLab, where equal steps look equal: `levels` of
+//! lightness, and hue and chroma in steps as coarse. An ordered 4x4 pattern,
+//! one entry per block, spreads the rounding into the dither pixel art draws
+//! gradients with. `palette` picks one of the drawn palettes instead: the
+//! nearest of its sixteen colours.
+
+import package::color::linear_to_oklab::linear_to_oklab;
+import package::color::linear_to_srgb::linear_to_srgb;
+import package::color::oklab_to_linear::oklab_to_linear;
+import package::color::srgb_to_linear::srgb_to_linear;
+
+@group(3) @binding(0) var image: texture_2d<f32>;
+
+@vertex
+fn pixelate_vs(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
+    // A fullscreen triangle: (-1,-1), (3,-1), (-1,3).
+    let x = f32(i32(index & 1u) * 4 - 1);
+    let y = f32(i32(index >> 1u) * 4 - 1);
+    return vec4f(x, y, 0.0, 1.0);
+}
+
+// The Bayer pattern's threshold for a block, in -0.5..0.5, by interleaving
+// the bits of its coordinates.
+fn ordered(block: vec2u) -> f32 {
+    let x = block.x ^ block.y;
+    let y = block.y;
+    let index = ((x & 1u) << 3u) | ((y & 1u) << 2u) | (x & 2u) | ((y & 2u) >> 1u);
+    return (f32(index) + 0.5) / 16.0 - 0.5;
+}
+
+// Three palettes of sixteen colours, in OKLab.
+const COLORS = 16u;
+const PALETTES = array<vec3f, 48>(
+    // Ember.
+    vec3f(0.1695, 0.0228, -0.0115),
+    vec3f(0.2385, 0.0493, -0.0167),
+    vec3f(0.3188, 0.0860, -0.0043),
+    vec3f(0.4112, 0.1164, 0.0327),
+    vec3f(0.5122, 0.1323, 0.0766),
+    vec3f(0.6129, 0.1237, 0.1077),
+    vec3f(0.7119, 0.0890, 0.1267),
+    vec3f(0.8068, 0.0391, 0.1326),
+    vec3f(0.9028, 0.0010, 0.1069),
+    vec3f(0.9720, -0.0030, 0.0426),
+    vec3f(0.2818, -0.0095, -0.0390),
+    vec3f(0.4117, -0.0274, -0.0425),
+    vec3f(0.5649, -0.0471, -0.0245),
+    vec3f(0.7229, -0.0487, 0.0052),
+    vec3f(0.4424, 0.0378, 0.0308),
+    vec3f(0.6092, 0.0325, 0.0551),
+    // Meadow.
+    vec3f(0.1999, -0.0074, -0.0126),
+    vec3f(0.2892, -0.0232, -0.0047),
+    vec3f(0.3875, -0.0490, 0.0189),
+    vec3f(0.4981, -0.0728, 0.0483),
+    vec3f(0.6209, -0.0823, 0.0770),
+    vec3f(0.7450, -0.0760, 0.1013),
+    vec3f(0.8653, -0.0481, 0.0996),
+    vec3f(0.9573, -0.0108, 0.0458),
+    vec3f(0.3464, -0.0134, -0.0615),
+    vec3f(0.4976, -0.0302, -0.0778),
+    vec3f(0.6778, -0.0474, -0.0686),
+    vec3f(0.8524, -0.0430, -0.0270),
+    vec3f(0.3848, 0.0356, 0.0339),
+    vec3f(0.5308, 0.0433, 0.0621),
+    vec3f(0.6978, 0.0333, 0.0887),
+    vec3f(0.6264, 0.1439, 0.0779),
+    // Dusk.
+    vec3f(0.1692, 0.0060, -0.0367),
+    vec3f(0.2451, 0.0102, -0.0609),
+    vec3f(0.3365, 0.0183, -0.0788),
+    vec3f(0.4363, 0.0351, -0.0936),
+    vec3f(0.5393, 0.0569, -0.0926),
+    vec3f(0.6510, 0.0728, -0.0683),
+    vec3f(0.7634, 0.0735, -0.0300),
+    vec3f(0.8786, 0.0461, 0.0037),
+    vec3f(0.9643, 0.0117, 0.0175),
+    vec3f(0.3348, -0.0279, -0.0514),
+    vec3f(0.4776, -0.0542, -0.0482),
+    vec3f(0.6501, -0.0845, -0.0154),
+    vec3f(0.8150, -0.0753, 0.0258),
+    vec3f(0.4717, 0.1165, -0.0092),
+    vec3f(0.6169, 0.1409, 0.0468),
+    vec3f(0.7704, 0.0875, 0.0853),
+);
+
+// The colour of palette `which` nearest to `lab`.
+fn nearest(lab: vec3f, which: u32) -> vec3f {
+    var palettes = PALETTES;
+    let first = which * COLORS;
+    var best = palettes[first];
+    for (var index = first + 1u; index < first + COLORS; index++) {
+        let color = palettes[index];
+        if (distance(color, lab) < distance(best, lab)) {
+            best = color;
+        }
+    }
+    return best;
+}
+
+@fragment
+fn pixelate_fs(@builtin(position) position: vec4f) -> @location(0) vec4f {
+    let last = vec2i(textureDimensions(image)) - vec2i(1);
+    let size = max(round(params.size), 1.0);
+    let block = floor(position.xy / size);
+    var sum = vec4f(0.0);
+    for (var tap = 0; tap < 4; tap++) {
+        let at = (block + vec2f(0.25) + 0.5 * vec2f(f32(tap & 1), f32(tap >> 1))) * size;
+        let texel = textureLoad(image, min(vec2i(at), last), 0);
+        sum += vec4f(srgb_to_linear(texel.rgb), texel.a) * 0.25;
+    }
+    let steps = max(params.levels, 2.0) - 1.0;
+    let nudge = ordered(vec2u(block)) * params.dither / steps;
+    let lab = linear_to_oklab(max(sum.rgb, vec3f(0.0)));
+    // Chroma in half steps of lightness: its whole range is a third as wide.
+    let lightness = round((lab.x + nudge) * steps) / steps;
+    let chroma = round((lab.yz + vec2f(nudge * 0.25)) * steps * 2.0) / (steps * 2.0);
+    var chosen = vec3f(saturate(lightness), chroma);
+    if (params.palette >= 1.0) {
+        let spread = vec3f(nudge * steps * 0.12, 0.0, 0.0);
+        chosen = nearest(lab + spread, min(u32(params.palette), 3u) - 1u);
+    }
+    let picked = clamp(oklab_to_linear(chosen), vec3f(0.0), vec3f(1.0));
+    return vec4f(linear_to_srgb(picked), sum.a);
+}

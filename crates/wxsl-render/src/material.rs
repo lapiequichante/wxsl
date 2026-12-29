@@ -8,11 +8,11 @@
 //!
 //! Generating every stage up front is cheap: codegen is string building,
 //! and the expensive half — WXSL to WGSL to a `wgpu` module — stays lazy in
-//! [`crate::variants::ShaderVariants`], which compiles a stage the first
+//! `crate::variants::ShaderVariants`, which compiles a stage the first
 //! time a pass asks for it and never again.
 //!
 //! Macro variables can be overridden per material without touching the
-//! graph ([`Material::from_graph_with_macros`]), which is what a "toggle
+//! graph ([`Material::new`]), which is what a "toggle
 //! this at runtime" UI wants: the graph keeps the values it was authored
 //! with, and the override lives with the material instance.
 //!
@@ -43,6 +43,7 @@ use wxsl_core::macros::MacroSet;
 use wxsl_core::node::NodeRegistry;
 use wxsl_core::resources::{BufferLayout, FieldLayout, MaterialInterface, VertexAttributeBinding};
 use wxsl_core::scene::Tags;
+use wxsl_core::wxsl::stable_hash;
 
 use crate::error::RenderError;
 
@@ -63,6 +64,8 @@ pub struct Material {
     /// per frame is an allocation for something that cannot change while
     /// the material exists.
     signature: String,
+    /// The hash of `signature`, which the per-draw lookups key on.
+    signature_key: u64,
     /// `interface().geometry.instance().signature()`, built once.
     ///
     /// Consulted per draw per pass — it is what the frame's instance
@@ -81,50 +84,23 @@ pub struct Material {
 }
 
 impl Material {
-    /// Compile `graph` with the macro values the graph and the ABI ask for.
+    /// Compile `graph` with the macro values the graph and the ABI ask for,
+    /// shaded by the default lighting model: [`Material::new`] with a default
+    /// configuration and lighting set.
     pub fn from_graph(graph: &Graph, registry: &NodeRegistry) -> Result<Self, RenderError> {
-        Self::with_config(graph, registry, &MaterialConfig::default())
-    }
-
-    /// Compile `graph`, with `overrides` taking precedence over the macro
-    /// values the graph pins.
-    ///
-    /// Use this for macros the user is flipping at runtime. The precedence
-    /// order, weakest first, is: the ABI's defaults, each node's declared
-    /// default, what the graph pins, then `overrides`.
-    pub fn from_graph_with_macros(
-        graph: &Graph,
-        registry: &NodeRegistry,
-        overrides: &MacroSet,
-    ) -> Result<Self, RenderError> {
-        Self::with_config(
+        Self::new(
             graph,
             registry,
-            &MaterialConfig::with_macros(overrides.clone()),
-        )
-    }
-
-    /// Compile `graph` under `config`, shaded by the default lighting
-    /// model in a set of one.
-    ///
-    /// A material that names a model under this entry point is an error —
-    /// naming one only means something against a set that enables it, and
-    /// the default set enables only the default.
-    pub fn with_config(
-        graph: &Graph,
-        registry: &NodeRegistry,
-        config: &MaterialConfig,
-    ) -> Result<Self, RenderError> {
-        Self::with_lighting(
-            graph,
-            registry,
-            config,
-            &MaterialLighting::default().set().clone(),
+            &MaterialConfig::default(),
+            &LightingSet::default(),
         )
     }
 
     /// Compile `graph` under `config`, with its model resolved against the
     /// lighting set `lighting` the surrounding pipeline enables.
+    ///
+    /// `config.macros` take precedence over what the graph pins, which does
+    /// over each node's declared default and the ABI's.
     ///
     /// This is the resolution point: the model name becomes an
     /// id, the receive-shadows flag becomes a macro, and the feature
@@ -138,7 +114,7 @@ impl Material {
     /// the set leaves out, or a material demanding a feature channel the
     /// plan does not carry is reported here rather than discovered as a
     /// `wgpu` complaint about a mismatched fragment target count.
-    pub fn with_lighting(
+    pub fn new(
         graph: &Graph,
         registry: &NodeRegistry,
         config: &MaterialConfig,
@@ -165,9 +141,11 @@ impl Material {
         resolved
             .check_feature_demands(&stages[0].macros)
             .map_err(named)?;
+        let signature = stages[0].interface.signature();
         Ok(Material {
             name: graph.name().to_string(),
-            signature: stages[0].interface.signature(),
+            signature_key: stable_hash(signature.as_bytes()),
+            signature,
             instance_signature: stages[0].interface.geometry.instance().signature(),
             variant_keys: stages.iter().map(GeneratedShader::variant_key).collect(),
             stages,
@@ -285,6 +263,11 @@ impl Material {
         &self.signature
     }
 
+    /// The hash of [`Material::signature`].
+    pub(crate) fn signature_key(&self) -> u64 {
+        self.signature_key
+    }
+
     /// The macro values this material was compiled with.
     ///
     /// The same for every stage — a stage changes the entry point, never
@@ -348,7 +331,13 @@ mod tests {
         let config = MaterialConfig::default()
             .with_shadows(false, false)
             .with_tags(tags.clone());
-        let material = Material::with_config(&graph, &registry, &config).unwrap();
+        let material = Material::new(
+            &graph,
+            &registry,
+            &config,
+            &wxsl_core::lighting::LightingSet::default(),
+        )
+        .unwrap();
 
         assert!(!material.cast_shadow());
         assert!(!material.receive_shadow());
@@ -360,8 +349,13 @@ mod tests {
             Some(MacroValue::Flag(false))
         );
 
-        let receiving = Material::with_config(&graph, &registry, &MaterialConfig::default())
-            .expect("the defaults compile");
+        let receiving = Material::new(
+            &graph,
+            &registry,
+            &MaterialConfig::default(),
+            &wxsl_core::lighting::LightingSet::default(),
+        )
+        .expect("the defaults compile");
         assert!(receiving.receive_shadow());
         assert!(receiving.tags().is_empty());
         assert_ne!(
@@ -456,7 +450,13 @@ mod tests {
         let mut overrides = MacroSet::new();
         overrides.set("WXSL_TEST_LEVEL", MacroValue::Int(9));
         overrides.set(abi::FEATURE_DEBUG_NORMALS, MacroValue::Flag(false));
-        let overridden = Material::from_graph_with_macros(&graph, &registry, &overrides).unwrap();
+        let overridden = Material::new(
+            &graph,
+            &registry,
+            &wxsl_core::material::MaterialConfig::with_macros(overrides.clone()),
+            &wxsl_core::lighting::LightingSet::default(),
+        )
+        .unwrap();
         assert_eq!(
             overridden.macros().get("WXSL_TEST_LEVEL"),
             Some(MacroValue::Int(9))

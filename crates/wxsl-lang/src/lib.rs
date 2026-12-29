@@ -32,8 +32,9 @@
 //!
 //! The root re-exports are the stable surface: the
 //! `compile*` entry points, [`Modules`], [`Bindings`], diagnostics and
-//! [`node_from_source`]. The `ast`, `lexer` and `token` modules are unstable;
-//! the compiler's passes are private.
+//! [`node_from_source`]. The syntax tree and what works on it (`ast`, `lexer`,
+//! `token`, `parse`, `emit`, `span`) are reachable by module and unstable;
+//! the compiler's other passes are private.
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
@@ -43,13 +44,13 @@ pub mod ast;
 mod compile;
 mod cond;
 mod diagnostic;
-mod emit;
+pub mod emit;
 pub mod lexer;
 mod mono;
 mod node;
-mod parse;
+pub mod parse;
 mod resolve;
-mod span;
+pub mod span;
 pub mod token;
 
 lalrpop_util::lalrpop_mod!(
@@ -57,12 +58,9 @@ lalrpop_util::lalrpop_mod!(
     grammar
 );
 
-pub use ast::{Module, ModulePath};
+pub use ast::ModulePath;
 pub use compile::{compile, compile_to_wxsl, compile_with_macros, CompileError};
 pub use cond::{Bindings, Value};
 pub use diagnostic::{Diagnostic, Diagnostics, Label, Severity};
-pub use emit::{emit, emit_wgsl};
 pub use node::node_from_source;
-pub use parse::{parse, parse_expr};
-pub use resolve::{resolve, Modules};
-pub use span::Span;
+pub use resolve::Modules;

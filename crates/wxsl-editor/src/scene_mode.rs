@@ -10,6 +10,7 @@ use glam::{Mat4, Vec2, Vec3};
 use wxsl_core::graph::Graph;
 use wxsl_core::lighting::{LightingSet, DEFAULT_MODELS};
 use wxsl_core::node::{NodeRegistry, Value, ValueType};
+use wxsl_core::style;
 use wxsl_render::scene::{mesh_data, SceneImage, SceneResources};
 use wxsl_render::ui::draw::{Color, Rect};
 use wxsl_render::ui::input::{Key, MouseButton};
@@ -88,7 +89,7 @@ impl SceneMode {
             self.resources = None;
             self.load(device, queue, preview, registry, &mut relit)
         } else {
-            self.update(device, preview, registry, &pending)
+            self.update(preview, registry, &pending)
         };
         let result = result.and_then(|()| {
             let Some(resources) = self.resources.as_mut() else {
@@ -133,7 +134,8 @@ impl SceneMode {
             })
             .collect::<Result<_, _>>()?;
         self.bounds = self.meshes.iter().map(Bounds::of).collect();
-        if let Some(set) = needed_lighting(&doc.document, preview.renderer().lighting())? {
+        if let Some(set) = needed_lighting(&doc.document, registry, preview.renderer().lighting())?
+        {
             if self.lighting_before.is_none() {
                 self.lighting_before = Some(preview.renderer().lighting().clone());
             }
@@ -185,7 +187,6 @@ impl SceneMode {
     /// Redo only what `pending` names.
     fn update(
         &mut self,
-        device: &wgpu::Device,
         preview: &mut Preview,
         registry: &NodeRegistry,
         pending: &SceneChanges,
@@ -204,7 +205,6 @@ impl SceneMode {
         for &material in &pending.materials {
             resources
                 .set_material(
-                    device,
                     preview.renderer_mut(),
                     material,
                     &viewed_material(&doc.document.materials[material], material, view),
@@ -356,12 +356,13 @@ fn viewed_material(
     std::borrow::Cow::Owned(entry)
 }
 
-/// The lighting set a scene draws under: every model a material names,
+/// The lighting set a scene draws under: every model and style a material names,
 /// and the library's default for a material naming none — not the
 /// renderer's set widened, which could overflow the G-buffer budget the
 /// scene itself fits. `None` when the renderer already runs it.
 fn needed_lighting(
     scene: &wxsl_core::scene::Scene,
+    registry: &NodeRegistry,
     current: &LightingSet,
 ) -> Result<Option<LightingSet>, String> {
     let mut models = Vec::new();
@@ -389,7 +390,18 @@ fn needed_lighting(
     if models.is_empty() {
         return Ok(None);
     }
-    let set = LightingSet::new(models).map_err(|error| error.to_string())?;
+    // The styles in use stay: they take no room in the G-buffer.
+    let mut styles = current.styles().to_vec();
+    for material in &scene.materials {
+        let name = material.config.style.as_deref();
+        let own = name
+            .or_else(|| style::of_graph(&material.graph, registry))
+            .and_then(style::shipped);
+        styles.extend(own.filter(|own| !styles.contains(own)));
+    }
+    let set = LightingSet::new(models)
+        .and_then(|set| set.with_styles(styles))
+        .map_err(|error| error.to_string())?;
     Ok((set != *current).then_some(set))
 }
 

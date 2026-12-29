@@ -17,7 +17,7 @@
 //! - **Images** given by a file URI stay files, relative to the glTF file.
 //!   Images in the binary chunk, and data URIs, are supplied still encoded
 //!   as [`ImportedScene::images`].
-//! - **Lights and cameras** (`KHR_lights_punctual`, perspective cameras)
+//! - **Lights and cameras** (`KHR_lights_punctual`, cameras)
 //!   become the document's `environment` block. Intensities are taken 1:1
 //!   as the renderer's units.
 //!
@@ -58,9 +58,9 @@ use wxsl_core::graph::{AttributeDecl, Graph, Node, NodeId};
 use wxsl_core::lighting::{LightingError, LightingSet, DEFAULT_MODELS, DEFAULT_MODEL_ID};
 use wxsl_core::node::{NodeRegistry, Value, ValueType, SETTING_NAME};
 use wxsl_core::scene::{
-    ColorSpace, Filter, Instance, MaterialEntry, MeshEntry, MeshSource, SamplerEntry, Scene,
-    SceneCamera, SceneEnvironment, SceneLight, SceneLightKind, SceneNode, Tags, TextureEntry,
-    TextureSource, Wrap, TAG_OPAQUE, TAG_TRANSPARENT,
+    ColorSpace, Filter, Instance, MaterialEntry, MeshEntry, MeshSource, Projection, SamplerEntry,
+    Scene, SceneCamera, SceneEnvironment, SceneLight, SceneLightKind, SceneNode, Tags,
+    TextureEntry, TextureSource, Wrap, TAG_OPAQUE, TAG_TRANSPARENT,
 };
 
 /// The name every generated material graph carries.
@@ -569,25 +569,29 @@ impl<'a> Importer<'a> {
             environment.lights.push(scene_light(&light, index, &name));
         }
         if let Some(camera) = node.camera() {
+            let mut entry =
+                SceneCamera::new(camera.name().map(str::to_string).unwrap_or(name.clone()))
+                    .with_node(index);
             match camera.projection() {
                 gltf::camera::Projection::Perspective(perspective) => {
-                    let mut entry =
-                        SceneCamera::new(camera.name().map(str::to_string).unwrap_or(name.clone()))
-                            .with_node(index);
-                    entry.fov_y = perspective.yfov();
+                    entry.projection = Projection::Perspective {
+                        fov_y: perspective.yfov(),
+                    };
                     entry.near = perspective.znear();
                     if let Some(far) = perspective.zfar() {
                         entry.far = far;
                     }
-                    environment.cameras.push(entry);
                 }
-                gltf::camera::Projection::Orthographic(_) => {
-                    self.warnings.push(ImportWarning::Node {
-                        node: name.clone(),
-                        message: "orthographic cameras are not supported".to_string(),
-                    });
+                gltf::camera::Projection::Orthographic(orthographic) => {
+                    // glTF gives half the view's height.
+                    entry.projection = Projection::Orthographic {
+                        height: 2.0 * orthographic.ymag(),
+                    };
+                    entry.near = orthographic.znear();
+                    entry.far = orthographic.zfar();
                 }
             }
+            environment.cameras.push(entry);
         }
         for child in node.children() {
             self.visit(&child, Some(index), environment);
@@ -1501,7 +1505,7 @@ impl<'r> PbrGraph<'r> {
             self.registry,
             Node::new("texture.sampler").with_setting(SETTING_NAME, format!("{slot}_sampler")),
         );
-        let uv = self.uv(info);
+        let uv = self.uv(slot, info);
         let sample = self.node("sample.texture_2d");
         self.wire((texture, "out"), (sample, "tex"));
         self.wire((sampler, "out"), (sample, "samp"));
@@ -1509,8 +1513,10 @@ impl<'r> PbrGraph<'r> {
         sample
     }
 
-    /// The UV set `info` reads, transformed if it says so.
-    fn uv(&mut self, info: &TexInfo) -> (NodeId, &'static str) {
+    /// The UV set `info` reads, transformed if it says so: by parameters
+    /// named after `slot`, so that materials whose transforms differ in
+    /// value alone share a shader.
+    fn uv(&mut self, slot: &str, info: &TexInfo) -> (NodeId, &'static str) {
         let set = info.tex_coord.min(1) as usize;
         let base = match self.uv[set] {
             Some(node) => node,
@@ -1542,13 +1548,15 @@ impl<'r> PbrGraph<'r> {
             let dot = self.node("vector.dot");
             self.generic(dot, "T", ValueType::Vec2);
             self.wire((base, "out"), (dot, "a"));
-            self.set(dot, "b", Value::Vec2(row));
+            let row = self.param(&format!("{slot}_uv_{component}"), Value::Vec2(row));
+            self.wire((row, "out"), (dot, "b"));
             self.wire((dot, "out"), (combined, component));
         }
         let offset = self.node("math.add");
         self.generics(offset, ValueType::Vec2, ValueType::Vec2);
         self.wire((combined, "out"), (offset, "a"));
-        self.set(offset, "b", Value::Vec2(transform.offset));
+        let by = self.param(&format!("{slot}_uv_offset"), Value::Vec2(transform.offset));
+        self.wire((by, "out"), (offset, "b"));
         (offset, "out")
     }
 }

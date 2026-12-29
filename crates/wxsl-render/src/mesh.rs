@@ -15,7 +15,7 @@
 //! wants colours and one that does not without re-uploading its positions.
 
 use core::ops::Range;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use glam::Vec3;
 use wxsl_core::node::ValueType;
@@ -79,6 +79,19 @@ impl AttributeValues {
     /// Whether it covers no vertices.
     pub fn is_empty(&self) -> bool {
         self.len() == 0
+    }
+
+    /// The values of `vertices`, in that order.
+    fn select(&self, vertices: &[u32]) -> Self {
+        fn pick<T: Copy>(values: &[T], vertices: &[u32]) -> Vec<T> {
+            vertices.iter().map(|at| values[*at as usize]).collect()
+        }
+        match self {
+            AttributeValues::F32(values) => AttributeValues::F32(pick(values, vertices)),
+            AttributeValues::Vec2(values) => AttributeValues::Vec2(pick(values, vertices)),
+            AttributeValues::Vec3(values) => AttributeValues::Vec3(pick(values, vertices)),
+            AttributeValues::Vec4(values) => AttributeValues::Vec4(pick(values, vertices)),
+        }
     }
 
     /// The values as bytes, ready to upload.
@@ -158,6 +171,117 @@ impl MeshData {
     /// How many triangles.
     pub fn triangle_count(&self) -> usize {
         self.indices.len() / 3
+    }
+
+    /// The same shape in fewer, larger triangles: every vertex moves to the
+    /// average of its cell in a grid of `cell`-sized cubes, and the triangles
+    /// that collapse go. What a low poly style needs from a dense model,
+    /// whose own facets are too small to see.
+    ///
+    /// A closed mesh stays closed. A vertex on an open border does not move,
+    /// so two meshes that meet along one, a model's materials, still do.
+    /// Every corner keeps the normal, the uv and the attributes of the vertex
+    /// it comes from. A `cell` that is not positive changes nothing.
+    pub fn decimated(&self, cell: f32) -> Self {
+        // Also refuses a NaN.
+        if cell.is_nan() || cell <= 0.0 {
+            return self.clone();
+        }
+        // Vertices a seam splits share a position, give or take a rounding,
+        // and must move together.
+        let weld = cell / 4096.0;
+        let mut places: HashMap<[i64; 3], usize> = HashMap::new();
+        let place: Vec<usize> = self
+            .vertices
+            .iter()
+            .map(|vertex| {
+                let key = vertex.position.map(|value| (value / weld).round() as i64);
+                let next = places.len();
+                *places.entry(key).or_insert(next)
+            })
+            .collect();
+        let corners = |triangle: &[u32]| [0, 1, 2].map(|at| place[triangle[at] as usize]);
+
+        // An edge a closed surface crosses once each way is inside it.
+        let mut edges: HashMap<(usize, usize), i32> = HashMap::new();
+        for triangle in self.indices.as_chunks::<3>().0 {
+            let [a, b, c] = corners(triangle);
+            for (from, to) in [(a, b), (b, c), (c, a)] {
+                let turn = if from < to { 1 } else { -1 };
+                *edges.entry((from.min(to), from.max(to))).or_default() += turn;
+            }
+        }
+        let mut fixed = vec![false; places.len()];
+        for ((from, to), crossings) in edges {
+            fixed[from] |= crossings != 0;
+            fixed[to] |= crossings != 0;
+        }
+
+        let mut cells: HashMap<[i64; 3], usize> = HashMap::new();
+        let mut sums: Vec<(Vec3, f32)> = Vec::new();
+        let mut cluster = vec![usize::MAX; places.len()];
+        for (vertex, place) in self.vertices.iter().zip(&place) {
+            if cluster[*place] != usize::MAX {
+                continue;
+            }
+            let position = Vec3::from(vertex.position);
+            let next = sums.len();
+            let at = match fixed[*place] {
+                true => next,
+                false => *cells
+                    .entry(
+                        (position / cell)
+                            .floor()
+                            .to_array()
+                            .map(|value| value as i64),
+                    )
+                    .or_insert(next),
+            };
+            if at == next {
+                sums.push((Vec3::ZERO, 0.0));
+            }
+            sums[at].0 += position;
+            sums[at].1 += 1.0;
+            cluster[*place] = at;
+        }
+
+        // What is left of the vertices, and the triangles over them.
+        let mut kept = vec![u32::MAX; self.vertices.len()];
+        let mut sources = Vec::new();
+        let mut indices = Vec::new();
+        for triangle in self.indices.as_chunks::<3>().0 {
+            let [a, b, c] = corners(triangle).map(|place| cluster[place]);
+            if a == b || b == c || c == a {
+                continue;
+            }
+            for index in triangle {
+                let slot = &mut kept[*index as usize];
+                if *slot == u32::MAX {
+                    *slot = sources.len() as u32;
+                    sources.push(*index);
+                }
+                indices.push(*slot);
+            }
+        }
+        let vertices = sources
+            .iter()
+            .map(|source| {
+                let (sum, count) = sums[cluster[place[*source as usize]]];
+                Vertex {
+                    position: (sum / count).to_array(),
+                    ..self.vertices[*source as usize]
+                }
+            })
+            .collect();
+        MeshData {
+            vertices,
+            indices,
+            attributes: self
+                .attributes
+                .iter()
+                .map(|(name, values)| (name.clone(), values.select(&sources)))
+                .collect(),
+        }
     }
 
     /// Append `other`, shifting its indices — how an importer merges every
@@ -857,6 +981,65 @@ mod tests {
                 corners,
                 vec![[0.0, 0.0], [0.0, 1.0], [1.0, 0.0], [1.0, 1.0]]
             );
+        }
+    }
+
+    /// Edges by place, with how many more times they are crossed one way than
+    /// the other: none is left on a closed mesh.
+    fn open_edges(data: &MeshData) -> usize {
+        let mut edges: HashMap<([i64; 3], [i64; 3]), i32> = HashMap::new();
+        for triangle in data.indices.as_chunks::<3>().0 {
+            let at = |corner: usize| {
+                let vertex = data.vertices[triangle[corner % 3] as usize];
+                vertex.position.map(|value| (value * 1e4).round() as i64)
+            };
+            for corner in 0..3 {
+                let (from, to) = (at(corner), at(corner + 1));
+                match from < to {
+                    true => *edges.entry((from, to)).or_default() += 1,
+                    false => *edges.entry((to, from)).or_default() -= 1,
+                }
+            }
+        }
+        edges.values().filter(|crossings| **crossings != 0).count()
+    }
+
+    #[test]
+    fn a_decimated_mesh_stays_closed_and_keeps_its_shape() {
+        for kind in [MeshKind::Torus, MeshKind::Cube] {
+            let dense = MeshData::from_kind(kind);
+            assert_eq!(open_edges(&dense), 0, "{kind:?}");
+            let facets = dense.decimated(0.25);
+            assert_eq!(open_edges(&facets), 0, "{kind:?}");
+            assert!(facets.triangle_count() > 8, "{kind:?}");
+        }
+        let dense = MeshData::from_kind(MeshKind::Torus);
+        let facets = dense.decimated(0.25);
+        assert!(facets.triangle_count() * 2 < dense.triangle_count());
+        for vertex in &facets.vertices {
+            let [x, y, z] = vertex.position;
+            let tube = ((x * x + z * z).sqrt() - 0.9).hypot(y);
+            assert!((tube - 0.35).abs() < 0.1, "{tube} from the ring");
+        }
+        assert_eq!(dense.decimated(0.0), dense);
+        assert_eq!(dense.decimated(f32::NAN), dense);
+    }
+
+    #[test]
+    fn an_open_border_does_not_move() {
+        let plane = MeshData::from_kind(MeshKind::Plane);
+        let along = AttributeValues::F32(plane.vertices.iter().map(|v| v.uv[0]).collect());
+        let plane = plane.with_attribute("along", along);
+        let facets = plane.decimated(0.4);
+        assert!(facets.vertices.len() < plane.vertices.len());
+        assert_eq!(open_edges(&facets), open_edges(&plane));
+        let AttributeValues::F32(along) = &facets.attributes["along"] else {
+            panic!("the stream keeps its type");
+        };
+        // An attribute stays with the vertex that carried it.
+        assert_eq!(along.len(), facets.vertices.len());
+        for (value, vertex) in along.iter().zip(&facets.vertices) {
+            assert_eq!(*value, vertex.uv[0]);
         }
     }
 }

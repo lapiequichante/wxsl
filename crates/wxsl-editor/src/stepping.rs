@@ -8,9 +8,7 @@
 //! keeps them out of the pipeline canvas's vocabulary.
 
 use wxsl_core::node::Value;
-use wxsl_render::effect::{
-    Effect, EffectInput, EffectInputKind, EffectKind, EffectParameter, EffectShader,
-};
+use wxsl_render::effect::{Effect, EffectInput, EffectKind, EffectParameter, EffectShader};
 use wxsl_render::pass::{Dimension, ResourceDesc, ResourceShape};
 use wxsl_render::types::WgpuType;
 
@@ -23,61 +21,44 @@ const PACKAGE: &str = "editor.";
 const TARGET: Value = Value::Vec2([512.0, 512.0]);
 
 /// Draw one colour resource, clamped and encoded.
-pub(crate) const INSPECT: Effect = Effect {
-    id: "editor.inspect",
-    label: "inspect",
-    description: "Show one colour resource as stored (pass stepping).",
-    kind: EffectKind::Screen {
+pub(crate) const INSPECT: Effect = Effect::new(
+    "editor.inspect",
+    EffectKind::Screen {
         vertex_entry: "inspect_vs",
         fragment_entry: "inspect_fs",
     },
-    inputs: &[EffectInput {
-        name: "image",
-        kind: EffectInputKind::Image,
-        description: "The resource to show.",
-        history: 0,
-    }],
-    outputs: &[],
-    parameters: &[EffectParameter {
-        name: "view_size",
-        default: TARGET,
-    }],
-    shader: EffectShader::Source {
+    EffectShader::Source {
         path: "package::editor::inspect",
         wxsl: include_str!("../shaders/inspect.wxsl"),
     },
-    downlevel: wxsl_render::effect::Downlevel::Portable,
-};
+)
+.label("inspect")
+.description("Show one colour resource as stored (pass stepping).")
+.inputs(&[EffectInput::image("image", "The resource to show.")])
+.parameters(&[EffectParameter::new("view_size", TARGET)]);
 
 /// Draw one depth resource, its near range spread.
-pub(crate) const INSPECT_DEPTH: Effect = Effect {
-    id: "editor.inspect_depth",
-    label: "inspect depth",
-    description: "Show one depth resource (pass stepping).",
-    kind: EffectKind::Screen {
+pub(crate) const INSPECT_DEPTH: Effect = Effect::new(
+    "editor.inspect_depth",
+    EffectKind::Screen {
         vertex_entry: "inspect_depth_vs",
         fragment_entry: "inspect_depth_fs",
     },
-    inputs: &[EffectInput {
-        name: "image",
-        // `Image`, not `DepthImage`: the binding comes from the resource's
-        // format either way, and a depth input would earn the effect a
-        // derived document row the editor's own effects must not have.
-        kind: EffectInputKind::Image,
-        description: "The depth resource to show.",
-        history: 0,
-    }],
-    outputs: &[],
-    parameters: &[EffectParameter {
-        name: "view_size",
-        default: TARGET,
-    }],
-    shader: EffectShader::Source {
+    EffectShader::Source {
         path: "package::editor::inspect_depth",
         wxsl: include_str!("../shaders/inspect_depth.wxsl"),
     },
-    downlevel: wxsl_render::effect::Downlevel::Portable,
-};
+)
+.label("inspect depth")
+.description("Show one depth resource (pass stepping).")
+.inputs(&[EffectInput::image(
+    "image",
+    // `Image`, not `DepthImage`: the binding comes from the resource's
+    // format either way, and a depth input would earn the effect a
+    // derived document row the editor's own effects must not have.
+    "The depth resource to show.",
+)])
+.parameters(&[EffectParameter::new("view_size", TARGET)]);
 
 /// Which inspect effect can draw `desc`, if either can: a 2D texture whose
 /// texels read as floats or as depth. Integer targets (an id channel),

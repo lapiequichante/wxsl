@@ -59,6 +59,7 @@ fn a_once_pass_runs_once_and_a_reallocation_runs_it_again() {
     let target = OffscreenTarget::new(&gpu.device, probe::SIZE, probe::SIZE);
     let mut renderer = wxsl::render::Renderer::new(
         &gpu.device,
+        &gpu.queue,
         wxsl::stdlib_library(),
         target_config(target.format()),
     )
@@ -104,7 +105,7 @@ fn a_once_pass_runs_once_and_a_reallocation_runs_it_again() {
 
     // A resize reallocates the pool — every slot's contents die with it —
     // so the bake is due one more time.
-    renderer.resize(&gpu.device, 48, 48);
+    renderer.resize(48, 48);
     render(&mut renderer);
     assert_eq!(
         renderer.pass_run_count("lut bake"),
@@ -121,6 +122,7 @@ fn an_on_demand_pass_sleeps_until_marked() {
     let target = OffscreenTarget::new(&gpu.device, probe::SIZE, probe::SIZE);
     let mut renderer = wxsl::render::Renderer::new(
         &gpu.device,
+        &gpu.queue,
         wxsl::stdlib_library(),
         target_config(target.format()),
     )
@@ -256,6 +258,7 @@ fn pass_timings_follow_what_ran() {
     let target = OffscreenTarget::new(&gpu.device, probe::SIZE, probe::SIZE);
     let mut renderer = wxsl::render::Renderer::new(
         &gpu.device,
+        &gpu.queue,
         wxsl::stdlib_library(),
         target_config(target.format()),
     )
@@ -265,7 +268,7 @@ fn pass_timings_follow_what_ran() {
     renderer
         .set_graph(lut_graph(Policy::Once))
         .expect("schedules");
-    if !renderer.set_pass_timing(&gpu.device, &gpu.queue, true) {
+    if !renderer.set_pass_timing(true) {
         println!("skipping: the device writes no timestamps");
         return;
     }
@@ -313,7 +316,7 @@ fn pass_timings_follow_what_ran() {
     );
     assert!(renderer.pass_time("lut view").is_some());
 
-    renderer.set_pass_timing(&gpu.device, &gpu.queue, false);
+    renderer.set_pass_timing(false);
     assert_eq!(renderer.pass_time("lut view"), None);
     assert_eq!(renderer.frame_time(), None);
 }

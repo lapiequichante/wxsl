@@ -36,13 +36,13 @@ use wxsl::core::abi;
 use wxsl::core::graph::{Graph, Node, NodeId};
 use wxsl::core::node::{Value, ValueType};
 use wxsl::core::pipeline as doc;
-use wxsl::render::draw::{DrawItem, DrawList};
 use wxsl::render::effect::{Effect, EffectRegistry};
 use wxsl::render::environment::{Camera, Environment, Light};
 use wxsl::render::gpu::{GpuContext, OffscreenTarget};
 use wxsl::render::mesh::Mesh;
-use wxsl::render::pipeline::TargetConfig;
-use wxsl::render::renderer::{RenderRequest, Renderer};
+use wxsl::render::TargetConfig;
+use wxsl::render::{DrawItem, DrawList};
+use wxsl::render::{RenderRequest, Renderer};
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut screenshot = None;
@@ -97,6 +97,7 @@ impl Stage {
 
         let mut renderer = Renderer::new(
             device,
+            queue,
             wxsl::stdlib_library(),
             TargetConfig::new(width, height, format),
         )?;
@@ -125,7 +126,7 @@ impl Stage {
             .map_err(|error| format!("the cinema pass list does not run: {error}"))?;
 
         let mesh = Mesh::torus(device, 1.0, 0.42);
-        let mut bindings = renderer.material_bindings(device, &material);
+        let mut bindings = renderer.material_bindings(&material);
         bindings.upload(device, queue)?; // no declared resources; an empty upload
         Ok(Self {
             renderer,
@@ -173,15 +174,9 @@ fn run_headless(
         let time = frame as f32 / frames as f32 * 6.0;
         let draws = cinema_draws(&stage.mesh, &stage.material, &stage.bindings, time);
         let environment = cinema_environment(width as f32 / height as f32, time);
-        stage.renderer.render(
-            &gpu.device,
-            &gpu.queue,
-            &RenderRequest {
-                view: target.view(),
-                environment: &environment,
-                draws: &draws,
-            },
-        )?;
+        stage
+            .renderer
+            .render(&RenderRequest::new(target.view(), &environment, &draws))?;
         gpu.wait();
 
         let pixels = target.read_rgba8(&gpu.device, &gpu.queue);
@@ -289,15 +284,7 @@ impl App {
         } = stage;
         let draws = cinema_draws(mesh, material, bindings, time);
         let environment = cinema_environment(size.width as f32 / size.height.max(1) as f32, time);
-        if let Err(error) = renderer.render(
-            &state.gpu.device,
-            &state.gpu.queue,
-            &RenderRequest {
-                view: &view,
-                environment: &environment,
-                draws: &draws,
-            },
-        ) {
+        if let Err(error) = renderer.render(&RenderRequest::new(&view, &environment, &draws)) {
             eprintln!("cannot render: {error}");
         }
         state.gpu.queue.present(frame);
@@ -321,10 +308,7 @@ fn configure_surface(state: &mut WindowState, width: u32, height: u32) {
             view_formats: vec![],
         },
     );
-    state
-        .stage
-        .renderer
-        .resize(&state.gpu.device, width, height);
+    state.stage.renderer.resize(width, height);
 }
 
 impl ApplicationHandler for App {

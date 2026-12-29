@@ -1,13 +1,17 @@
 [package]
 name = "wxsl-editor"
 description = "Visual node editor for wxsl graphs. Draws itself with wxsl-render; never a dependency of wxsl-core or wxsl-render."
-version = "0.1.0"
+version = "0.2.0"
 edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 repository.workspace = true
-homepage.workspace = true
 license.workspace = true
+keywords = ["node-editor", "shader", "material", "wgpu", "wxsl"]
+categories = ["graphics", "gui", "game-development"]
+
+[package.metadata.docs.rs]
+all-features = true
 
 [dependencies]
 wxsl-core = { workspace = true }

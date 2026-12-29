@@ -2,7 +2,7 @@
 use super::*;
 use wxsl::core::node::{NodeDefinition, Socket, ValueType};
 use wxsl::core::scene::TagExpr;
-use wxsl::render::effect::{Effect, EffectInput, EffectInputKind, EffectKind, EffectShader};
+use wxsl::render::effect::{Effect, EffectInput, EffectKind, EffectShader};
 use wxsl::render::pass::{
     Attachment, DepthAttachment, Dimension, DrawSource, Extent, PassDesc, PassKind, PassState,
     Read, ResourceDesc, ResourceId,
@@ -18,69 +18,51 @@ const CENTRES: [Vec3; 3] = [
 const TAGS: [&str; 2] = ["glass_sphere", "glass_torus"];
 
 const fn image(name: &'static str) -> EffectInput {
-    EffectInput {
-        name,
-        kind: EffectInputKind::Image,
-        description: "Linear probe image.",
-        history: 0,
-    }
+    EffectInput::image(name, "Linear probe image.")
 }
-const DISTANCE: Effect = Effect {
-    id: "gallery.probe_distance",
-    label: "probe radial distance",
-    description: "World distance to nearest opaque surface; zero for sky.",
-    kind: EffectKind::Screen {
+const DISTANCE: Effect = Effect::new(
+    "gallery.probe_distance",
+    EffectKind::Screen {
         vertex_entry: "vertex",
         fragment_entry: "fragment",
     },
-    inputs: &[EffectInput {
-        name: "nearest_depth",
-        kind: EffectInputKind::DepthImage,
-        description: "Opaque scene depth.",
-        history: 0,
-    }],
-    outputs: &[],
-    parameters: &[],
-    shader: EffectShader::Source {
+    EffectShader::Source {
         path: "package::gallery::probe_distance",
         wxsl: include_str!("probe_distance.wxsl"),
     },
-    downlevel: wxsl::render::effect::Downlevel::Portable,
-};
-const FLIP: Effect = Effect {
-    id: "gallery.probe_flip",
-    label: "cube face orientation",
-    description: "Flip camera V into cube V.",
-    kind: EffectKind::Screen {
+)
+.label("probe radial distance")
+.description("World distance to nearest opaque surface; zero for sky.")
+.inputs(&[EffectInput::depth("nearest_depth", "Opaque scene depth.")]);
+const FLIP: Effect = Effect::new(
+    "gallery.probe_flip",
+    EffectKind::Screen {
         vertex_entry: "vertex",
         fragment_entry: "fragment",
     },
-    inputs: &[image("image")],
-    outputs: &[],
-    parameters: &[],
-    shader: EffectShader::Source {
+    EffectShader::Source {
         path: "package::gallery::probe_flip",
         wxsl: include_str!("probe_flip.wxsl"),
     },
-    downlevel: wxsl::render::effect::Downlevel::Portable,
-};
-const FLIP_DISTANCE: Effect = Effect {
-    id: "gallery.probe_flip_distance",
-    kind: EffectKind::Screen {
+)
+.label("cube face orientation")
+.description("Flip camera V into cube V.")
+.inputs(&[image("image")]);
+const FLIP_DISTANCE: Effect = FLIP.variant(
+    "gallery.probe_flip_distance",
+    EffectKind::Screen {
         vertex_entry: "vertex",
         fragment_entry: "fragment_distance",
     },
-    ..FLIP
-};
+);
 
-const COPY: Effect = Effect {
-    id: "gallery.probe_copy",
-    kind: EffectKind::Screen {
+const COPY: Effect = FLIP.variant(
+    "gallery.probe_copy",
+    EffectKind::Screen {
         vertex_entry: "vertex",
         fragment_entry: "fragment_copy",
     },
-    ..FLIP
-};
+);
 
 struct Cube {
     texture: wgpu::Texture,
@@ -182,7 +164,7 @@ fn face_camera(origin: Vec3, face: usize) -> Camera {
         eye: origin,
         target: origin + direction,
         up,
-        fov_y: FRAC_PI_2,
+        projection: wxsl::render::Projection::Perspective { fov_y: FRAC_PI_2 },
         aspect: 1.0,
         near: 0.02,
         far: 100.0,
@@ -262,7 +244,7 @@ fn probe_material(
     graph.set_param(sample, "origin", Value::Vec3(CENTRES[owner].to_array()));
     graph.set_param(sample, "scale", Value::F32(scale));
     graph.wire(&registry, (sample, "out"), (out, "emissive"))?;
-    let material = wxsl::render::Material::with_config(
+    let material = wxsl::render::Material::new(
         &graph,
         &registry,
         &wxsl::render::material::MaterialConfig::default()
@@ -271,8 +253,9 @@ fn probe_material(
                 "opaque",
                 if owner < 2 { TAGS[owner] } else { "mirror" },
             ])),
+        &wxsl::core::lighting::LightingSet::default(),
     )?;
-    let mut bindings = renderer.material_bindings(&gpu.device, &material);
+    let mut bindings = renderer.material_bindings(&material);
     bindings.set_texture("local_color", color)?;
     bindings.set_texture("local_distance", distance)?;
     bindings.set_texture("global_sky", sky)?;
@@ -470,6 +453,7 @@ impl GlassProbes {
         let probes = std::array::from_fn(|_| Probe::new(gpu));
         let mut baker = Renderer::new(
             &gpu.device,
+            &gpu.queue,
             library(),
             TargetConfig::new(SIDE, SIDE, wgpu::TextureFormat::Rgba16Float),
         )?;
@@ -534,17 +518,14 @@ impl GlassProbes {
             baker.import_resource(format!("probe global {face}"), global.face(face));
         }
         let empty = DrawList::new();
-        baker.render(
-            &gpu.device,
-            &gpu.queue,
-            &RenderRequest {
-                view: &global.face(0),
-                environment: &Environment::default(),
-                draws: &empty,
-            },
-        )?;
+        baker.render(&RenderRequest::new(
+            &global.face(0),
+            &Environment::default(),
+            &empty,
+        ))?;
         let mut renderer = Renderer::new(
             &gpu.device,
+            &gpu.queue,
             library(),
             TargetConfig::new(width, height, format),
         )?;
@@ -644,6 +625,7 @@ impl GlassProbes {
         let gpu = &stage.gpu;
         let mut capture = Renderer::new(
             &gpu.device,
+            &gpu.queue,
             library(),
             TargetConfig::new(SIDE, SIDE, wgpu::TextureFormat::Rgba16Float),
         )?;
@@ -737,6 +719,7 @@ impl GlassProbes {
         capture.import_resource("capture distance", staged_distance.clone());
         let mut flip = Renderer::new(
             &gpu.device,
+            &gpu.queue,
             library(),
             TargetConfig::new(SIDE, SIDE, wgpu::TextureFormat::Rgba16Float),
         )?;
@@ -828,25 +811,13 @@ impl GlassProbes {
                         ambient_ground: Vec3::ZERO,
                         ..Default::default()
                     };
-                    capture.render(
-                        &gpu.device,
-                        &gpu.queue,
-                        &RenderRequest {
-                            view: &staged_color,
-                            environment: &environment,
-                            draws: &draws,
-                        },
-                    )?;
+                    capture.render(&RenderRequest::new(&staged_color, &environment, &draws))?;
                     flip.import_resource("distance face", targets[owner].distance.face(face));
-                    flip.render(
-                        &gpu.device,
-                        &gpu.queue,
-                        &RenderRequest {
-                            view: &targets[owner].color.face(face),
-                            environment: &environment,
-                            draws: &DrawList::new(),
-                        },
-                    )?;
+                    flip.render(&RenderRequest::new(
+                        &targets[owner].color.face(face),
+                        &environment,
+                        &DrawList::new(),
+                    ))?;
                     self.captures += 1;
                     #[cfg(test)]
                     {
@@ -888,7 +859,7 @@ impl GlassProbes {
         height: u32,
     ) -> Result<(), Box<dyn Error>> {
         if (self.renderer.target().width, self.renderer.target().height) != (width, height) {
-            self.renderer.resize(&stage.gpu.device, width, height);
+            self.renderer.resize(width, height);
         }
         let environment = Environment {
             // This graph samples application-owned cubes, not frame IBL maps.
@@ -898,15 +869,8 @@ impl GlassProbes {
             ..environment.clone()
         };
         let draws = Self::draws(stage, &self.mirror, &self.glass, None);
-        self.renderer.render(
-            &stage.gpu.device,
-            &stage.gpu.queue,
-            &RenderRequest {
-                view,
-                environment: &environment,
-                draws: &draws,
-            },
-        )?;
+        self.renderer
+            .render(&RenderRequest::new(view, &environment, &draws))?;
         Ok(())
     }
 }
@@ -1066,7 +1030,7 @@ mod tests {
             assert!(!glass.material.tags().contains("refractive"));
             assert!(!glass.material.tags().contains("transparent"));
         }
-        let misses = cached.renderer.cache_stats().misses;
+        let misses = cached.renderer.compile_stats().variants;
         let cube = cached.probes[2].color.view.clone();
         for owner in 0..3 {
             let draws = GlassProbes::draws(&stage, &cached.mirror, &cached.glass, Some(owner));
@@ -1102,7 +1066,7 @@ mod tests {
             .unwrap();
         let cached = stage.probes.as_ref().unwrap();
         assert_eq!(cached.captures, 36);
-        assert_eq!(cached.renderer.cache_stats().misses, misses);
+        assert_eq!(cached.renderer.compile_stats().variants, misses);
         assert_eq!(cached.probes[2].color.view, cube);
         stage.ibl_source = wxsl::render::environment::upload_environment_image(
             &stage.gpu.device,
@@ -1145,15 +1109,7 @@ mod tests {
         };
         probes
             .renderer
-            .render(
-                &stage.gpu.device,
-                &stage.gpu.queue,
-                &RenderRequest {
-                    view: target.view(),
-                    environment: &environment,
-                    draws: &reversed,
-                },
-            )
+            .render(&RenderRequest::new(target.view(), &environment, &reversed))
             .unwrap();
         stage.gpu.wait();
         assert_eq!(
@@ -1213,6 +1169,7 @@ import package::wxsl::bindings::environment_lut_sampler;
 "#;
         let mut renderer = Renderer::new(
             &gpu.device,
+            &gpu.queue,
             library(),
             TargetConfig::new(SIDE, SIDE, target.format()),
         )
@@ -1225,26 +1182,22 @@ import package::wxsl::bindings::environment_lut_sampler;
             ("gallery.test_wall_distance", "distance"),
             ("gallery.test_wall_sky", "sky"),
         ] {
-            renderer.add_effect(Effect {
-                id,
-                label: "test wall",
-                description: "Analytic finite wall for ray-query regression.",
-                kind: EffectKind::Screen {
-                    vertex_entry: "vertex",
-                    fragment_entry: entry,
-                },
-                inputs: &[],
-                outputs: &[],
-                parameters: &[EffectParameter {
-                    name: "face",
-                    default: Value::U32(0),
-                }],
-                shader: EffectShader::Source {
-                    path: "package::gallery::test_wall",
-                    wxsl: BAKE,
-                },
-                downlevel: wxsl::render::effect::Downlevel::Portable,
-            });
+            renderer.add_effect(
+                Effect::new(
+                    id,
+                    EffectKind::Screen {
+                        vertex_entry: "vertex",
+                        fragment_entry: entry,
+                    },
+                    EffectShader::Source {
+                        path: "package::gallery::test_wall",
+                        wxsl: BAKE,
+                    },
+                )
+                .label("test wall")
+                .description("Analytic finite wall for ray-query regression.")
+                .parameters(&[EffectParameter::new("face", Value::U32(0))]),
+            );
         }
         let mut graph = wxsl::render::graph::RenderGraph::new(target.format());
         for (cube, effect, format) in [
@@ -1278,15 +1231,11 @@ import package::wxsl::bindings::environment_lut_sampler;
         }
         renderer.set_graph(graph).unwrap();
         renderer
-            .render(
-                &gpu.device,
-                &gpu.queue,
-                &RenderRequest {
-                    view: target.view(),
-                    environment: &Environment::default(),
-                    draws: &DrawList::new(),
-                },
-            )
+            .render(&RenderRequest::new(
+                target.view(),
+                &Environment::default(),
+                &DrawList::new(),
+            ))
             .unwrap();
         for effect in [
             "gallery.test_wall_color",
@@ -1297,35 +1246,29 @@ import package::wxsl::bindings::environment_lut_sampler;
                 renderer.remove_import(&format!("{effect} {face}"));
             }
         }
-        renderer.add_effect(Effect {
-            id: "gallery.test_probe_query",
-            label: "probe ray query",
-            description: "Intersect a controlled finite wall.",
-            kind: EffectKind::Screen {
-                vertex_entry: "vertex",
-                fragment_entry: "fragment",
-            },
-            inputs: {
+        renderer.add_effect(
+            Effect::new(
+                "gallery.test_probe_query",
+                EffectKind::Screen {
+                    vertex_entry: "vertex",
+                    fragment_entry: "fragment",
+                },
+                EffectShader::Source {
+                    path: "package::gallery::test_probe_query",
+                    wxsl: QUERY,
+                },
+            )
+            .label("probe ray query")
+            .description("Intersect a controlled finite wall.")
+            .inputs({
                 const INPUTS: &[EffectInput] = &[image("color"), image("distance"), image("sky")];
                 INPUTS
-            },
-            outputs: &[],
-            parameters: &[
-                EffectParameter {
-                    name: "position",
-                    default: Value::Vec3([0.0; 3]),
-                },
-                EffectParameter {
-                    name: "ray",
-                    default: Value::Vec3([1.0, 0.0, 0.0]),
-                },
-            ],
-            shader: EffectShader::Source {
-                path: "package::gallery::test_probe_query",
-                wxsl: QUERY,
-            },
-            downlevel: wxsl::render::effect::Downlevel::Portable,
-        });
+            })
+            .parameters(&[
+                EffectParameter::new("position", Value::Vec3([0.0; 3])),
+                EffectParameter::new("ray", Value::Vec3([1.0, 0.0, 0.0])),
+            ]),
+        );
         let mut graph = wxsl::render::graph::RenderGraph::new(target.format());
         let reads = [
             cube_resource(&mut graph, "query color", TextureFormat::Rgba16Float),
@@ -1344,7 +1287,7 @@ import package::wxsl::bindings::environment_lut_sampler;
         renderer.import_resource("query color", color.view);
         renderer.import_resource("query distance", distance.view);
         renderer.import_resource("query sky", sky.view);
-        renderer.resize(&gpu.device, 8, 8);
+        renderer.resize(8, 8);
         // A redirected ray whose angular lookup sees sky, but which hits the
         // wall from the displaced exit point; the old reprojection misses it.
         for (position, ray, expected) in [
@@ -1361,15 +1304,11 @@ import package::wxsl::bindings::environment_lut_sampler;
                 .set_pass_param("query", "ray", Value::Vec3(ray))
                 .unwrap();
             renderer
-                .render(
-                    &gpu.device,
-                    &gpu.queue,
-                    &RenderRequest {
-                        view: target.view(),
-                        environment: &Environment::default(),
-                        draws: &DrawList::new(),
-                    },
-                )
+                .render(&RenderRequest::new(
+                    target.view(),
+                    &Environment::default(),
+                    &DrawList::new(),
+                ))
                 .unwrap();
             stage.gpu.wait();
             let pixel = target.read_rgba8(&gpu.device, &gpu.queue);
@@ -1695,7 +1634,13 @@ import package::wxsl::bindings::environment_lut_sampler;
             "initial capture + frame: {:.2} ms",
             started.elapsed().as_secs_f64() * 1000.0
         );
-        let misses = stage.probes.as_ref().unwrap().renderer.cache_stats().misses;
+        let misses = stage
+            .probes
+            .as_ref()
+            .unwrap()
+            .renderer
+            .compile_stats()
+            .variants;
         let started = Instant::now();
         for _ in 0..10 {
             stage
@@ -1709,6 +1654,6 @@ import package::wxsl::bindings::environment_lut_sampler;
         );
         let probes = stage.probes.as_ref().unwrap();
         assert_eq!(probes.captures, 36);
-        assert_eq!(probes.renderer.cache_stats().misses, misses);
+        assert_eq!(probes.renderer.compile_stats().variants, misses);
     }
 }

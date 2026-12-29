@@ -3,7 +3,8 @@
 // Thin-walled glass and the transmission factor follow glTF: a
 // thin layer is one interface over whatever is behind it, tinted by its
 // base colour, and 1 - transmission of every layer is diffuse base colour.
-import package::wxsl::bindings::{point_sampler, camera, scene, environment_lut_sampler};
+import package::lighting::styles::paper::within_paper;
+import package::wxsl::bindings::{point_sampler, camera, scene, environment_lut_sampler, sight};
 import package::lighting::iridescence::iridescence;
 
 @group(3) @binding(0) var background: texture_2d<f32>;
@@ -35,7 +36,7 @@ fn on_screen(uv: vec2f) -> bool {
 }
 
 fn sky(ray: vec3f) -> vec3f {
-    return textureSampleLevel(environment, environment_lut_sampler, ray, 0.0).rgb * scene.environment_scale * scene.exposure;
+    return within_paper(textureSampleLevel(environment, environment_lut_sampler, ray, 0.0).rgb * scene.environment_scale * scene.exposure);
 }
 
 // Interpolate normals/depth only inside a covered, consistently oriented quad.
@@ -116,7 +117,7 @@ fn optical_exit(uv: vec2f, front: vec4f, back: vec4f, internal: vec3f, incident:
 // reflectance spectral: the film's Fresnel at the view angle, over the
 // glass's own F0, weighed by its strength in quarters (green's `2 * k`).
 fn thin_over(behind: vec3f, uv: vec2f, nd: vec4f, material: vec4f, surface: vec4f) -> vec3f {
-    let incident = normalize(unproject(uv, nd.w) - camera.position.xyz);
+    let incident = sight(unproject(uv, nd.w));
     var n = normalize(nd.xyz);
     if dot(n, incident) > 0.0 {
         n = -n;
@@ -171,7 +172,7 @@ fn fragment(@builtin(position) p: vec4f) -> @location(0) vec4f {
         return vec4f(thin_over(behind, uv, front, material, front_surface), 1.0);
     }
     let start = unproject(uv, front.w);
-    let incident = normalize(start - camera.position.xyz);
+    let incident = sight(start);
     let nf = normalize(front.xyz);
     let ior = abs(material.w);
     let back = textureLoad(normal_layers, pixel, layer + 1, 0);

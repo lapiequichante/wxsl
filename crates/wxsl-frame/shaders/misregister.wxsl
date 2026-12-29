@@ -1,0 +1,25 @@
+//! Plates that do not quite line up, as a cheap print's: each of two inks is
+//! laid a little to a side, and its colour with it.
+
+@group(3) @binding(0) var color_image: texture_2d<f32>;
+
+@vertex
+fn misregister_vs(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
+    let x = f32(i32(index & 1u) * 4 - 1);
+    let y = f32(i32(index >> 1u) * 4 - 1);
+    return vec4f(x, y, 0.0, 1.0);
+}
+
+fn plate(at: vec2f, last: vec2f) -> vec3f {
+    return textureLoad(color_image, vec2i(clamp(at, vec2f(0.0), last)), 0).rgb;
+}
+
+@fragment
+fn misregister_fs(@builtin(position) position: vec4f) -> @location(0) vec4f {
+    let last = vec2f(textureDimensions(color_image)) - vec2f(1.0);
+    let own = textureLoad(color_image, vec2i(position.xy), 0);
+    // Pink ink is what takes the green, and teal the red.
+    let green = plate(position.xy + params.offset * vec2f(1.0, 0.45), last).g;
+    let red = plate(position.xy - params.offset * vec2f(0.6, -0.8), last).r;
+    return vec4f(red, green, own.b, own.a);
+}

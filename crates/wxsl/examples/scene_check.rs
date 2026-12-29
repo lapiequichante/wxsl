@@ -84,7 +84,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             .collect::<Vec<_>>()
             .join(", "),
         capabilities.effects.join(", "),
-        wxsl::render::pipeline::gbuffer_layout_bytes_per_sample(capabilities.plan.layout()),
+        wxsl::render::gbuffer_layout_bytes_per_sample(capabilities.plan.layout()),
     );
 
     // The check: the scene pins a feature the plan does not carry, and the
@@ -128,6 +128,7 @@ fn render(gpu: &GpuContext, scene: &Scene, registry: &NodeRegistry) -> Result<()
     let target = OffscreenTarget::new(&gpu.device, SIZE, SIZE);
     let mut renderer = Renderer::new(
         &gpu.device,
+        &gpu.queue,
         wxsl::stdlib_library(),
         TargetConfig::new(SIZE, SIZE, target.format()),
     )?;
@@ -160,15 +161,11 @@ fn render(gpu: &GpuContext, scene: &Scene, registry: &NodeRegistry) -> Result<()
         )],
         ..Environment::default()
     };
-    renderer.render(
-        &gpu.device,
-        &gpu.queue,
-        &RenderRequest {
-            view: target.view(),
-            environment: &environment,
-            draws: &resources.draw_list(),
-        },
-    )?;
+    renderer.render(&RenderRequest::new(
+        target.view(),
+        &environment,
+        &resources.draw_list(),
+    ))?;
     gpu.wait();
 
     let pixels = target.read_rgba8(&gpu.device, &gpu.queue);

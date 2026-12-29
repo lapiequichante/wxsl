@@ -10,6 +10,7 @@ use glam::{DMat4, DVec3, Mat4, Vec2, Vec3};
 use wxsl_core::abi;
 use wxsl_core::reflection::PlanarReflection;
 use wxsl_core::resources::BufferLayout;
+pub use wxsl_core::scene::Projection;
 use wxsl_core::scene::TagExpr;
 
 use crate::light_grid::{GridMapping, LightGrid};
@@ -60,8 +61,8 @@ pub struct Camera {
     pub target: Vec3,
     /// Approximate up direction.
     pub up: Vec3,
-    /// Vertical field of view, radians.
-    pub fov_y: f32,
+    /// Perspective or orthographic, and how much it sees.
+    pub projection: Projection,
     /// Viewport width over height.
     pub aspect: f32,
     /// Near plane distance.
@@ -87,7 +88,7 @@ impl Default for Camera {
             eye: Vec3::new(2.5, 2.0, 3.5),
             target: Vec3::ZERO,
             up: Vec3::Y,
-            fov_y: 45.0_f32.to_radians(),
+            projection: Projection::default(),
             aspect: 1.0,
             near: 0.1,
             far: 100.0,
@@ -99,22 +100,32 @@ impl Default for Camera {
 impl Camera {
     /// The combined view-projection matrix.
     ///
-    /// `perspective_rh` (not `_gl`) because `wgpu`'s clip space has z in
-    /// `[0, 1]`.
+    /// `directx` is the NDC convention `wgpu` uses: Z in `[0, 1]`, Y up.
     pub fn view_proj(&self) -> Mat4 {
-        // `directx` is the NDC convention wgpu uses: Z in [0, 1], Y up.
-        let mut projection = glam::camera::rh::proj::directx::perspective(
-            self.fov_y,
-            self.aspect.max(1e-3),
-            self.near,
-            self.far,
-        );
+        use glam::camera::rh::proj::directx;
+        let aspect = self.aspect.max(1e-3);
+        let mut projection = match self.projection {
+            Projection::Perspective { fov_y } => {
+                directx::perspective(fov_y, aspect, self.near, self.far)
+            }
+            Projection::Orthographic { height } => {
+                let y = height.max(1e-6) * 0.5;
+                let x = y * aspect;
+                directx::orthographic(-x, x, -y, y, self.near, self.far)
+            }
+        };
         // The jitter rides the projection's z column, so a clip position
         // moves by `jitter * z` — the standard cheap sub-pixel shift,
         // which is exact at every depth the way a post-translate would
-        // not be.
-        projection.z_axis.x += self.jitter.x;
-        projection.z_axis.y += self.jitter.y;
+        // not be. Without a perspective divide it is a translation, of
+        // the same sign: `z` is negative in front of the eye.
+        if self.projection.is_orthographic() {
+            projection.w_axis.x -= self.jitter.x;
+            projection.w_axis.y -= self.jitter.y;
+        } else {
+            projection.z_axis.x += self.jitter.x;
+            projection.z_axis.y += self.jitter.y;
+        }
         projection * glam::camera::rh::view::look_at_mat4(self.eye, self.target, self.up)
     }
 
@@ -143,15 +154,23 @@ impl Camera {
         projection.y_axis.z = row.y;
         projection.z_axis.z = row.z;
         projection.w_axis.z = row.w;
-        Some(CameraUniform::new(
+        let mut uniform = CameraUniform::new(
             projection,
             Vec3::from_array(plane.reflect_point(self.eye.to_array())),
-        ))
+        );
+        uniform.orthographic = self.orthographic();
+        uniform.previous_orthographic = uniform.orthographic;
+        Some(uniform)
     }
 
     /// The uniform this camera fills in, answering for no previous frame.
     pub fn uniform(&self) -> CameraUniform {
-        CameraUniform::new(self.view_proj(), self.eye)
+        self.uniform_with(Some(self))
+    }
+
+    /// The flag the uniform carries.
+    fn orthographic(&self) -> f32 {
+        f32::from(u8::from(self.projection.is_orthographic()))
     }
 
     /// The uniform this camera fills in when `previous` is where it was
@@ -161,12 +180,16 @@ impl Camera {
     /// existed.
     pub fn uniform_with(&self, previous: Option<&Camera>) -> CameraUniform {
         match previous {
-            Some(previous) => CameraUniform::new_with_previous(
-                self.view_proj(),
-                previous.view_proj(),
-                self.eye,
-                previous.eye,
-            ),
+            Some(previous) => CameraUniform {
+                orthographic: self.orthographic(),
+                previous_orthographic: previous.orthographic(),
+                ..CameraUniform::new_with_previous(
+                    self.view_proj(),
+                    previous.view_proj(),
+                    self.eye,
+                    previous.eye,
+                )
+            },
             None => self.uniform(),
         }
     }
@@ -816,8 +839,6 @@ impl Light {
         let forward = (camera.target - camera.eye).normalize_or_zero();
         let right = forward.cross(camera.up).normalize_or_zero();
         let cam_up = right.cross(forward).normalize_or_zero();
-        let tan_h = (camera.fov_y * 0.5).tan();
-        let tan_w = tan_h * camera.aspect.max(1e-3);
         let near = camera.near.max(1e-3);
         let range = camera.far.min(depth).max(near * 2.0);
         let count = self.shadow_cascades;
@@ -847,8 +868,8 @@ impl Light {
                         [-1.0, 1.0].into_iter().map(move |y| {
                             camera.eye
                                 + forward * d
-                                + right * (x * d * tan_w)
-                                + cam_up * (y * d * tan_h)
+                                + (right * (x * camera.aspect.max(1e-3)) + cam_up * y)
+                                    * camera.projection.half_height(d)
                         })
                     })
                 })
@@ -979,7 +1000,9 @@ impl LocalProbe {
             eye: self.center,
             target: self.center + direction,
             up,
-            fov_y: std::f32::consts::FRAC_PI_2,
+            projection: Projection::Perspective {
+                fov_y: std::f32::consts::FRAC_PI_2,
+            },
             aspect: 1.0,
             near: self.near,
             far: self.far,
@@ -1085,7 +1108,54 @@ impl Default for Environment {
     }
 }
 
+/// Which kinds of light a frame can have, and so how much of the light loop
+/// its shaders need: fewer kinds compile quicker. Each class takes the ones
+/// before it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum LightClass {
+    /// Directional lights, their shadows soft or not.
+    Sun,
+    /// Point and spot lights too, clustered or not.
+    Punctual,
+    /// Area lights too, light profiles and cookies.
+    #[default]
+    Full,
+}
+
+impl LightClass {
+    /// The ABI macros that leave out what this class has not.
+    pub fn macros(self) -> wxsl_core::macros::MacroSet {
+        let mut macros = wxsl_core::macros::MacroSet::new();
+        for (name, first) in [
+            (abi::FEATURE_PUNCTUAL_LIGHTS, LightClass::Punctual),
+            (abi::FEATURE_AREA_LIGHTS, LightClass::Full),
+        ] {
+            if self < first {
+                macros.set(name, wxsl_core::macros::MacroValue::Flag(false));
+            }
+        }
+        macros
+    }
+}
+
 impl Environment {
+    /// The least class every light of this frame is in.
+    pub fn light_class(&self) -> LightClass {
+        self.lights
+            .iter()
+            .map(|light| match light.kind {
+                LightKind::Directional => LightClass::Sun,
+                LightKind::Point | LightKind::Spot
+                    if light.cookie_layer.is_none() && light.profile_layer.is_none() =>
+                {
+                    LightClass::Punctual
+                }
+                _ => LightClass::Full,
+            })
+            .max()
+            .unwrap_or(LightClass::Sun)
+    }
+
     /// Put the camera at `eye`, looking at `target`, both absolute, and
     /// move the floating origin onto the eye — relative-to-eye rendering's
     /// host half. The camera's own translation is then zero,
@@ -1175,8 +1245,18 @@ impl Environment {
     /// view and depth range.
     pub fn grid_mapping(&self) -> GridMapping {
         let near = self.camera.near.max(1e-4);
+        let mut view_proj = self.camera.view_proj();
+        if self.camera.projection.is_orthographic() {
+            // `(view depth - near) / (far - near)`, undone.
+            let range = self.camera.far - self.camera.near;
+            let z = view_proj.row(2) * range + glam::Vec4::W * self.camera.near;
+            view_proj.x_axis.z = z.x;
+            view_proj.y_axis.z = z.y;
+            view_proj.z_axis.z = z.z;
+            view_proj.w_axis.z = z.w;
+        }
         GridMapping {
-            view_proj: self.camera.view_proj(),
+            view_proj,
             near,
             far: self.camera.far.max(near * 1.001),
         }
@@ -1258,6 +1338,9 @@ impl Environment {
                 local_count as u32,
             ],
             light_grid_depth: mapping.depth(),
+            // The renderer knows which styles are compiled in.
+            surface_style: 0,
+            _padding: 0,
         }
     }
 
@@ -1328,10 +1411,10 @@ impl CameraUniform {
             view_proj: view_proj.to_cols_array_2d(),
             inverse_view_proj: view_proj.inverse().to_cols_array_2d(),
             position: position.to_array(),
-            _padding: 0.0,
+            orthographic: 0.0,
             previous_view_proj: previous_view_proj.to_cols_array_2d(),
             previous_position: previous_position.to_array(),
-            _padding1: 0.0,
+            previous_orthographic: 0.0,
         }
     }
 }
@@ -1860,7 +1943,7 @@ mod tests {
                                 let point = camera.eye
                                     + forward * d
                                     + (right * (x * camera.aspect) + up * y)
-                                        * (d * (camera.fov_y * 0.5).tan());
+                                        * camera.projection.half_height(d);
                                 let ndc = view.view_proj.transform_point3(point);
                                 assert!(
                                     ndc.x.abs() <= 1.0001 && ndc.y.abs() <= 1.0001,

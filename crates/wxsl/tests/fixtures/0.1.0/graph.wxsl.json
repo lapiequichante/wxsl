@@ -1,0 +1,682 @@
+{
+  "version": 1,
+  "abi": 1,
+  "name": "pbr cube",
+  "macros": {
+    "WXSL_FBM_OCTAVES": {
+      "int": 5
+    },
+    "wxsl_debug_normals": {
+      "flag": false
+    },
+    "wxsl_fbm_ridged": {
+      "flag": false
+    }
+  },
+  "attributes": [
+    {
+      "name": "instance_tint",
+      "ty": "vec3",
+      "frequency": "instance"
+    }
+  ],
+  "nodes": [
+    {
+      "id": 1,
+      "def": "input.object_position",
+      "label": "object-space surface point",
+      "position": [
+        0.0,
+        0.0
+      ],
+      "stage": "Vertex"
+    },
+    {
+      "id": 2,
+      "def": "math.multiply",
+      "params": {
+        "b": {
+          "vec3": [
+            3.0,
+            3.0,
+            3.0
+          ]
+        }
+      },
+      "generics": {
+        "A": "vec3",
+        "B": "vec3"
+      },
+      "label": "noise scale",
+      "position": [
+        260.0,
+        0.0
+      ]
+    },
+    {
+      "id": 3,
+      "def": "generative.fbm3",
+      "params": {
+        "gain": {
+          "f32": 0.55
+        },
+        "lacunarity": {
+          "f32": 2.1
+        }
+      },
+      "label": "surface detail",
+      "position": [
+        520.0,
+        0.0
+      ],
+      "stage": "Fragment"
+    },
+    {
+      "id": 4,
+      "def": "math.remap",
+      "params": {
+        "in_max": {
+          "f32": 1.0
+        },
+        "in_min": {
+          "f32": 0.0
+        },
+        "out_max": {
+          "f32": 0.55
+        },
+        "out_min": {
+          "f32": 0.07
+        }
+      },
+      "generics": {
+        "T": "f32"
+      },
+      "label": "roughness range",
+      "position": [
+        780.0,
+        0.0
+      ]
+    },
+    {
+      "id": 5,
+      "def": "const.value",
+      "params": {
+        "value": {
+          "vec3": [
+            0.95,
+            0.36,
+            0.18
+          ]
+        }
+      },
+      "generics": {
+        "T": "vec3"
+      },
+      "label": "albedo (sRGB)",
+      "position": [
+        0.0,
+        74.0
+      ]
+    },
+    {
+      "id": 6,
+      "def": "color.srgb_to_linear",
+      "label": "to linear light",
+      "position": [
+        260.0,
+        118.0
+      ]
+    },
+    {
+      "id": 7,
+      "def": "math.step",
+      "params": {
+        "edge": {
+          "f32": 0.62
+        }
+      },
+      "generics": {
+        "T": "f32"
+      },
+      "label": "metal patches",
+      "position": [
+        780.0,
+        184.0
+      ]
+    },
+    {
+      "id": 8,
+      "def": "math.multiply",
+      "params": {
+        "b": {
+          "f32": 0.9
+        }
+      },
+      "generics": {
+        "A": "f32",
+        "B": "f32"
+      },
+      "label": "metallic",
+      "position": [
+        1040.0,
+        0.0
+      ]
+    },
+    {
+      "id": 9,
+      "def": "input.time",
+      "position": [
+        0.0,
+        170.0
+      ]
+    },
+    {
+      "id": 10,
+      "def": "animation.pulse",
+      "params": {
+        "frequency": {
+          "f32": 0.22
+        },
+        "phase": {
+          "f32": 0.0
+        }
+      },
+      "label": "slow breath",
+      "position": [
+        260.0,
+        214.0
+      ]
+    },
+    {
+      "id": 11,
+      "def": "convert.splat",
+      "generics": {
+        "T": "vec3"
+      },
+      "position": [
+        520.0,
+        140.0
+      ]
+    },
+    {
+      "id": 12,
+      "def": "const.value",
+      "params": {
+        "value": {
+          "vec3": [
+            0.07,
+            0.018,
+            0.005
+          ]
+        }
+      },
+      "generics": {
+        "T": "vec3"
+      },
+      "label": "ember colour",
+      "color": [
+        0.46,
+        0.26,
+        0.16
+      ],
+      "position": [
+        0.0,
+        244.0
+      ]
+    },
+    {
+      "id": 13,
+      "def": "math.multiply",
+      "generics": {
+        "A": "vec3",
+        "B": "vec3"
+      },
+      "label": "emissive",
+      "color": [
+        0.46,
+        0.26,
+        0.16
+      ],
+      "position": [
+        780.0,
+        442.0
+      ]
+    },
+    {
+      "id": 14,
+      "def": "math.smootherstep",
+      "params": {
+        "edge0": {
+          "f32": 0.05
+        },
+        "edge1": {
+          "f32": 0.75
+        }
+      },
+      "generics": {
+        "T": "f32"
+      },
+      "label": "crevice occlusion",
+      "position": [
+        780.0,
+        302.0
+      ]
+    },
+    {
+      "id": 15,
+      "def": "output.surface",
+      "position": [
+        1300.0,
+        0.0
+      ]
+    },
+    {
+      "id": 16,
+      "def": "texture.texture_2d",
+      "settings": {
+        "name": "albedo"
+      },
+      "label": "surface map",
+      "position": [
+        0.0,
+        330.0
+      ]
+    },
+    {
+      "id": 17,
+      "def": "texture.sampler",
+      "settings": {
+        "name": "linear"
+      },
+      "position": [
+        0.0,
+        430.0
+      ]
+    },
+    {
+      "id": 18,
+      "def": "input.uv",
+      "position": [
+        0.0,
+        530.0
+      ]
+    },
+    {
+      "id": 19,
+      "def": "sample.texture_2d",
+      "label": "read the map",
+      "position": [
+        260.0,
+        400.0
+      ]
+    },
+    {
+      "id": 20,
+      "def": "convert.split.vec4f",
+      "position": [
+        520.0,
+        400.0
+      ]
+    },
+    {
+      "id": 21,
+      "def": "convert.combine.vec3f",
+      "position": [
+        780.0,
+        560.0
+      ]
+    },
+    {
+      "id": 22,
+      "def": "math.multiply",
+      "generics": {
+        "A": "vec3",
+        "B": "vec3"
+      },
+      "label": "albedo x map",
+      "position": [
+        1040.0,
+        560.0
+      ]
+    },
+    {
+      "id": 23,
+      "def": "param.value",
+      "params": {
+        "value": {
+          "vec3": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "generics": {
+        "T": "vec3"
+      },
+      "settings": {
+        "name": "tint"
+      },
+      "label": "tint (live)",
+      "position": [
+        780.0,
+        760.0
+      ]
+    },
+    {
+      "id": 24,
+      "def": "math.multiply",
+      "generics": {
+        "A": "vec3",
+        "B": "vec3"
+      },
+      "label": "tinted",
+      "position": [
+        1300.0,
+        560.0
+      ]
+    },
+    {
+      "id": 25,
+      "def": "input.attribute",
+      "generics": {
+        "T": "vec3"
+      },
+      "settings": {
+        "name": "instance_tint"
+      },
+      "label": "per-instance tint"
+    },
+    {
+      "id": 26,
+      "def": "math.multiply",
+      "generics": {
+        "A": "vec3",
+        "B": "vec3"
+      },
+      "label": "x instance"
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": 1,
+        "socket": "out"
+      },
+      "to": {
+        "node": 2,
+        "socket": "a"
+      }
+    },
+    {
+      "from": {
+        "node": 2,
+        "socket": "out"
+      },
+      "to": {
+        "node": 3,
+        "socket": "p"
+      }
+    },
+    {
+      "from": {
+        "node": 3,
+        "socket": "out"
+      },
+      "to": {
+        "node": 4,
+        "socket": "value"
+      }
+    },
+    {
+      "from": {
+        "node": 3,
+        "socket": "out"
+      },
+      "to": {
+        "node": 7,
+        "socket": "x"
+      }
+    },
+    {
+      "from": {
+        "node": 3,
+        "socket": "out"
+      },
+      "to": {
+        "node": 14,
+        "socket": "x"
+      }
+    },
+    {
+      "from": {
+        "node": 5,
+        "socket": "out"
+      },
+      "to": {
+        "node": 6,
+        "socket": "color"
+      }
+    },
+    {
+      "from": {
+        "node": 7,
+        "socket": "out"
+      },
+      "to": {
+        "node": 8,
+        "socket": "a"
+      }
+    },
+    {
+      "from": {
+        "node": 9,
+        "socket": "out"
+      },
+      "to": {
+        "node": 10,
+        "socket": "time"
+      }
+    },
+    {
+      "from": {
+        "node": 10,
+        "socket": "out"
+      },
+      "to": {
+        "node": 11,
+        "socket": "value"
+      }
+    },
+    {
+      "from": {
+        "node": 11,
+        "socket": "out"
+      },
+      "to": {
+        "node": 13,
+        "socket": "a"
+      }
+    },
+    {
+      "from": {
+        "node": 12,
+        "socket": "out"
+      },
+      "to": {
+        "node": 13,
+        "socket": "b"
+      }
+    },
+    {
+      "from": {
+        "node": 4,
+        "socket": "out"
+      },
+      "to": {
+        "node": 15,
+        "socket": "roughness"
+      }
+    },
+    {
+      "from": {
+        "node": 13,
+        "socket": "out"
+      },
+      "to": {
+        "node": 15,
+        "socket": "emissive"
+      }
+    },
+    {
+      "from": {
+        "node": 14,
+        "socket": "out"
+      },
+      "to": {
+        "node": 15,
+        "socket": "occlusion"
+      }
+    },
+    {
+      "from": {
+        "node": 16,
+        "socket": "out"
+      },
+      "to": {
+        "node": 19,
+        "socket": "tex"
+      }
+    },
+    {
+      "from": {
+        "node": 17,
+        "socket": "out"
+      },
+      "to": {
+        "node": 19,
+        "socket": "samp"
+      }
+    },
+    {
+      "from": {
+        "node": 18,
+        "socket": "out"
+      },
+      "to": {
+        "node": 19,
+        "socket": "uv"
+      }
+    },
+    {
+      "from": {
+        "node": 19,
+        "socket": "out"
+      },
+      "to": {
+        "node": 20,
+        "socket": "v"
+      }
+    },
+    {
+      "from": {
+        "node": 20,
+        "socket": "x"
+      },
+      "to": {
+        "node": 21,
+        "socket": "x"
+      }
+    },
+    {
+      "from": {
+        "node": 20,
+        "socket": "y"
+      },
+      "to": {
+        "node": 21,
+        "socket": "y"
+      }
+    },
+    {
+      "from": {
+        "node": 20,
+        "socket": "z"
+      },
+      "to": {
+        "node": 21,
+        "socket": "z"
+      }
+    },
+    {
+      "from": {
+        "node": 6,
+        "socket": "out"
+      },
+      "to": {
+        "node": 22,
+        "socket": "a"
+      }
+    },
+    {
+      "from": {
+        "node": 21,
+        "socket": "out"
+      },
+      "to": {
+        "node": 22,
+        "socket": "b"
+      }
+    },
+    {
+      "from": {
+        "node": 22,
+        "socket": "out"
+      },
+      "to": {
+        "node": 24,
+        "socket": "a"
+      }
+    },
+    {
+      "from": {
+        "node": 23,
+        "socket": "out"
+      },
+      "to": {
+        "node": 24,
+        "socket": "b"
+      }
+    },
+    {
+      "from": {
+        "node": 24,
+        "socket": "out"
+      },
+      "to": {
+        "node": 26,
+        "socket": "a"
+      }
+    },
+    {
+      "from": {
+        "node": 25,
+        "socket": "out"
+      },
+      "to": {
+        "node": 26,
+        "socket": "b"
+      }
+    },
+    {
+      "from": {
+        "node": 26,
+        "socket": "out"
+      },
+      "to": {
+        "node": 15,
+        "socket": "base_color"
+      }
+    }
+  ]
+}

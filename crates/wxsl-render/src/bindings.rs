@@ -24,9 +24,9 @@ use std::collections::HashMap;
 use wxsl_core::abi;
 use wxsl_core::node::{Value, ValueType};
 use wxsl_core::resources::MaterialInterface;
+use wxsl_core::wxsl::stable_hash;
 
 use crate::error::RenderError;
-use crate::material::Material;
 
 /// One material's group-1 resources: its parameter buffer, its textures
 /// and its samplers.
@@ -39,7 +39,7 @@ use crate::material::Material;
 ///
 /// Editing a parameter is [`MaterialBindings::set`] plus
 /// [`MaterialBindings::upload`], which is a buffer write and nothing else.
-/// No variant is compiled, no pipeline is built, and `cache_stats()` does
+/// No variant is compiled, no pipeline is built, and `compile_stats()` does
 /// not move — which is the point of a `param` node existing at all.
 pub struct MaterialBindings {
     interface: MaterialInterface,
@@ -66,7 +66,7 @@ impl MaterialBindings {
     /// has set anything. Textures and samplers start unbound, and
     /// [`MaterialBindings::upload`] says so by name until they are not.
     ///
-    /// `layout` must be the one [`BindingLayouts`] answers for the same
+    /// `layout` must be the one `BindingLayouts` answers for the same
     /// interface; [`crate::renderer::Renderer::material_bindings`] is the
     /// call that gets that right for you.
     pub fn new(
@@ -242,7 +242,7 @@ impl MaterialBindings {
 /// a value, so changing a parameter cannot land in a different bucket.
 #[derive(Default)]
 pub struct BindingLayouts {
-    entries: HashMap<String, GroupLayouts>,
+    entries: HashMap<u64, GroupLayouts>,
 }
 
 /// The two layouts a material's interface implies. Either may be absent:
@@ -268,23 +268,23 @@ impl BindingLayouts {
         device: &wgpu::Device,
         interface: &MaterialInterface,
     ) -> &GroupLayouts {
-        self.entries
-            .entry(interface.signature())
-            .or_insert_with(|| GroupLayouts {
-                material: (!interface.material_group_is_empty())
-                    .then(|| material_layout(device, interface)),
-                user: interface.user.as_ref().map(|_| user_layout(device)),
-            })
+        let key = stable_hash(interface.signature().as_bytes());
+        self.layouts_keyed(device, interface, key)
     }
 
-    /// How many distinct shapes have been seen.
-    pub fn len(&self) -> usize {
-        self.entries.len()
-    }
-
-    /// Whether nothing has been cached.
-    pub fn is_empty(&self) -> bool {
-        self.entries.is_empty()
+    /// The same, for a caller that has the signature's hash: a frame asks
+    /// once per draw.
+    pub(crate) fn layouts_keyed(
+        &mut self,
+        device: &wgpu::Device,
+        interface: &MaterialInterface,
+        key: u64,
+    ) -> &GroupLayouts {
+        self.entries.entry(key).or_insert_with(|| GroupLayouts {
+            material: (!interface.material_group_is_empty())
+                .then(|| material_layout(device, interface)),
+            user: interface.user.as_ref().map(|_| user_layout(device)),
+        })
     }
 }
 
@@ -362,19 +362,4 @@ fn user_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
             count: None,
         }],
     })
-}
-
-/// The size, in bytes, of the buffer an application must bind for
-/// `material`'s declared block — or `None` if it declares none.
-///
-/// The application owns the contents and this crate never reads them, but
-/// it does know how big they are, because it computed the layout. Handing
-/// that out is what lets an application create the buffer without
-/// re-deriving offsets of its own.
-pub fn user_block_size(material: &Material) -> Option<u64> {
-    material
-        .interface()
-        .user
-        .as_ref()
-        .map(|block| u64::from(block.layout.size()))
 }

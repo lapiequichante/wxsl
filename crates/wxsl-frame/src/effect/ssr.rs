@@ -4,7 +4,7 @@
 //! A forward frame has no G-buffer: [`gbuffer`] turns its depth prepass
 //! into a G-buffer pass on the same depth, which the shading pass still
 //! tests `LessEqual` against; a deferred frame's is read as it is.
-//! [`append`] then reflects the frame into a new target, which goes before
+//! [`append`] (or [`append_half`], cheaper) then reflects the frame into a new target, which goes before
 //! whatever fogs or refracts the opaque frame, and [`append_glass`] the
 //! nearest glass `refraction::append_optics` composed over it.
 
@@ -13,7 +13,7 @@ use super::{
     Downlevel, Effect, EffectInput, EffectInputKind, EffectKind, EffectParameter, EffectShader,
 };
 use crate::graph::FrameGraph;
-use crate::pass::{Attachment, PassDesc, PassKind, Read, ResourceDesc, ResourceId};
+use crate::pass::{Attachment, Extent, PassDesc, PassKind, Read, ResourceDesc, ResourceId};
 use crate::pipeline::gbuffer_format;
 use crate::types::{Color, TextureFormat};
 use wxsl_core::abi::{GBufferTarget, MaterialStage};
@@ -88,6 +88,126 @@ pub const SSR: Effect = Effect {
     shader: EffectShader::Source {
         path: "package::wxsl::ssr",
         wxsl: include_str!("../../shaders/ssr.wxsl"),
+    },
+    downlevel: Downlevel::Portable,
+};
+
+/// The march of [`append_half`]: [`SSR`]'s, for one pixel in four, into a
+/// half-resolution target.
+pub const HALF: Effect = Effect {
+    id: "wxsl.ssr_half",
+    label: "half-resolution reflections",
+    description: "What the reflected rays of every other pixel hit, for wxsl.ssr_resolve.",
+    kind: EffectKind::Screen {
+        vertex_entry: "vertex",
+        fragment_entry: "fragment",
+    },
+    inputs: &[
+        EffectInput {
+            name: "color",
+            kind: EffectInputKind::Image,
+            description: "The opaque frame, as linear radiance.",
+            history: 0,
+        },
+        EffectInput {
+            name: "depth",
+            kind: EffectInputKind::DepthImage,
+            description: "Its depth.",
+            history: 0,
+        },
+        EffectInput {
+            name: "normal",
+            kind: EffectInputKind::Image,
+            description: "The G-buffer's normal and roughness.",
+            history: 0,
+        },
+    ],
+    outputs: &[],
+    parameters: &[
+        EffectParameter {
+            name: "max_roughness",
+            default: Value::F32(0.5),
+        },
+        EffectParameter {
+            name: "distance",
+            default: Value::F32(80.0),
+        },
+        // The march, [`Quality::Medium`]'s until set.
+        EffectParameter {
+            name: "steps",
+            default: Value::F32(64.0),
+        },
+        EffectParameter {
+            name: "stride",
+            default: Value::F32(2.5),
+        },
+        EffectParameter {
+            name: "growth",
+            default: Value::F32(1.04),
+        },
+    ],
+    shader: EffectShader::Source {
+        path: "package::wxsl::ssr_half",
+        wxsl: include_str!("../../shaders/ssr_half.wxsl"),
+    },
+    downlevel: Downlevel::Portable,
+};
+
+/// [`HALF`]'s hits over the frame, as [`SSR`] adds them.
+pub const RESOLVE: Effect = Effect {
+    id: "wxsl.ssr_resolve",
+    label: "reflections resolve",
+    description: "The half-resolution reflections, spread over the surfaces that mirror them and added to the frame.",
+    kind: EffectKind::Screen {
+        vertex_entry: "vertex",
+        fragment_entry: "fragment",
+    },
+    inputs: &[
+        EffectInput {
+            name: "color",
+            kind: EffectInputKind::Image,
+            description: "The opaque frame, as linear radiance.",
+            history: 0,
+        },
+        EffectInput {
+            name: "depth",
+            kind: EffectInputKind::DepthImage,
+            description: "Its depth.",
+            history: 0,
+        },
+        EffectInput {
+            name: "normal",
+            kind: EffectInputKind::Image,
+            description: "The G-buffer's normal and roughness.",
+            history: 0,
+        },
+        EffectInput {
+            name: "base_color",
+            kind: EffectInputKind::Image,
+            description: "The G-buffer's base colour and metalness.",
+            history: 0,
+        },
+        EffectInput {
+            name: "half",
+            kind: EffectInputKind::Image,
+            description: "The half-resolution march.",
+            history: 0,
+        },
+    ],
+    outputs: &[],
+    parameters: &[
+        EffectParameter {
+            name: "strength",
+            default: Value::F32(1.0),
+        },
+        EffectParameter {
+            name: "max_roughness",
+            default: Value::F32(0.5),
+        },
+    ],
+    shader: EffectShader::Source {
+        path: "package::wxsl::ssr_resolve",
+        wxsl: include_str!("../../shaders/ssr_resolve.wxsl"),
     },
     downlevel: Downlevel::Portable,
 };
@@ -274,6 +394,44 @@ pub fn append(
                 Read::current(depth),
                 Read::current(normal),
                 Read::current(base_color),
+            ]),
+    );
+    reflected
+}
+
+/// [`append`], marching one pixel in four, for reflections a little softer where the normal varies from pixel to pixel.
+pub fn append_half(
+    graph: &mut FrameGraph,
+    color: ResourceId,
+    depth: ResourceId,
+    [base_color, normal]: [ResourceId; 2],
+    quality: Quality,
+    name: &str,
+) -> ResourceId {
+    let march = format!("{name} march");
+    let half = graph.resource(
+        ResourceDesc::color(march.clone(), TextureFormat::Rgba16Float)
+            .with_extent(Extent::Viewport { scale: 0.5 }),
+    );
+    graph.pass(
+        with_quality(PassDesc::screen(march, HALF.id), quality)
+            .with_color(Attachment::clear(half, Color::TRANSPARENT))
+            .with_reads([
+                Read::current(color),
+                Read::current(depth),
+                Read::current(normal),
+            ]),
+    );
+    let reflected = graph.resource(ResourceDesc::color(name, TextureFormat::Rgba16Float));
+    graph.pass(
+        PassDesc::screen(name, RESOLVE.id)
+            .with_color(Attachment::clear(reflected, Color::TRANSPARENT))
+            .with_reads([
+                Read::current(color),
+                Read::current(depth),
+                Read::current(normal),
+                Read::current(base_color),
+                Read::current(half),
             ]),
     );
     reflected

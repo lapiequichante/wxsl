@@ -16,7 +16,7 @@ use wxsl::core::lighting::{LightingSet, DEFAULT_MODELS, DEFAULT_MODEL_ID};
 use wxsl::core::node::{NodeRegistry, Value};
 use wxsl::render::gpu::{GpuContext, OffscreenTarget};
 use wxsl::render::material::{Material, MaterialConfig};
-use wxsl::render::pipeline::StockPipeline;
+use wxsl::render::StockPipeline;
 use wxsl::render::{Camera, DrawItem, DrawList, Environment, Light, Mesh, Renderer, TargetConfig};
 
 mod probe;
@@ -26,6 +26,10 @@ use probe::{gpu, SIZE};
 const QUAD: f32 = 1.5;
 /// Where the three quads sit, so one camera sees all of them.
 const SLOTS: [f32; 3] = [-2.0, 0.0, 2.0];
+/// The iridescence test's metal: a value the G-buffer's 8-bit base colour
+/// holds exactly. 0.5 comes back as 128/255 in deferred only, and where the
+/// film nearly cancels a channel that alone is a gap of 7.
+const FILM_BASE: f32 = 128.0 / 255.0;
 
 fn camera() -> Camera {
     Camera {
@@ -99,6 +103,7 @@ impl Scene {
         let target = OffscreenTarget::new(&gpu.device, SIZE, SIZE);
         let mut renderer = Renderer::new(
             &gpu.device,
+            &gpu.queue,
             wxsl::stdlib_library(),
             TargetConfig::new(SIZE, SIZE, target.format()),
         )
@@ -120,7 +125,7 @@ impl Scene {
     }
 
     fn material(&self, graph: &Graph, options: &MaterialConfig) -> Material {
-        Material::with_lighting(graph, &self.registry, options, self.renderer.lighting())
+        Material::new(graph, &self.registry, options, self.renderer.lighting())
             .expect("the graph compiles")
     }
 
@@ -173,7 +178,7 @@ fn iridescence_transports_fragment_thickness_and_has_an_exact_zero_film_fallback
         .map(|(id, _)| id)
         .unwrap();
     graph.set_param(output, "metallic", Value::F32(1.0));
-    graph.set_param(output, "base_color", Value::Vec3([0.5, 0.5, 0.5]));
+    graph.set_param(output, "base_color", Value::Vec3([FILM_BASE; 3]));
     let zero = scene.material(&graph, &named("iridescent"));
     let without = scene.render(&[&zero, &zero, &zero]);
     graph.set_param(output, "iridescence_strength", Value::F32(1.0));
@@ -219,7 +224,7 @@ fn iridescence_transports_fragment_thickness_and_has_an_exact_zero_film_fallback
     for x in SLOTS {
         let point = Vec3::new(x, 0.0, 0.0);
         assert!(
-            probe::patch_gap(&deferred, &forward, camera(), point, 6) <= 4.0,
+            probe::patch_gap(&deferred, &forward, camera(), point, 6) <= 2.0,
             "film channel disagrees across paths at {x}"
         );
     }
@@ -250,10 +255,10 @@ fn iridescence_transports_fragment_thickness_and_has_an_exact_zero_film_fallback
     let changed_deferred = scene.render(&[&other_ior, &other_ior, &other_ior]);
     let ior_gap = probe::patch_gap(&changed, &changed_deferred, camera(), Vec3::ZERO, 6);
     println!("changed IOR forward/deferred gap: {ior_gap}");
-    // The HDR channel rounds thickness to float16; the spectral response
-    // at IOR 2 amplifies that sub-nanometre error near a highlight.
+    // At IOR 2 red nearly cancels and climbs steeply with thickness, so a
+    // film stored in one 16-bit float reads up to 9 here; split, 1.
     assert!(
-        ior_gap <= 6.0,
+        ior_gap <= 2.0,
         "the changed IOR was lost in the deferred channel"
     );
 
@@ -361,7 +366,7 @@ fn glossy_film_base(registry: &NodeRegistry) -> Graph {
         .map(|(id, _)| id)
         .unwrap();
     graph.set_param(output, "metallic", Value::F32(1.0));
-    graph.set_param(output, "base_color", Value::Vec3([0.5, 0.5, 0.5]));
+    graph.set_param(output, "base_color", Value::Vec3([FILM_BASE; 3]));
     graph
 }
 
@@ -379,7 +384,7 @@ fn sheen_transports_tint_and_roughness_in_direct_and_ambient_light() {
         &LightingSet::new([DEFAULT_MODELS[DEFAULT_MODEL_ID as usize], model]).unwrap(),
         &[],
     );
-    let wgsl = wxsl::render::variants::compile(
+    let wgsl = wxsl::render::compile(
         &wxsl::stdlib_library(),
         &[(abi::LIGHTING_PASS_MODULE, std::borrow::Cow::Owned(switched))],
         abi::LIGHTING_PASS_MODULE,
@@ -924,6 +929,7 @@ fn a_model_outside_the_set_is_reported_at_compile_time() {
     let target = OffscreenTarget::new(&gpu_context.device, SIZE, SIZE);
     let renderer = Renderer::new(
         &gpu_context.device,
+        &gpu_context.queue,
         wxsl::stdlib_library(),
         TargetConfig::new(SIZE, SIZE, target.format()),
     )
@@ -933,7 +939,7 @@ fn a_model_outside_the_set_is_reported_at_compile_time() {
     let registry = wxsl::stdlib::registry();
     let mut graph = Graph::new("misfiled");
     graph.add_node(abi::SURFACE_OUTPUT_ID);
-    let error = Material::with_lighting(&graph, &registry, &named("lambert"), &set)
+    let error = Material::new(&graph, &registry, &named("lambert"), &set)
         .expect_err("the single-model set has no lambert");
     let message = error.to_string();
     assert!(message.contains("lambert"), "{message}");

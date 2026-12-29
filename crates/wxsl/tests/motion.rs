@@ -188,6 +188,7 @@ fn plane<'a>(
 fn renderer_for(harness: &Harness) -> Renderer {
     Renderer::new(
         &harness.gpu.device,
+        &harness.gpu.queue,
         wxsl::stdlib_library(),
         TargetConfig::new(SIZE, SIZE, harness.target.format()),
     )
@@ -800,7 +801,7 @@ fn a_moving_cube_blurs() {
 
     let mut sharp = renderer_for(&harness);
     let bindings = {
-        let mut bindings = sharp.material_bindings(&harness.gpu.device, &material);
+        let mut bindings = sharp.material_bindings(&material);
         bindings
             .set_texture("albedo", &texture)
             .expect("the checker texture binds");
@@ -815,7 +816,7 @@ fn a_moving_cube_blurs() {
     run_document(&mut sharp, &blur_document(false));
     let mut blurred = renderer_for(&harness);
     {
-        let mut blurred_bindings = blurred.material_bindings(&harness.gpu.device, &material);
+        let mut blurred_bindings = blurred.material_bindings(&material);
         blurred_bindings
             .set_texture("albedo", &texture)
             .expect("the checker texture binds");

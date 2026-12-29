@@ -1,6 +1,11 @@
 pub mod wxsl_render
 pub use wxsl_render::Attachment
+pub use wxsl_render::BlendState
+pub use wxsl_render::BrdfLut
 pub use wxsl_render::Camera
+pub use wxsl_render::Capabilities
+pub use wxsl_render::Color
+pub use wxsl_render::CompareFunction
 pub use wxsl_render::DepthAttachment
 pub use wxsl_render::DepthBias
 pub use wxsl_render::Dimension
@@ -12,163 +17,56 @@ pub use wxsl_render::EffectInputKind
 pub use wxsl_render::EffectKind
 pub use wxsl_render::EffectOutput
 pub use wxsl_render::EffectOutputShape
+pub use wxsl_render::EffectParameter
 pub use wxsl_render::EffectRegistry
 pub use wxsl_render::EffectShader
 pub use wxsl_render::Environment
 pub use wxsl_render::Extent
+pub use wxsl_render::IesProfile
+pub use wxsl_render::Incompatibility
 pub use wxsl_render::InstanceRowSet
 pub use wxsl_render::InstanceRows
 pub use wxsl_render::InstanceTransform
 pub use wxsl_render::Light
+pub use wxsl_render::LightClass
+pub use wxsl_render::LightKind
+pub use wxsl_render::LocalProbe
+pub use wxsl_render::MAX_GBUFFER_BYTES_PER_SAMPLE
+pub use wxsl_render::MaterialConfig
 pub use wxsl_render::PassDesc
 pub use wxsl_render::PassKind
 pub use wxsl_render::PassState
+pub use wxsl_render::PassView
+pub use wxsl_render::Penumbra
 pub use wxsl_render::Persistence
 pub use wxsl_render::PipelineConfig
 pub use wxsl_render::PipelineError
 pub use wxsl_render::Policy
 pub use wxsl_render::Profile
+pub use wxsl_render::Projection
 pub use wxsl_render::Read
+pub use wxsl_render::RenderSetup
+pub use wxsl_render::ResolvedMaterialConfig
 pub use wxsl_render::ResourceDesc
 pub use wxsl_render::ResourceId
 pub use wxsl_render::Schedule
 pub use wxsl_render::StockPipeline
+pub use wxsl_render::TextureFormat
+pub use wxsl_render::check_scene
 pub use wxsl_render::document_registry
 pub use wxsl_render::effect
+pub use wxsl_render::gbuffer_layout_bytes_per_sample
 pub use wxsl_render::glam
+pub use wxsl_render::glare
+pub use wxsl_render::ibl
+pub use wxsl_render::particles
+pub use wxsl_render::planar
 pub use wxsl_render::profile
+pub use wxsl_render::refraction
+pub use wxsl_render::ssr
+pub use wxsl_render::stylize
+pub use wxsl_render::sun
 pub use wxsl_render::wgpu
-pub mod wxsl_render::bindings
-pub struct wxsl_render::bindings::BindingLayouts
-impl wxsl_render::bindings::BindingLayouts
-pub fn wxsl_render::bindings::BindingLayouts::is_empty(&self) -> bool
-pub fn wxsl_render::bindings::BindingLayouts::layouts(&mut self, &wgpu::api::device::Device, &wxsl_core::resources::MaterialInterface) -> &wxsl_render::bindings::GroupLayouts
-pub fn wxsl_render::bindings::BindingLayouts::len(&self) -> usize
-pub fn wxsl_render::bindings::BindingLayouts::new() -> Self
-impl core::default::Default for wxsl_render::bindings::BindingLayouts
-pub fn wxsl_render::bindings::BindingLayouts::default() -> Self
-impl core::marker::Freeze for wxsl_render::bindings::BindingLayouts
-impl core::marker::Send for wxsl_render::bindings::BindingLayouts
-impl core::marker::Sync for wxsl_render::bindings::BindingLayouts
-impl core::marker::Unpin for wxsl_render::bindings::BindingLayouts
-impl core::marker::UnsafeUnpin for wxsl_render::bindings::BindingLayouts
-impl !core::panic::unwind_safe::RefUnwindSafe for wxsl_render::bindings::BindingLayouts
-impl !core::panic::unwind_safe::UnwindSafe for wxsl_render::bindings::BindingLayouts
-pub struct wxsl_render::bindings::GroupLayouts
-pub wxsl_render::bindings::GroupLayouts::material: core::option::Option<wgpu::api::bind_group_layout::BindGroupLayout>
-pub wxsl_render::bindings::GroupLayouts::user: core::option::Option<wgpu::api::bind_group_layout::BindGroupLayout>
-impl core::clone::Clone for wxsl_render::bindings::GroupLayouts
-pub fn wxsl_render::bindings::GroupLayouts::clone(&self) -> Self
-impl core::default::Default for wxsl_render::bindings::GroupLayouts
-pub fn wxsl_render::bindings::GroupLayouts::default() -> Self
-impl core::marker::Freeze for wxsl_render::bindings::GroupLayouts
-impl core::marker::Send for wxsl_render::bindings::GroupLayouts
-impl core::marker::Sync for wxsl_render::bindings::GroupLayouts
-impl core::marker::Unpin for wxsl_render::bindings::GroupLayouts
-impl core::marker::UnsafeUnpin for wxsl_render::bindings::GroupLayouts
-impl !core::panic::unwind_safe::RefUnwindSafe for wxsl_render::bindings::GroupLayouts
-impl !core::panic::unwind_safe::UnwindSafe for wxsl_render::bindings::GroupLayouts
-pub struct wxsl_render::bindings::MaterialBindings
-impl wxsl_render::bindings::MaterialBindings
-pub fn wxsl_render::bindings::MaterialBindings::bind_group(&self) -> core::option::Option<&wgpu::api::bind_group::BindGroup>
-pub fn wxsl_render::bindings::MaterialBindings::get(&self, &str) -> core::option::Option<wxsl_core::node::Value>
-pub fn wxsl_render::bindings::MaterialBindings::interface(&self) -> &wxsl_core::resources::MaterialInterface
-pub fn wxsl_render::bindings::MaterialBindings::new(&wgpu::api::device::Device, &wxsl_core::resources::MaterialInterface, &wgpu::api::bind_group_layout::BindGroupLayout) -> Self
-pub fn wxsl_render::bindings::MaterialBindings::set(&mut self, &str, wxsl_core::node::Value) -> core::result::Result<(), wxsl_render::error::RenderError>
-pub fn wxsl_render::bindings::MaterialBindings::set_sampler(&mut self, &str, &wgpu::api::sampler::Sampler) -> core::result::Result<(), wxsl_render::error::RenderError>
-pub fn wxsl_render::bindings::MaterialBindings::set_texture(&mut self, &str, &wgpu::api::texture_view::TextureView) -> core::result::Result<(), wxsl_render::error::RenderError>
-pub fn wxsl_render::bindings::MaterialBindings::signature(&self) -> &str
-pub fn wxsl_render::bindings::MaterialBindings::upload(&mut self, &wgpu::api::device::Device, &wgpu::api::queue::Queue) -> core::result::Result<(), wxsl_render::error::RenderError>
-impl core::marker::Freeze for wxsl_render::bindings::MaterialBindings
-impl core::marker::Send for wxsl_render::bindings::MaterialBindings
-impl core::marker::Sync for wxsl_render::bindings::MaterialBindings
-impl core::marker::Unpin for wxsl_render::bindings::MaterialBindings
-impl core::marker::UnsafeUnpin for wxsl_render::bindings::MaterialBindings
-impl !core::panic::unwind_safe::RefUnwindSafe for wxsl_render::bindings::MaterialBindings
-impl !core::panic::unwind_safe::UnwindSafe for wxsl_render::bindings::MaterialBindings
-pub fn wxsl_render::bindings::user_block_size(&wxsl_render::material::Material) -> core::option::Option<u64>
-pub mod wxsl_render::draw
-pub struct wxsl_render::draw::DrawItem<'a>
-pub wxsl_render::draw::DrawItem::attributes: &'a wxsl_render::draw::InstanceAttributes
-pub wxsl_render::draw::DrawItem::bindings: core::option::Option<&'a wxsl_render::bindings::MaterialBindings>
-pub wxsl_render::draw::DrawItem::bounds: core::option::Option<(glam::f32::vec3::Vec3, glam::f32::vec3::Vec3)>
-pub wxsl_render::draw::DrawItem::material: &'a wxsl_render::material::Material
-pub wxsl_render::draw::DrawItem::mesh: &'a wxsl_render::mesh::Mesh
-pub wxsl_render::draw::DrawItem::previous: core::option::Option<glam::Mat4>
-pub wxsl_render::draw::DrawItem::tags: &'a wxsl_core::scene::Tags
-pub wxsl_render::draw::DrawItem::transform: glam::Mat4
-pub wxsl_render::draw::DrawItem::user: core::option::Option<&'a wgpu::api::bind_group::BindGroup>
-impl<'a> wxsl_render::draw::DrawItem<'a>
-pub fn wxsl_render::draw::DrawItem<'a>::instance(&self) -> wxsl_frame::environment::InstanceTransform
-pub fn wxsl_render::draw::DrawItem<'a>::new(&'a wxsl_render::mesh::Mesh, &'a wxsl_render::material::Material) -> Self
-pub fn wxsl_render::draw::DrawItem<'a>::previous_instance(&self) -> wxsl_frame::environment::InstanceTransform
-pub fn wxsl_render::draw::DrawItem<'a>::with_attributes(self, &'a wxsl_render::draw::InstanceAttributes) -> Self
-pub fn wxsl_render::draw::DrawItem<'a>::with_bindings(self, &'a wxsl_render::bindings::MaterialBindings) -> Self
-pub fn wxsl_render::draw::DrawItem<'a>::with_bounds(self, glam::f32::vec3::Vec3, glam::f32::vec3::Vec3) -> Self
-pub fn wxsl_render::draw::DrawItem<'a>::with_previous(self, glam::Mat4) -> Self
-pub fn wxsl_render::draw::DrawItem<'a>::with_tags(self, &'a wxsl_core::scene::Tags) -> Self
-pub fn wxsl_render::draw::DrawItem<'a>::with_transform(self, glam::Mat4) -> Self
-pub fn wxsl_render::draw::DrawItem<'a>::with_user(self, &'a wgpu::api::bind_group::BindGroup) -> Self
-impl<'a> core::clone::Clone for wxsl_render::draw::DrawItem<'a>
-pub fn wxsl_render::draw::DrawItem<'a>::clone(&self) -> Self
-impl<'a> core::iter::traits::collect::FromIterator<wxsl_render::draw::DrawItem<'a>> for wxsl_render::draw::DrawList<'a>
-pub fn wxsl_render::draw::DrawList<'a>::from_iter<I: core::iter::traits::collect::IntoIterator<Item = wxsl_render::draw::DrawItem<'a>>>(I) -> Self
-impl<'a> core::marker::Copy for wxsl_render::draw::DrawItem<'a>
-impl<'a> core::marker::Freeze for wxsl_render::draw::DrawItem<'a>
-impl<'a> core::marker::Send for wxsl_render::draw::DrawItem<'a>
-impl<'a> core::marker::Sync for wxsl_render::draw::DrawItem<'a>
-impl<'a> core::marker::Unpin for wxsl_render::draw::DrawItem<'a>
-impl<'a> core::marker::UnsafeUnpin for wxsl_render::draw::DrawItem<'a>
-impl<'a> !core::panic::unwind_safe::RefUnwindSafe for wxsl_render::draw::DrawItem<'a>
-impl<'a> !core::panic::unwind_safe::UnwindSafe for wxsl_render::draw::DrawItem<'a>
-pub struct wxsl_render::draw::DrawList<'a>
-impl<'a> wxsl_render::draw::DrawList<'a>
-pub fn wxsl_render::draw::DrawList<'a>::instance_rows(&self) -> core::result::Result<wxsl_frame::environment::InstanceRows, wxsl_render::error::RenderError>
-pub fn wxsl_render::draw::DrawList<'a>::is_empty(&self) -> bool
-pub fn wxsl_render::draw::DrawList<'a>::items(&self) -> &[wxsl_render::draw::DrawItem<'a>]
-pub fn wxsl_render::draw::DrawList<'a>::len(&self) -> usize
-pub fn wxsl_render::draw::DrawList<'a>::new() -> Self
-pub fn wxsl_render::draw::DrawList<'a>::previous_transforms(&self) -> alloc::vec::Vec<wxsl_frame::environment::InstanceTransform>
-pub fn wxsl_render::draw::DrawList<'a>::push(&mut self, wxsl_render::draw::DrawItem<'a>) -> u32
-pub fn wxsl_render::draw::DrawList<'a>::select<'s>(&'s self, &'s wxsl_core::scene::TagExpr) -> impl core::iter::traits::iterator::Iterator<Item = (u32, &'s wxsl_render::draw::DrawItem<'a>)> + 's
-pub fn wxsl_render::draw::DrawList<'a>::transforms(&self) -> alloc::vec::Vec<wxsl_frame::environment::InstanceTransform>
-impl<'a> core::clone::Clone for wxsl_render::draw::DrawList<'a>
-pub fn wxsl_render::draw::DrawList<'a>::clone(&self) -> Self
-impl<'a> core::default::Default for wxsl_render::draw::DrawList<'a>
-pub fn wxsl_render::draw::DrawList<'a>::default() -> Self
-impl<'a> core::iter::traits::collect::FromIterator<wxsl_render::draw::DrawItem<'a>> for wxsl_render::draw::DrawList<'a>
-pub fn wxsl_render::draw::DrawList<'a>::from_iter<I: core::iter::traits::collect::IntoIterator<Item = wxsl_render::draw::DrawItem<'a>>>(I) -> Self
-impl<'a> core::marker::Freeze for wxsl_render::draw::DrawList<'a>
-impl<'a> core::marker::Send for wxsl_render::draw::DrawList<'a>
-impl<'a> core::marker::Sync for wxsl_render::draw::DrawList<'a>
-impl<'a> core::marker::Unpin for wxsl_render::draw::DrawList<'a>
-impl<'a> core::marker::UnsafeUnpin for wxsl_render::draw::DrawList<'a>
-impl<'a> !core::panic::unwind_safe::RefUnwindSafe for wxsl_render::draw::DrawList<'a>
-impl<'a> !core::panic::unwind_safe::UnwindSafe for wxsl_render::draw::DrawList<'a>
-pub struct wxsl_render::draw::InstanceAttributes
-impl wxsl_render::draw::InstanceAttributes
-pub const wxsl_render::draw::InstanceAttributes::EMPTY: &'static wxsl_render::draw::InstanceAttributes
-pub fn wxsl_render::draw::InstanceAttributes::get(&self, &str) -> core::option::Option<wxsl_core::node::Value>
-pub fn wxsl_render::draw::InstanceAttributes::is_empty(&self) -> bool
-pub fn wxsl_render::draw::InstanceAttributes::new() -> Self
-pub fn wxsl_render::draw::InstanceAttributes::set(&mut self, impl core::convert::Into<alloc::string::String>, wxsl_core::node::Value) -> &mut Self
-pub fn wxsl_render::draw::InstanceAttributes::with(self, impl core::convert::Into<alloc::string::String>, wxsl_core::node::Value) -> Self
-impl core::clone::Clone for wxsl_render::draw::InstanceAttributes
-pub fn wxsl_render::draw::InstanceAttributes::clone(&self) -> Self
-impl core::cmp::PartialEq for wxsl_render::draw::InstanceAttributes
-pub fn wxsl_render::draw::InstanceAttributes::eq(&self, &Self) -> bool
-impl core::default::Default for wxsl_render::draw::InstanceAttributes
-pub fn wxsl_render::draw::InstanceAttributes::default() -> Self
-impl core::fmt::Debug for wxsl_render::draw::InstanceAttributes
-pub fn wxsl_render::draw::InstanceAttributes::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for wxsl_render::draw::InstanceAttributes
-impl core::marker::Freeze for wxsl_render::draw::InstanceAttributes
-impl core::marker::Send for wxsl_render::draw::InstanceAttributes
-impl core::marker::Sync for wxsl_render::draw::InstanceAttributes
-impl core::marker::Unpin for wxsl_render::draw::InstanceAttributes
-impl core::marker::UnsafeUnpin for wxsl_render::draw::InstanceAttributes
-impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::draw::InstanceAttributes
-impl core::panic::unwind_safe::UnwindSafe for wxsl_render::draw::InstanceAttributes
 pub mod wxsl_render::environment
 pub use wxsl_render::environment::<<wxsl_frame::environment::*>>
 pub use wxsl_render::environment::GridMapping
@@ -215,7 +113,7 @@ pub fn wxsl_render::environment::FrameBindings::instance_group_in(&self, &str, w
 pub fn wxsl_render::environment::FrameBindings::instance_shapes(&self) -> usize
 pub fn wxsl_render::environment::FrameBindings::layout(&self) -> &wgpu::api::bind_group_layout::BindGroupLayout
 pub fn wxsl_render::environment::FrameBindings::light_grid_counts(&self) -> (usize, usize)
-pub fn wxsl_render::environment::FrameBindings::mark_environment_baked(&mut self)
+pub fn wxsl_render::environment::FrameBindings::mark_environment_baked(&mut self, &wgpu::api::queue::Queue)
 pub fn wxsl_render::environment::FrameBindings::needs_environment_bake(&self) -> bool
 pub fn wxsl_render::environment::FrameBindings::new(&wgpu::api::device::Device, wxsl_frame::profile::Profile) -> Self
 pub fn wxsl_render::environment::FrameBindings::set_environment_maps(&mut self, &wgpu::api::device::Device, core::option::Option<(u64, [usize; 2])>, core::option::Option<[&wgpu::api::texture_view::TextureView; 2]>)
@@ -233,114 +131,14 @@ impl core::marker::UnsafeUnpin for wxsl_render::environment::FrameBindings
 impl !core::panic::unwind_safe::RefUnwindSafe for wxsl_render::environment::FrameBindings
 impl !core::panic::unwind_safe::UnwindSafe for wxsl_render::environment::FrameBindings
 pub fn wxsl_render::environment::upload_environment_image(&wgpu::api::device::Device, &wgpu::api::queue::Queue, u32, u32, &[[f32; 3]]) -> core::result::Result<wxsl_render::environment::EnvironmentImage, alloc::string::String>
-pub mod wxsl_render::error
-#[non_exhaustive] pub enum wxsl_render::error::RenderError
-pub wxsl_render::error::RenderError::AtlasFull
-pub wxsl_render::error::RenderError::AtlasFull::height: u32
-pub wxsl_render::error::RenderError::AtlasFull::width: u32
-pub wxsl_render::error::RenderError::Codegen(wxsl_core::error::CodegenError)
-pub wxsl_render::error::RenderError::EffectParameter
-pub wxsl_render::error::RenderError::EffectParameter::name: alloc::string::String
-pub wxsl_render::error::RenderError::EffectParameter::pass: alloc::string::String
-pub wxsl_render::error::RenderError::EffectParameter::reason: alloc::string::String
-pub wxsl_render::error::RenderError::Graph(wxsl_frame::graph::ScheduleError)
-pub wxsl_render::error::RenderError::Import
-pub wxsl_render::error::RenderError::Import::path: alloc::string::String
-pub wxsl_render::error::RenderError::Import::reason: alloc::string::String
-pub wxsl_render::error::RenderError::InstanceAttributeType
-pub wxsl_render::error::RenderError::InstanceAttributeType::attribute: alloc::string::String
-pub wxsl_render::error::RenderError::InstanceAttributeType::material: alloc::string::String
-pub wxsl_render::error::RenderError::InstanceAttributeType::reason: alloc::string::String
-pub wxsl_render::error::RenderError::InvalidFont
-pub wxsl_render::error::RenderError::InvalidFont::reason: alloc::string::String
-pub wxsl_render::error::RenderError::InvalidModulePath
-pub wxsl_render::error::RenderError::InvalidModulePath::module: alloc::string::String
-pub wxsl_render::error::RenderError::Lighting
-pub wxsl_render::error::RenderError::Lighting::error: alloc::string::String
-pub wxsl_render::error::RenderError::Lighting::material: alloc::string::String
-pub wxsl_render::error::RenderError::MaterialParameter
-pub wxsl_render::error::RenderError::MaterialParameter::name: alloc::string::String
-pub wxsl_render::error::RenderError::MaterialParameter::reason: alloc::string::String
-pub wxsl_render::error::RenderError::MaterialResourceKind
-pub wxsl_render::error::RenderError::MaterialResourceKind::declared: alloc::string::String
-pub wxsl_render::error::RenderError::MaterialResourceKind::name: alloc::string::String
-pub wxsl_render::error::RenderError::MissingDrawBindings
-pub wxsl_render::error::RenderError::MissingDrawBindings::group: &'static str
-pub wxsl_render::error::RenderError::MissingDrawBindings::material: alloc::string::String
-pub wxsl_render::error::RenderError::MissingImport
-pub wxsl_render::error::RenderError::MissingImport::resource: alloc::string::String
-pub wxsl_render::error::RenderError::MissingInstanceAttribute
-pub wxsl_render::error::RenderError::MissingInstanceAttribute::attribute: alloc::string::String
-pub wxsl_render::error::RenderError::MissingInstanceAttribute::draw: usize
-pub wxsl_render::error::RenderError::MissingInstanceAttribute::material: alloc::string::String
-pub wxsl_render::error::RenderError::MissingModule
-pub wxsl_render::error::RenderError::MissingModule::module: alloc::string::String
-pub wxsl_render::error::RenderError::MissingVertexAttribute
-pub wxsl_render::error::RenderError::MissingVertexAttribute::attribute: alloc::string::String
-pub wxsl_render::error::RenderError::MissingVertexAttribute::available: alloc::vec::Vec<alloc::string::String>
-pub wxsl_render::error::RenderError::MissingVertexAttribute::material: alloc::string::String
-pub wxsl_render::error::RenderError::MissingVertexAttribute::mesh: alloc::string::String
-pub wxsl_render::error::RenderError::NativeOnly
-pub wxsl_render::error::RenderError::NativeOnly::effect: alloc::string::String
-pub wxsl_render::error::RenderError::NativeOnly::pass: alloc::string::String
-pub wxsl_render::error::RenderError::NativeOnly::profile: wxsl_frame::profile::Profile
-pub wxsl_render::error::RenderError::NoAdapter
-pub wxsl_render::error::RenderError::NoDevice(wgpu::api::device::RequestDeviceError)
-pub wxsl_render::error::RenderError::NotConfigured
-pub wxsl_render::error::RenderError::ShaderCompile
-pub wxsl_render::error::RenderError::ShaderCompile::diagnostic: alloc::string::String
-pub wxsl_render::error::RenderError::ShaderCompile::module: alloc::string::String
-pub wxsl_render::error::RenderError::ShadowAtlasSize
-pub wxsl_render::error::RenderError::ShadowAtlasSize::environment: u32
-pub wxsl_render::error::RenderError::ShadowAtlasSize::pipeline: u32
-pub wxsl_render::error::RenderError::SwapAbandoned
-pub wxsl_render::error::RenderError::UnboundMaterialResource
-pub wxsl_render::error::RenderError::UnboundMaterialResource::kind: alloc::string::String
-pub wxsl_render::error::RenderError::UnboundMaterialResource::name: alloc::string::String
-pub wxsl_render::error::RenderError::UndeclaredMaterialResource
-pub wxsl_render::error::RenderError::UndeclaredMaterialResource::name: alloc::string::String
-pub wxsl_render::error::RenderError::UnknownEffect
-pub wxsl_render::error::RenderError::UnknownEffect::effect: alloc::string::String
-pub wxsl_render::error::RenderError::UnknownResource
-pub wxsl_render::error::RenderError::UnknownResource::name: alloc::string::String
-pub wxsl_render::error::RenderError::VertexAttributeType
-pub wxsl_render::error::RenderError::VertexAttributeType::attribute: alloc::string::String
-pub wxsl_render::error::RenderError::VertexAttributeType::declared: wxsl_core::node::ValueType
-pub wxsl_render::error::RenderError::VertexAttributeType::material: alloc::string::String
-pub wxsl_render::error::RenderError::VertexAttributeType::mesh: alloc::string::String
-pub wxsl_render::error::RenderError::VertexAttributeType::supplied: wxsl_core::node::ValueType
-pub wxsl_render::error::RenderError::VertexStreamLength
-pub wxsl_render::error::RenderError::VertexStreamLength::attribute: alloc::string::String
-pub wxsl_render::error::RenderError::VertexStreamLength::mesh: alloc::string::String
-pub wxsl_render::error::RenderError::VertexStreamLength::supplied: usize
-pub wxsl_render::error::RenderError::VertexStreamLength::vertices: usize
-impl core::convert::From<wxsl_core::error::CodegenError> for wxsl_render::error::RenderError
-pub fn wxsl_render::error::RenderError::from(wxsl_core::error::CodegenError) -> Self
-impl core::convert::From<wxsl_frame::graph::ScheduleError> for wxsl_render::error::RenderError
-pub fn wxsl_render::error::RenderError::from(wxsl_frame::graph::ScheduleError) -> Self
-impl core::convert::From<wxsl_render::error::RenderError> for wxsl_render::scene::LoadError
-pub fn wxsl_render::scene::LoadError::from(wxsl_render::error::RenderError) -> Self
-impl core::error::Error for wxsl_render::error::RenderError
-pub fn wxsl_render::error::RenderError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
-impl core::fmt::Debug for wxsl_render::error::RenderError
-pub fn wxsl_render::error::RenderError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for wxsl_render::error::RenderError
-pub fn wxsl_render::error::RenderError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Freeze for wxsl_render::error::RenderError
-impl core::marker::Send for wxsl_render::error::RenderError
-impl core::marker::Sync for wxsl_render::error::RenderError
-impl core::marker::Unpin for wxsl_render::error::RenderError
-impl core::marker::UnsafeUnpin for wxsl_render::error::RenderError
-impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::error::RenderError
-impl core::panic::unwind_safe::UnwindSafe for wxsl_render::error::RenderError
 pub mod wxsl_render::gltf
 pub use wxsl_render::gltf::COLOR_ATTRIBUTE
 pub use wxsl_render::gltf::Geometry
 pub use wxsl_render::gltf::JOINTS_ATTRIBUTE
 pub use wxsl_render::gltf::UV1_ATTRIBUTE
 pub use wxsl_render::gltf::WEIGHTS_ATTRIBUTE
-pub fn wxsl_render::gltf::load(impl core::convert::AsRef<std::path::Path>) -> core::result::Result<alloc::vec::Vec<wxsl_render::mesh::MeshData>, wxsl_render::error::RenderError>
-pub fn wxsl_render::gltf::load_merged(impl core::convert::AsRef<std::path::Path>) -> core::result::Result<wxsl_render::mesh::MeshData, wxsl_render::error::RenderError>
+pub fn wxsl_render::gltf::load(impl core::convert::AsRef<std::path::Path>) -> core::result::Result<alloc::vec::Vec<wxsl_render::mesh::MeshData>, wxsl_render::RenderError>
+pub fn wxsl_render::gltf::load_merged(impl core::convert::AsRef<std::path::Path>) -> core::result::Result<wxsl_render::mesh::MeshData, wxsl_render::RenderError>
 pub fn wxsl_render::gltf::mesh_data(&wxsl_gltf::geometry::Geometry) -> wxsl_render::mesh::MeshData
 pub mod wxsl_render::gpu
 pub struct wxsl_render::gpu::DeviceCaps
@@ -372,9 +170,9 @@ pub wxsl_render::gpu::GpuContext::device: wgpu::api::device::Device
 pub wxsl_render::gpu::GpuContext::instance: wgpu::api::instance::Instance
 pub wxsl_render::gpu::GpuContext::queue: wgpu::api::queue::Queue
 impl wxsl_render::gpu::GpuContext
-pub async fn wxsl_render::gpu::GpuContext::headless() -> core::result::Result<Self, wxsl_render::error::RenderError>
-pub async fn wxsl_render::gpu::GpuContext::headless_webgl2() -> core::result::Result<Self, wxsl_render::error::RenderError>
-pub async fn wxsl_render::gpu::GpuContext::new(wgpu::api::instance::Instance, core::option::Option<&wgpu::api::surface::Surface<'_>>) -> core::result::Result<Self, wxsl_render::error::RenderError>
+pub async fn wxsl_render::gpu::GpuContext::headless() -> core::result::Result<Self, wxsl_render::RenderError>
+pub async fn wxsl_render::gpu::GpuContext::headless_webgl2() -> core::result::Result<Self, wxsl_render::RenderError>
+pub async fn wxsl_render::gpu::GpuContext::new(wgpu::api::instance::Instance, core::option::Option<&wgpu::api::surface::Surface<'_>>) -> core::result::Result<Self, wxsl_render::RenderError>
 pub fn wxsl_render::gpu::GpuContext::wait(&self)
 impl core::marker::Freeze for wxsl_render::gpu::GpuContext
 impl core::marker::Send for wxsl_render::gpu::GpuContext
@@ -470,7 +268,7 @@ pub fn wxsl_render::graph::RenderGraph::new(wgpu_types::texture::format::Texture
 pub fn wxsl_render::graph::RenderGraph::with_gbuffer_layout(self, alloc::vec::Vec<wxsl_core::abi::GBufferTarget>) -> Self
 impl wxsl_render::graph::RenderGraph
 pub fn wxsl_render::graph::RenderGraph::pass_binding_kinds(&self, &wxsl_frame::pass::PassDesc, core::option::Option<u32>) -> alloc::vec::Vec<wxsl_render::graph::PassBinding>
-pub fn wxsl_render::graph::RenderGraph::record<'s, F>(&self, &wgpu::api::device::Device, &mut wgpu::api::command_encoder::CommandEncoder, &wxsl_frame::graph::Schedule, &mut wxsl_render::graph::ResourcePool, &[(wxsl_frame::pass::ResourceId, &wgpu::api::texture_view::TextureView)], &dyn core::ops::function::Fn(usize) -> bool, &dyn core::ops::function::Fn(usize) -> bool, &(dyn core::ops::function::Fn(&wxsl_frame::pass::PassDesc) -> core::option::Option<(&'s wgpu::api::buffer::Buffer, u32)> + 's), core::option::Option<(&wgpu::api::query_set::QuerySet, usize)>, core::option::Option<&mut wxsl_render::probe::TexelProbe>, F) -> core::result::Result<(), wxsl_render::error::RenderError> where F: core::ops::function::FnMut(&wxsl_render::graph::RecordedPass<'_>, wxsl_render::graph::PassEncoder<'_, '_>) -> core::result::Result<(), wxsl_render::error::RenderError>
+pub fn wxsl_render::graph::RenderGraph::record<'s, F>(&self, &wgpu::api::device::Device, &mut wgpu::api::command_encoder::CommandEncoder, &wxsl_frame::graph::Schedule, &mut wxsl_render::graph::ResourcePool, &[(wxsl_frame::pass::ResourceId, &wgpu::api::texture_view::TextureView)], &dyn core::ops::function::Fn(usize) -> bool, &dyn core::ops::function::Fn(usize) -> bool, &(dyn core::ops::function::Fn(&wxsl_frame::pass::PassDesc) -> core::option::Option<(&'s wgpu::api::buffer::Buffer, u32)> + 's), core::option::Option<(&wgpu::api::query_set::QuerySet, usize)>, core::option::Option<&mut wxsl_render::probe::TexelProbe>, F) -> core::result::Result<(), wxsl_render::RenderError> where F: core::ops::function::FnMut(&wxsl_render::graph::RecordedPass<'_>, wxsl_render::graph::PassEncoder<'_, '_>) -> core::result::Result<(), wxsl_render::RenderError>
 impl core::clone::Clone for wxsl_render::graph::RenderGraph
 pub fn wxsl_render::graph::RenderGraph::clone(&self) -> Self
 impl core::convert::From<wxsl_frame::graph::FrameGraph> for wxsl_render::graph::RenderGraph
@@ -494,7 +292,7 @@ impl core::panic::unwind_safe::UnwindSafe for wxsl_render::graph::RenderGraph
 pub struct wxsl_render::graph::ResourcePool
 impl wxsl_render::graph::ResourcePool
 pub fn wxsl_render::graph::ResourcePool::buffer(&self, usize) -> core::option::Option<&wgpu::api::buffer::Buffer>
-pub fn wxsl_render::graph::ResourcePool::configure(&mut self, &wgpu::api::device::Device, &wxsl_frame::graph::Schedule, wxsl_render::pipeline::TargetConfig)
+pub fn wxsl_render::graph::ResourcePool::configure(&mut self, &wgpu::api::device::Device, &wxsl_frame::graph::Schedule, wxsl_render::TargetConfig)
 pub fn wxsl_render::graph::ResourcePool::frame(&self) -> u64
 pub fn wxsl_render::graph::ResourcePool::generation(&self) -> u64
 pub fn wxsl_render::graph::ResourcePool::new() -> Self
@@ -509,31 +307,6 @@ impl core::marker::Unpin for wxsl_render::graph::ResourcePool
 impl core::marker::UnsafeUnpin for wxsl_render::graph::ResourcePool
 impl !core::panic::unwind_safe::RefUnwindSafe for wxsl_render::graph::ResourcePool
 impl !core::panic::unwind_safe::UnwindSafe for wxsl_render::graph::ResourcePool
-pub mod wxsl_render::library
-pub struct wxsl_render::library::ShaderLibrary
-impl wxsl_render::library::ShaderLibrary
-pub fn wxsl_render::library::ShaderLibrary::check_abi(&self) -> core::result::Result<(), wxsl_render::error::RenderError>
-pub fn wxsl_render::library::ShaderLibrary::contains(&self, &str) -> bool
-pub fn wxsl_render::library::ShaderLibrary::get(&self, &str) -> core::option::Option<&str>
-pub fn wxsl_render::library::ShaderLibrary::insert(&mut self, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::borrow::Cow<'static, str>>) -> core::option::Option<alloc::borrow::Cow<'static, str>>
-pub fn wxsl_render::library::ShaderLibrary::insert_all<P, S>(&mut self, impl core::iter::traits::collect::IntoIterator<Item = (P, S)>) where P: core::convert::Into<alloc::string::String>, S: core::convert::Into<alloc::borrow::Cow<'static, str>>
-pub fn wxsl_render::library::ShaderLibrary::is_empty(&self) -> bool
-pub fn wxsl_render::library::ShaderLibrary::iter(&self) -> impl core::iter::traits::iterator::Iterator<Item = (&str, &str)>
-pub fn wxsl_render::library::ShaderLibrary::len(&self) -> usize
-pub fn wxsl_render::library::ShaderLibrary::new() -> Self
-impl core::clone::Clone for wxsl_render::library::ShaderLibrary
-pub fn wxsl_render::library::ShaderLibrary::clone(&self) -> Self
-impl core::default::Default for wxsl_render::library::ShaderLibrary
-pub fn wxsl_render::library::ShaderLibrary::default() -> Self
-impl core::fmt::Debug for wxsl_render::library::ShaderLibrary
-pub fn wxsl_render::library::ShaderLibrary::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Freeze for wxsl_render::library::ShaderLibrary
-impl core::marker::Send for wxsl_render::library::ShaderLibrary
-impl core::marker::Sync for wxsl_render::library::ShaderLibrary
-impl core::marker::Unpin for wxsl_render::library::ShaderLibrary
-impl core::marker::UnsafeUnpin for wxsl_render::library::ShaderLibrary
-impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::library::ShaderLibrary
-impl core::panic::unwind_safe::UnwindSafe for wxsl_render::library::ShaderLibrary
 pub mod wxsl_render::material
 pub use wxsl_render::material::MaterialConfig
 pub use wxsl_render::material::ResolvedMaterialConfig
@@ -543,8 +316,7 @@ impl wxsl_render::material::Material
 pub fn wxsl_render::material::Material::cast_shadow(&self) -> bool
 pub fn wxsl_render::material::Material::config(&self) -> &wxsl_core::material::ResolvedMaterialConfig
 pub fn wxsl_render::material::Material::double_sided(&self) -> bool
-pub fn wxsl_render::material::Material::from_graph(&wxsl_core::graph::Graph, &wxsl_core::node::NodeRegistry) -> core::result::Result<Self, wxsl_render::error::RenderError>
-pub fn wxsl_render::material::Material::from_graph_with_macros(&wxsl_core::graph::Graph, &wxsl_core::node::NodeRegistry, &wxsl_core::macros::MacroSet) -> core::result::Result<Self, wxsl_render::error::RenderError>
+pub fn wxsl_render::material::Material::from_graph(&wxsl_core::graph::Graph, &wxsl_core::node::NodeRegistry) -> core::result::Result<Self, wxsl_render::RenderError>
 pub fn wxsl_render::material::Material::instance_attributes(&self) -> &[wxsl_core::resources::FieldLayout]
 pub fn wxsl_render::material::Material::instance_layout(&self) -> &wxsl_core::resources::BufferLayout
 pub fn wxsl_render::material::Material::instance_signature(&self) -> &str
@@ -552,14 +324,13 @@ pub fn wxsl_render::material::Material::interface(&self) -> &wxsl_core::resource
 pub fn wxsl_render::material::Material::lighting(&self) -> &wxsl_core::lighting::MaterialLighting
 pub fn wxsl_render::material::Material::macros(&self) -> &wxsl_core::macros::MacroSet
 pub fn wxsl_render::material::Material::max_layers(&self) -> i32
+pub fn wxsl_render::material::Material::new(&wxsl_core::graph::Graph, &wxsl_core::node::NodeRegistry, &wxsl_core::material::MaterialConfig, &wxsl_core::lighting::LightingSet) -> core::result::Result<Self, wxsl_render::RenderError>
 pub fn wxsl_render::material::Material::receive_shadow(&self) -> bool
 pub fn wxsl_render::material::Material::render_order(&self) -> i32
 pub fn wxsl_render::material::Material::shader(&self, wxsl_core::abi::MaterialStage) -> &wxsl_core::codegen::GeneratedShader
 pub fn wxsl_render::material::Material::signature(&self) -> &str
 pub fn wxsl_render::material::Material::tags(&self) -> &wxsl_core::scene::Tags
 pub fn wxsl_render::material::Material::vertex_attributes(&self) -> &[wxsl_core::resources::VertexAttributeBinding]
-pub fn wxsl_render::material::Material::with_config(&wxsl_core::graph::Graph, &wxsl_core::node::NodeRegistry, &wxsl_core::material::MaterialConfig) -> core::result::Result<Self, wxsl_render::error::RenderError>
-pub fn wxsl_render::material::Material::with_lighting(&wxsl_core::graph::Graph, &wxsl_core::node::NodeRegistry, &wxsl_core::material::MaterialConfig, &wxsl_core::lighting::LightingSet) -> core::result::Result<Self, wxsl_render::error::RenderError>
 pub fn wxsl_render::material::Material::wxsl(&self, wxsl_core::abi::MaterialStage) -> &str
 impl core::clone::Clone for wxsl_render::material::Material
 pub fn wxsl_render::material::Material::clone(&self) -> Self
@@ -634,7 +405,7 @@ pub fn wxsl_render::mesh::Mesh::attribute_names(&self) -> impl core::iter::trait
 pub fn wxsl_render::mesh::Mesh::attribute_type(&self, &str) -> core::option::Option<wxsl_core::node::ValueType>
 pub fn wxsl_render::mesh::Mesh::bind(&self, &mut wgpu::api::render_pass::RenderPass<'_>)
 pub fn wxsl_render::mesh::Mesh::bind_attributes(&self, &mut wgpu::api::render_pass::RenderPass<'_>, &[wxsl_core::resources::VertexAttributeBinding])
-pub fn wxsl_render::mesh::Mesh::check_attributes(&self, &str, &[wxsl_core::resources::VertexAttributeBinding]) -> core::result::Result<(), wxsl_render::error::RenderError>
+pub fn wxsl_render::mesh::Mesh::check_attributes(&self, &str, &[wxsl_core::resources::VertexAttributeBinding]) -> core::result::Result<(), wxsl_render::RenderError>
 pub fn wxsl_render::mesh::Mesh::cube(&wgpu::api::device::Device, f32) -> Self
 pub fn wxsl_render::mesh::Mesh::draw(&self, &mut wgpu::api::render_pass::RenderPass<'_>)
 pub fn wxsl_render::mesh::Mesh::draw_instances(&self, &mut wgpu::api::render_pass::RenderPass<'_>, core::ops::range::Range<u32>)
@@ -643,7 +414,7 @@ pub fn wxsl_render::mesh::Mesh::index_count(&self) -> u32
 pub fn wxsl_render::mesh::Mesh::label(&self) -> &str
 pub fn wxsl_render::mesh::Mesh::new(&wgpu::api::device::Device, &str, &[wxsl_render::mesh::Vertex], &[u32]) -> Self
 pub fn wxsl_render::mesh::Mesh::plane(&wgpu::api::device::Device, f32) -> Self
-pub fn wxsl_render::mesh::Mesh::set_attribute(&mut self, &wgpu::api::device::Device, &str, &wxsl_render::mesh::AttributeValues) -> core::result::Result<(), wxsl_render::error::RenderError>
+pub fn wxsl_render::mesh::Mesh::set_attribute(&mut self, &wgpu::api::device::Device, &str, &wxsl_render::mesh::AttributeValues) -> core::result::Result<(), wxsl_render::RenderError>
 pub fn wxsl_render::mesh::Mesh::sphere(&wgpu::api::device::Device, f32) -> Self
 pub fn wxsl_render::mesh::Mesh::torus(&wgpu::api::device::Device, f32, f32) -> Self
 pub fn wxsl_render::mesh::Mesh::upload(&wgpu::api::device::Device, &str, &wxsl_render::mesh::MeshData) -> Self
@@ -659,6 +430,7 @@ pub wxsl_render::mesh::MeshData::attributes: alloc::collections::btree::map::BTr
 pub wxsl_render::mesh::MeshData::indices: alloc::vec::Vec<u32>
 pub wxsl_render::mesh::MeshData::vertices: alloc::vec::Vec<wxsl_render::mesh::Vertex>
 impl wxsl_render::mesh::MeshData
+pub fn wxsl_render::mesh::MeshData::decimated(&self, f32) -> Self
 pub fn wxsl_render::mesh::MeshData::extend(&mut self, &wxsl_render::mesh::MeshData)
 pub fn wxsl_render::mesh::MeshData::from_kind(wxsl_render::mesh::MeshKind) -> Self
 pub fn wxsl_render::mesh::MeshData::new(alloc::vec::Vec<wxsl_render::mesh::Vertex>, alloc::vec::Vec<u32>) -> Self
@@ -712,77 +484,6 @@ pub fn wxsl_render::mesh::sphere_geometry(f32, u16, u16) -> (alloc::vec::Vec<wxs
 pub fn wxsl_render::mesh::torus_geometry(f32, f32, u16, u16) -> (alloc::vec::Vec<wxsl_render::mesh::Vertex>, alloc::vec::Vec<u32>)
 pub mod wxsl_render::pass
 pub use wxsl_render::pass::<<wxsl_frame::pass::*>>
-pub mod wxsl_render::pipeline
-pub use wxsl_render::pipeline::MAX_GBUFFER_BYTES_PER_SAMPLE
-pub use wxsl_render::pipeline::PipelineConfig
-pub use wxsl_render::pipeline::StockPipeline
-pub use wxsl_render::pipeline::gbuffer_bytes_per_sample
-pub use wxsl_render::pipeline::gbuffer_layout_bytes_per_sample
-pub struct wxsl_render::pipeline::MaterialGroups<'a>
-pub wxsl_render::pipeline::MaterialGroups::material: core::option::Option<&'a wgpu::api::bind_group_layout::BindGroupLayout>
-pub wxsl_render::pipeline::MaterialGroups::signature: &'a str
-pub wxsl_render::pipeline::MaterialGroups::user: core::option::Option<&'a wgpu::api::bind_group_layout::BindGroupLayout>
-pub wxsl_render::pipeline::MaterialGroups::vertex: &'a [wxsl_core::resources::VertexAttributeBinding]
-impl wxsl_render::pipeline::MaterialGroups<'_>
-pub const wxsl_render::pipeline::MaterialGroups<'_>::NONE: wxsl_render::pipeline::MaterialGroups<'static>
-impl<'a> core::clone::Clone for wxsl_render::pipeline::MaterialGroups<'a>
-pub fn wxsl_render::pipeline::MaterialGroups<'a>::clone(&self) -> Self
-impl<'a> core::marker::Copy for wxsl_render::pipeline::MaterialGroups<'a>
-impl<'a> core::marker::Freeze for wxsl_render::pipeline::MaterialGroups<'a>
-impl<'a> core::marker::Send for wxsl_render::pipeline::MaterialGroups<'a>
-impl<'a> core::marker::Sync for wxsl_render::pipeline::MaterialGroups<'a>
-impl<'a> core::marker::Unpin for wxsl_render::pipeline::MaterialGroups<'a>
-impl<'a> core::marker::UnsafeUnpin for wxsl_render::pipeline::MaterialGroups<'a>
-impl<'a> !core::panic::unwind_safe::RefUnwindSafe for wxsl_render::pipeline::MaterialGroups<'a>
-impl<'a> !core::panic::unwind_safe::UnwindSafe for wxsl_render::pipeline::MaterialGroups<'a>
-pub struct wxsl_render::pipeline::PipelineCache
-impl wxsl_render::pipeline::PipelineCache
-pub fn wxsl_render::pipeline::PipelineCache::clear(&mut self)
-pub fn wxsl_render::pipeline::PipelineCache::compute(&mut self, &wgpu::api::device::Device, core::option::Option<&wgpu::api::bind_group_layout::BindGroupLayout>, &wxsl_render::variants::ShaderVariant, &str, &[wxsl_render::graph::PassBinding]) -> &wgpu::api::compute_pipeline::ComputePipeline
-pub fn wxsl_render::pipeline::PipelineCache::geometry(&mut self, &wgpu::api::device::Device, &wgpu::api::bind_group_layout::BindGroupLayout, &wxsl_render::pipeline::MaterialGroups<'_>, core::option::Option<&wgpu::api::bind_group_layout::BindGroupLayout>, &wxsl_render::variants::ShaderVariant, core::option::Option<&str>, wxsl_frame::pass::PassState, &[core::option::Option<wgpu_types::render::ColorTargetState>], &[wxsl_render::graph::PassBinding]) -> &wgpu::api::render_pipeline::RenderPipeline
-pub fn wxsl_render::pipeline::PipelineCache::is_empty(&self) -> bool
-pub fn wxsl_render::pipeline::PipelineCache::len(&self) -> usize
-pub fn wxsl_render::pipeline::PipelineCache::new() -> Self
-pub fn wxsl_render::pipeline::PipelineCache::screen(&mut self, &wgpu::api::device::Device, &wgpu::api::bind_group_layout::BindGroupLayout, core::option::Option<&wgpu::api::bind_group_layout::BindGroupLayout>, &wxsl_render::variants::ShaderVariant, &str, &str, wxsl_frame::pass::PassState, &[core::option::Option<wgpu_types::render::ColorTargetState>], &[wxsl_render::graph::PassBinding]) -> &wgpu::api::render_pipeline::RenderPipeline
-impl core::default::Default for wxsl_render::pipeline::PipelineCache
-pub fn wxsl_render::pipeline::PipelineCache::default() -> Self
-impl core::marker::Freeze for wxsl_render::pipeline::PipelineCache
-impl core::marker::Send for wxsl_render::pipeline::PipelineCache
-impl core::marker::Sync for wxsl_render::pipeline::PipelineCache
-impl core::marker::Unpin for wxsl_render::pipeline::PipelineCache
-impl core::marker::UnsafeUnpin for wxsl_render::pipeline::PipelineCache
-impl !core::panic::unwind_safe::RefUnwindSafe for wxsl_render::pipeline::PipelineCache
-impl !core::panic::unwind_safe::UnwindSafe for wxsl_render::pipeline::PipelineCache
-pub struct wxsl_render::pipeline::TargetConfig
-pub wxsl_render::pipeline::TargetConfig::clear_color: wgpu_types::Color
-pub wxsl_render::pipeline::TargetConfig::format: wgpu_types::texture::format::TextureFormat
-pub wxsl_render::pipeline::TargetConfig::height: u32
-pub wxsl_render::pipeline::TargetConfig::width: u32
-impl wxsl_render::pipeline::TargetConfig
-pub fn wxsl_render::pipeline::TargetConfig::new(u32, u32, wgpu_types::texture::format::TextureFormat) -> Self
-impl core::clone::Clone for wxsl_render::pipeline::TargetConfig
-pub fn wxsl_render::pipeline::TargetConfig::clone(&self) -> Self
-impl core::cmp::PartialEq for wxsl_render::pipeline::TargetConfig
-pub fn wxsl_render::pipeline::TargetConfig::eq(&self, &Self) -> bool
-impl core::convert::From<wxsl_frame::pipeline::TargetDesc> for wxsl_render::pipeline::TargetConfig
-pub fn wxsl_render::pipeline::TargetConfig::from(wxsl_frame::pipeline::TargetDesc) -> Self
-impl core::convert::From<wxsl_render::pipeline::TargetConfig> for wxsl_frame::pipeline::TargetDesc
-pub fn wxsl_frame::pipeline::TargetDesc::from(wxsl_render::pipeline::TargetConfig) -> Self
-impl core::fmt::Debug for wxsl_render::pipeline::TargetConfig
-pub fn wxsl_render::pipeline::TargetConfig::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for wxsl_render::pipeline::TargetConfig
-impl core::marker::StructuralPartialEq for wxsl_render::pipeline::TargetConfig
-impl core::marker::Freeze for wxsl_render::pipeline::TargetConfig
-impl core::marker::Send for wxsl_render::pipeline::TargetConfig
-impl core::marker::Sync for wxsl_render::pipeline::TargetConfig
-impl core::marker::Unpin for wxsl_render::pipeline::TargetConfig
-impl core::marker::UnsafeUnpin for wxsl_render::pipeline::TargetConfig
-impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::pipeline::TargetConfig
-impl core::panic::unwind_safe::UnwindSafe for wxsl_render::pipeline::TargetConfig
-pub fn wxsl_render::pipeline::deferred_graph(wxsl_render::pipeline::TargetConfig, &wxsl_core::lighting::LightingSet) -> wxsl_render::graph::RenderGraph
-pub fn wxsl_render::pipeline::forward_graph(wxsl_render::pipeline::TargetConfig) -> wxsl_render::graph::RenderGraph
-pub fn wxsl_render::pipeline::gbuffer_format(wxsl_core::abi::GBufferPrecision) -> wgpu_types::texture::format::TextureFormat
-pub fn wxsl_render::pipeline::gbuffer_formats(&wxsl_core::lighting::LightingSet) -> alloc::vec::Vec<wgpu_types::texture::format::TextureFormat>
 pub mod wxsl_render::pipeline_doc
 pub use wxsl_render::pipeline_doc::PipelineError
 pub use wxsl_render::pipeline_doc::document_registry
@@ -839,103 +540,22 @@ pub const wxsl_render::probe::BUFFER_BYTES: u64
 pub fn wxsl_render::probe::decode(wxsl_frame::types::TextureFormat, &[u8]) -> core::option::Option<wxsl_render::probe::TexelValue>
 pub fn wxsl_render::probe::texel_at([f32; 2], [u32; 2]) -> [u32; 2]
 pub fn wxsl_render::probe::texel_bytes(wxsl_frame::types::TextureFormat) -> core::option::Option<u32>
-pub mod wxsl_render::renderer
-pub struct wxsl_render::renderer::RenderRequest<'a>
-pub wxsl_render::renderer::RenderRequest::draws: &'a wxsl_render::draw::DrawList<'a>
-pub wxsl_render::renderer::RenderRequest::environment: &'a wxsl_frame::environment::Environment
-pub wxsl_render::renderer::RenderRequest::view: &'a wgpu::api::texture_view::TextureView
-impl<'a> core::marker::Freeze for wxsl_render::renderer::RenderRequest<'a>
-impl<'a> core::marker::Send for wxsl_render::renderer::RenderRequest<'a>
-impl<'a> core::marker::Sync for wxsl_render::renderer::RenderRequest<'a>
-impl<'a> core::marker::Unpin for wxsl_render::renderer::RenderRequest<'a>
-impl<'a> core::marker::UnsafeUnpin for wxsl_render::renderer::RenderRequest<'a>
-impl<'a> !core::panic::unwind_safe::RefUnwindSafe for wxsl_render::renderer::RenderRequest<'a>
-impl<'a> !core::panic::unwind_safe::UnwindSafe for wxsl_render::renderer::RenderRequest<'a>
-pub struct wxsl_render::renderer::Renderer
-impl wxsl_render::renderer::Renderer
-pub fn wxsl_render::renderer::Renderer::add_effect(&mut self, wxsl_frame::effect::Effect)
-pub fn wxsl_render::renderer::Renderer::cache_stats(&self) -> wxsl_render::variants::CacheStats
-pub fn wxsl_render::renderer::Renderer::check_library(&self, &wxsl_render::library::ShaderLibrary, &[&wxsl_render::material::Material]) -> alloc::vec::Vec<alloc::string::String>
-pub fn wxsl_render::renderer::Renderer::display_stage(&self) -> wxsl_core::abi::MaterialStage
-pub fn wxsl_render::renderer::Renderer::effects(&self) -> &wxsl_frame::effect::EffectRegistry
-pub fn wxsl_render::renderer::Renderer::features(&self) -> alloc::vec::Vec<&'static str>
-pub fn wxsl_render::renderer::Renderer::frame_bindings(&self) -> &wxsl_render::environment::FrameBindings
-pub fn wxsl_render::renderer::Renderer::frame_time(&self) -> core::option::Option<f32>
-pub fn wxsl_render::renderer::Renderer::import_resource(&mut self, impl core::convert::Into<alloc::string::String>, wgpu::api::texture_view::TextureView)
-pub fn wxsl_render::renderer::Renderer::invalidate_bakes(&mut self)
-pub fn wxsl_render::renderer::Renderer::invalidate_static_shadows(&mut self)
-pub fn wxsl_render::renderer::Renderer::library(&self) -> &wxsl_render::library::ShaderLibrary
-pub fn wxsl_render::renderer::Renderer::lighting(&self) -> &wxsl_core::lighting::LightingSet
-pub fn wxsl_render::renderer::Renderer::mark_pass(&mut self, &str)
-pub fn wxsl_render::renderer::Renderer::material_bindings(&mut self, &wgpu::api::device::Device, &wxsl_render::material::Material) -> wxsl_render::bindings::MaterialBindings
-pub fn wxsl_render::renderer::Renderer::material_wgsl(&mut self, &wgpu::api::device::Device, &wxsl_render::material::Material) -> core::result::Result<alloc::string::String, wxsl_render::error::RenderError>
-pub fn wxsl_render::renderer::Renderer::material_wgsl_for(&mut self, &wgpu::api::device::Device, &wxsl_render::material::Material, wxsl_core::abi::MaterialStage) -> core::result::Result<alloc::string::String, wxsl_render::error::RenderError>
-pub fn wxsl_render::renderer::Renderer::new(&wgpu::api::device::Device, wxsl_render::library::ShaderLibrary, wxsl_render::pipeline::TargetConfig) -> core::result::Result<Self, wxsl_render::error::RenderError>
-pub fn wxsl_render::renderer::Renderer::pass_call_count(&self, &str) -> core::option::Option<u32>
-pub fn wxsl_render::renderer::Renderer::pass_draw_count(&self, &str) -> core::option::Option<u32>
-pub fn wxsl_render::renderer::Renderer::pass_param(&self, &str, &str) -> core::option::Option<wxsl_core::node::Value>
-pub fn wxsl_render::renderer::Renderer::pass_parameter_layout(&self, &str) -> core::option::Option<&wxsl_core::resources::BufferLayout>
-pub fn wxsl_render::renderer::Renderer::pass_run_count(&self, &str) -> core::option::Option<u32>
-pub fn wxsl_render::renderer::Renderer::pass_time(&self, &str) -> core::option::Option<f32>
-pub fn wxsl_render::renderer::Renderer::pass_triangle_count(&self, &str) -> core::option::Option<u64>
-pub fn wxsl_render::renderer::Renderer::pipeline(&self) -> core::option::Option<wxsl_frame::pipeline::StockPipeline>
-pub fn wxsl_render::renderer::Renderer::pipeline_config(&self) -> &wxsl_frame::pipeline::PipelineConfig
-pub fn wxsl_render::renderer::Renderer::pipeline_count(&self) -> usize
-pub fn wxsl_render::renderer::Renderer::poll_swap(&mut self, &wgpu::api::device::Device) -> core::result::Result<(), wxsl_render::error::RenderError>
-pub fn wxsl_render::renderer::Renderer::prepare(&mut self, &wgpu::api::device::Device, &wxsl_render::material::Material) -> core::result::Result<(), wxsl_render::error::RenderError>
-pub fn wxsl_render::renderer::Renderer::probe(&mut self, [f32; 2])
-pub fn wxsl_render::renderer::Renderer::profile(&self) -> wxsl_frame::profile::Profile
-pub fn wxsl_render::renderer::Renderer::remove_import(&mut self, &str)
-pub fn wxsl_render::renderer::Renderer::render(&mut self, &wgpu::api::device::Device, &wgpu::api::queue::Queue, &wxsl_render::renderer::RenderRequest<'_>) -> core::result::Result<(), wxsl_render::error::RenderError>
-pub fn wxsl_render::renderer::Renderer::render_graph(&self) -> &wxsl_render::graph::RenderGraph
-pub fn wxsl_render::renderer::Renderer::request_graph(&mut self, impl core::convert::Into<wxsl_render::graph::RenderGraph>, &[&wxsl_render::material::Material]) -> core::result::Result<(), wxsl_render::error::RenderError>
-pub fn wxsl_render::renderer::Renderer::request_pipeline(&mut self, wxsl_frame::pipeline::StockPipeline, &[&wxsl_render::material::Material]) -> core::result::Result<(), wxsl_render::error::RenderError>
-pub fn wxsl_render::renderer::Renderer::reset_runs(&mut self)
-pub fn wxsl_render::renderer::Renderer::resize(&mut self, &wgpu::api::device::Device, u32, u32)
-pub fn wxsl_render::renderer::Renderer::set_brdf_lut(&mut self, wxsl_frame::effect::ibl::BrdfLut)
-pub fn wxsl_render::renderer::Renderer::set_environment_scale(&mut self, f32)
-pub fn wxsl_render::renderer::Renderer::set_features(&mut self, &[&str]) -> core::result::Result<(), wxsl_render::error::RenderError>
-pub fn wxsl_render::renderer::Renderer::set_graph(&mut self, impl core::convert::Into<wxsl_render::graph::RenderGraph>) -> core::result::Result<(), wxsl_render::error::RenderError>
-pub fn wxsl_render::renderer::Renderer::set_library(&mut self, wxsl_render::library::ShaderLibrary) -> core::result::Result<(), wxsl_render::error::RenderError>
-pub fn wxsl_render::renderer::Renderer::set_light_cookies(&mut self, &wgpu::api::device::Device, core::option::Option<&wgpu::api::texture_view::TextureView>)
-pub fn wxsl_render::renderer::Renderer::set_lighting(&mut self, wxsl_core::lighting::LightingSet) -> core::result::Result<(), wxsl_render::error::RenderError>
-pub fn wxsl_render::renderer::Renderer::set_pass_param(&mut self, &str, &str, wxsl_core::node::Value) -> core::result::Result<(), wxsl_render::error::RenderError>
-pub fn wxsl_render::renderer::Renderer::set_pass_timing(&mut self, &wgpu::api::device::Device, &wgpu::api::queue::Queue, bool) -> bool
-pub fn wxsl_render::renderer::Renderer::set_pipeline(&mut self, wxsl_frame::pipeline::StockPipeline)
-pub fn wxsl_render::renderer::Renderer::set_wireframe(&mut self, bool) -> bool
-pub fn wxsl_render::renderer::Renderer::shadow_atlas_size(&self) -> core::option::Option<u32>
-pub fn wxsl_render::renderer::Renderer::stages(&self) -> alloc::vec::Vec<wxsl_core::abi::MaterialStage>
-pub fn wxsl_render::renderer::Renderer::supports_wireframe(&self) -> bool
-pub fn wxsl_render::renderer::Renderer::swap_progress(&self) -> core::option::Option<wxsl_render::swap::SwapProgress>
-pub fn wxsl_render::renderer::Renderer::take_probed(&mut self) -> core::option::Option<alloc::vec::Vec<wxsl_render::probe::ProbedTexel>>
-pub fn wxsl_render::renderer::Renderer::target(&self) -> wxsl_render::pipeline::TargetConfig
-pub fn wxsl_render::renderer::Renderer::user_layout(&mut self, &wgpu::api::device::Device, &wxsl_render::material::Material) -> core::option::Option<&wgpu::api::bind_group_layout::BindGroupLayout>
-pub fn wxsl_render::renderer::Renderer::variant_count(&self) -> usize
-pub fn wxsl_render::renderer::Renderer::wireframe(&self) -> bool
-impl core::marker::Freeze for wxsl_render::renderer::Renderer
-impl core::marker::Send for wxsl_render::renderer::Renderer
-impl !core::marker::Sync for wxsl_render::renderer::Renderer
-impl core::marker::Unpin for wxsl_render::renderer::Renderer
-impl core::marker::UnsafeUnpin for wxsl_render::renderer::Renderer
-impl !core::panic::unwind_safe::RefUnwindSafe for wxsl_render::renderer::Renderer
-impl !core::panic::unwind_safe::UnwindSafe for wxsl_render::renderer::Renderer
-pub fn wxsl_render::renderer::single_draw<'a>(wxsl_render::draw::DrawItem<'a>) -> wxsl_render::draw::DrawList<'a>
 pub mod wxsl_render::scene
 pub enum wxsl_render::scene::LoadError
 pub wxsl_render::scene::LoadError::Bindings
-pub wxsl_render::scene::LoadError::Bindings::error: wxsl_render::error::RenderError
+pub wxsl_render::scene::LoadError::Bindings::error: wxsl_render::RenderError
 pub wxsl_render::scene::LoadError::Bindings::material: alloc::string::String
 pub wxsl_render::scene::LoadError::Incompatible(alloc::vec::Vec<wxsl_frame::setup::Incompatibility>)
 pub wxsl_render::scene::LoadError::Invalid(alloc::vec::Vec<wxsl_core::scene::SceneError>)
 pub wxsl_render::scene::LoadError::Material
-pub wxsl_render::scene::LoadError::Material::error: wxsl_render::error::RenderError
+pub wxsl_render::scene::LoadError::Material::error: wxsl_render::RenderError
 pub wxsl_render::scene::LoadError::Material::material: alloc::string::String
-pub wxsl_render::scene::LoadError::Render(wxsl_render::error::RenderError)
+pub wxsl_render::scene::LoadError::Render(wxsl_render::RenderError)
 pub wxsl_render::scene::LoadError::Texture
 pub wxsl_render::scene::LoadError::Texture::reason: alloc::string::String
 pub wxsl_render::scene::LoadError::Texture::texture: alloc::string::String
-impl core::convert::From<wxsl_render::error::RenderError> for wxsl_render::scene::LoadError
-pub fn wxsl_render::scene::LoadError::from(wxsl_render::error::RenderError) -> Self
+impl core::convert::From<wxsl_render::RenderError> for wxsl_render::scene::LoadError
+pub fn wxsl_render::scene::LoadError::from(wxsl_render::RenderError) -> Self
 impl core::error::Error for wxsl_render::scene::LoadError
 pub fn wxsl_render::scene::LoadError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
 impl core::fmt::Debug for wxsl_render::scene::LoadError
@@ -968,11 +588,11 @@ impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::scene::SceneImage
 impl core::panic::unwind_safe::UnwindSafe for wxsl_render::scene::SceneImage
 pub struct wxsl_render::scene::SceneResources
 impl wxsl_render::scene::SceneResources
-pub fn wxsl_render::scene::SceneResources::bindings_mut(&mut self, usize) -> core::option::Option<&mut wxsl_render::bindings::MaterialBindings>
-pub fn wxsl_render::scene::SceneResources::create_bindings(&mut self, &wgpu::api::device::Device, &wgpu::api::queue::Queue, &mut wxsl_render::renderer::Renderer) -> core::result::Result<(), wxsl_render::scene::LoadError>
+pub fn wxsl_render::scene::SceneResources::bindings_mut(&mut self, usize) -> core::option::Option<&mut wxsl_render::MaterialBindings>
+pub fn wxsl_render::scene::SceneResources::create_bindings(&mut self, &wgpu::api::device::Device, &wgpu::api::queue::Queue, &mut wxsl_render::Renderer) -> core::result::Result<(), wxsl_render::scene::LoadError>
 pub fn wxsl_render::scene::SceneResources::draw_instance(&self, usize) -> core::option::Option<usize>
-pub fn wxsl_render::scene::SceneResources::draw_list(&self) -> wxsl_render::draw::DrawList<'_>
-pub fn wxsl_render::scene::SceneResources::instance_attributes_mut(&mut self, usize) -> core::option::Option<&mut wxsl_render::draw::InstanceAttributes>
+pub fn wxsl_render::scene::SceneResources::draw_list(&self) -> wxsl_render::DrawList<'_>
+pub fn wxsl_render::scene::SceneResources::instance_attributes_mut(&mut self, usize) -> core::option::Option<&mut wxsl_render::InstanceAttributes>
 pub fn wxsl_render::scene::SceneResources::instance_count(&self) -> usize
 pub fn wxsl_render::scene::SceneResources::load(&wgpu::api::device::Device, &wxsl_core::scene::Scene, &wxsl_core::node::NodeRegistry, core::option::Option<&std::path::Path>) -> core::result::Result<Self, wxsl_render::scene::LoadError>
 pub fn wxsl_render::scene::SceneResources::load_imported(&wgpu::api::device::Device, &wxsl_gltf::ImportedScene, &wxsl_core::node::NodeRegistry, &wxsl_core::lighting::LightingSet, &[wxsl_core::lighting::ChannelRequest]) -> core::result::Result<Self, wxsl_render::scene::LoadError>
@@ -983,7 +603,7 @@ pub fn wxsl_render::scene::SceneResources::materials(&self) -> &[wxsl_render::ma
 pub fn wxsl_render::scene::SceneResources::meshes(&self) -> &[wxsl_render::mesh::Mesh]
 pub fn wxsl_render::scene::SceneResources::set_images(&mut self, alloc::vec::Vec<wxsl_render::scene::SceneImage>)
 pub fn wxsl_render::scene::SceneResources::set_instances(&mut self, &wxsl_core::scene::Scene) -> core::result::Result<(), wxsl_render::scene::LoadError>
-pub fn wxsl_render::scene::SceneResources::set_material(&mut self, &wgpu::api::device::Device, &mut wxsl_render::renderer::Renderer, usize, &wxsl_core::scene::MaterialEntry, &wxsl_core::node::NodeRegistry, &wxsl_core::lighting::LightingSet, &[wxsl_core::lighting::ChannelRequest]) -> core::result::Result<(), wxsl_render::scene::LoadError>
+pub fn wxsl_render::scene::SceneResources::set_material(&mut self, &mut wxsl_render::Renderer, usize, &wxsl_core::scene::MaterialEntry, &wxsl_core::node::NodeRegistry, &wxsl_core::lighting::LightingSet, &[wxsl_core::lighting::ChannelRequest]) -> core::result::Result<(), wxsl_render::scene::LoadError>
 pub fn wxsl_render::scene::SceneResources::upload(&mut self, &wgpu::api::device::Device, &wgpu::api::queue::Queue) -> core::result::Result<(), wxsl_render::scene::LoadError>
 impl core::marker::Freeze for wxsl_render::scene::SceneResources
 impl core::marker::Send for wxsl_render::scene::SceneResources
@@ -996,75 +616,6 @@ pub fn wxsl_render::scene::environment(&wxsl_core::scene::Scene, f32) -> core::o
 pub fn wxsl_render::scene::mesh_data(&str, &wxsl_core::scene::MeshSource, core::option::Option<&std::path::Path>, &[wxsl_render::mesh::MeshData]) -> core::result::Result<wxsl_render::mesh::MeshData, wxsl_render::scene::LoadError>
 pub mod wxsl_render::setup
 pub use wxsl_render::setup::<<wxsl_frame::setup::*>>
-pub mod wxsl_render::swap
-pub enum wxsl_render::swap::Request
-pub wxsl_render::swap::Request::Effect(wxsl_render::variants::EffectRequest)
-pub wxsl_render::swap::Request::Material(wxsl_render::variants::MaterialRequest)
-impl wxsl_render::swap::Request
-pub fn wxsl_render::swap::Request::key(&self) -> wxsl_render::variants::VariantKey
-impl core::clone::Clone for wxsl_render::swap::Request
-pub fn wxsl_render::swap::Request::clone(&self) -> Self
-impl core::fmt::Debug for wxsl_render::swap::Request
-pub fn wxsl_render::swap::Request::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Freeze for wxsl_render::swap::Request
-impl core::marker::Send for wxsl_render::swap::Request
-impl core::marker::Sync for wxsl_render::swap::Request
-impl core::marker::Unpin for wxsl_render::swap::Request
-impl core::marker::UnsafeUnpin for wxsl_render::swap::Request
-impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::swap::Request
-impl core::panic::unwind_safe::UnwindSafe for wxsl_render::swap::Request
-pub struct wxsl_render::swap::Compiled
-pub wxsl_render::swap::Compiled::key: wxsl_render::variants::VariantKey
-pub wxsl_render::swap::Compiled::label: alloc::string::String
-pub wxsl_render::swap::Compiled::wgsl: core::result::Result<alloc::string::String, wxsl_render::error::RenderError>
-impl core::marker::Freeze for wxsl_render::swap::Compiled
-impl core::marker::Send for wxsl_render::swap::Compiled
-impl core::marker::Sync for wxsl_render::swap::Compiled
-impl core::marker::Unpin for wxsl_render::swap::Compiled
-impl core::marker::UnsafeUnpin for wxsl_render::swap::Compiled
-impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::swap::Compiled
-impl core::panic::unwind_safe::UnwindSafe for wxsl_render::swap::Compiled
-pub struct wxsl_render::swap::PipelineSwap
-pub wxsl_render::swap::PipelineSwap::graph: wxsl_render::graph::RenderGraph
-pub wxsl_render::swap::PipelineSwap::pipeline: core::option::Option<wxsl_frame::pipeline::StockPipeline>
-pub wxsl_render::swap::PipelineSwap::schedule: wxsl_frame::graph::Schedule
-impl wxsl_render::swap::PipelineSwap
-pub fn wxsl_render::swap::PipelineSwap::drain(&mut self) -> alloc::vec::Vec<wxsl_render::swap::Compiled>
-pub fn wxsl_render::swap::PipelineSwap::is_complete(&self) -> bool
-pub fn wxsl_render::swap::PipelineSwap::is_stalled(&self) -> bool
-pub fn wxsl_render::swap::PipelineSwap::progress(&self) -> wxsl_render::swap::SwapProgress
-pub fn wxsl_render::swap::PipelineSwap::start(wxsl_render::graph::RenderGraph, wxsl_frame::graph::Schedule, core::option::Option<wxsl_frame::pipeline::StockPipeline>, &wxsl_render::library::ShaderLibrary, alloc::vec::Vec<wxsl_render::swap::Request>) -> Self
-impl core::marker::Freeze for wxsl_render::swap::PipelineSwap
-impl core::marker::Send for wxsl_render::swap::PipelineSwap
-impl !core::marker::Sync for wxsl_render::swap::PipelineSwap
-impl core::marker::Unpin for wxsl_render::swap::PipelineSwap
-impl core::marker::UnsafeUnpin for wxsl_render::swap::PipelineSwap
-impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::swap::PipelineSwap
-impl core::panic::unwind_safe::UnwindSafe for wxsl_render::swap::PipelineSwap
-pub struct wxsl_render::swap::SwapProgress
-pub wxsl_render::swap::SwapProgress::done: usize
-pub wxsl_render::swap::SwapProgress::total: usize
-impl wxsl_render::swap::SwapProgress
-pub fn wxsl_render::swap::SwapProgress::fraction(&self) -> f32
-pub fn wxsl_render::swap::SwapProgress::is_complete(&self) -> bool
-impl core::clone::Clone for wxsl_render::swap::SwapProgress
-pub fn wxsl_render::swap::SwapProgress::clone(&self) -> Self
-impl core::cmp::Eq for wxsl_render::swap::SwapProgress
-impl core::cmp::PartialEq for wxsl_render::swap::SwapProgress
-pub fn wxsl_render::swap::SwapProgress::eq(&self, &Self) -> bool
-impl core::fmt::Debug for wxsl_render::swap::SwapProgress
-pub fn wxsl_render::swap::SwapProgress::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for wxsl_render::swap::SwapProgress
-pub fn wxsl_render::swap::SwapProgress::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for wxsl_render::swap::SwapProgress
-impl core::marker::StructuralPartialEq for wxsl_render::swap::SwapProgress
-impl core::marker::Freeze for wxsl_render::swap::SwapProgress
-impl core::marker::Send for wxsl_render::swap::SwapProgress
-impl core::marker::Sync for wxsl_render::swap::SwapProgress
-impl core::marker::Unpin for wxsl_render::swap::SwapProgress
-impl core::marker::UnsafeUnpin for wxsl_render::swap::SwapProgress
-impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::swap::SwapProgress
-impl core::panic::unwind_safe::UnwindSafe for wxsl_render::swap::SwapProgress
 pub mod wxsl_render::types
 pub use wxsl_render::types::<<wxsl_frame::types::*>>
 pub trait wxsl_render::types::WgpuType: core::marker::Sized
@@ -1128,8 +679,8 @@ pub struct wxsl_render::ui::atlas::Atlas
 impl wxsl_render::ui::atlas::Atlas
 pub const wxsl_render::ui::atlas::Atlas::FORMAT: wgpu_types::texture::format::TextureFormat
 pub fn wxsl_render::ui::atlas::Atlas::clear(&mut self)
-pub fn wxsl_render::ui::atlas::Atlas::insert_msdf(&mut self, &wgpu::api::queue::Queue, &wxsl_render::ui::msdf::MsdfBitmap) -> core::result::Result<wxsl_render::ui::atlas::AtlasRegion, wxsl_render::error::RenderError>
-pub fn wxsl_render::ui::atlas::Atlas::insert_rgba8(&mut self, &wgpu::api::queue::Queue, u32, u32, &[u8]) -> core::result::Result<wxsl_render::ui::atlas::AtlasRegion, wxsl_render::error::RenderError>
+pub fn wxsl_render::ui::atlas::Atlas::insert_msdf(&mut self, &wgpu::api::queue::Queue, &wxsl_render::ui::msdf::MsdfBitmap) -> core::result::Result<wxsl_render::ui::atlas::AtlasRegion, wxsl_render::RenderError>
+pub fn wxsl_render::ui::atlas::Atlas::insert_rgba8(&mut self, &wgpu::api::queue::Queue, u32, u32, &[u8]) -> core::result::Result<wxsl_render::ui::atlas::AtlasRegion, wxsl_render::RenderError>
 pub fn wxsl_render::ui::atlas::Atlas::is_empty(&self) -> bool
 pub fn wxsl_render::ui::atlas::Atlas::len(&self) -> usize
 pub fn wxsl_render::ui::atlas::Atlas::new(&wgpu::api::device::Device, u32) -> Self
@@ -1399,7 +950,7 @@ impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::ui::font::CharMetr
 impl core::panic::unwind_safe::UnwindSafe for wxsl_render::ui::font::CharMetrics
 pub struct wxsl_render::ui::font::Font
 impl wxsl_render::ui::font::Font
-pub fn wxsl_render::ui::font::Font::from_bytes(alloc::vec::Vec<u8>, u32) -> core::result::Result<Self, wxsl_render::error::RenderError>
+pub fn wxsl_render::ui::font::Font::from_bytes(alloc::vec::Vec<u8>, u32) -> core::result::Result<Self, wxsl_render::RenderError>
 pub fn wxsl_render::ui::font::Font::glyph_field(&self, u16, f32, f32) -> core::option::Option<wxsl_render::ui::font::GlyphField>
 pub fn wxsl_render::ui::font::Font::is_monospaced(&self) -> bool
 pub fn wxsl_render::ui::font::Font::kerning(&self, u16, u16) -> f32
@@ -1932,8 +1483,8 @@ impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::ui::msdf_gpu::GpuJ
 impl core::panic::unwind_safe::UnwindSafe for wxsl_render::ui::msdf_gpu::GpuJob
 pub struct wxsl_render::ui::msdf_gpu::MsdfCompute
 impl wxsl_render::ui::msdf_gpu::MsdfCompute
-pub fn wxsl_render::ui::msdf_gpu::MsdfCompute::generate(&self, &wgpu::api::device::Device, &wgpu::api::queue::Queue, &[wxsl_render::ui::msdf::MsdfRequest<'_>]) -> core::result::Result<alloc::vec::Vec<wxsl_render::ui::msdf::MsdfBitmap>, wxsl_render::error::RenderError>
-pub fn wxsl_render::ui::msdf_gpu::MsdfCompute::new(&wgpu::api::device::Device, &wxsl_render::library::ShaderLibrary) -> core::result::Result<Self, wxsl_render::error::RenderError>
+pub fn wxsl_render::ui::msdf_gpu::MsdfCompute::generate(&self, &wgpu::api::device::Device, &wgpu::api::queue::Queue, &[wxsl_render::ui::msdf::MsdfRequest<'_>]) -> core::result::Result<alloc::vec::Vec<wxsl_render::ui::msdf::MsdfBitmap>, wxsl_render::RenderError>
+pub fn wxsl_render::ui::msdf_gpu::MsdfCompute::new(&wgpu::api::device::Device, &wxsl_render::ShaderLibrary) -> core::result::Result<Self, wxsl_render::RenderError>
 pub fn wxsl_render::ui::msdf_gpu::MsdfCompute::wgsl(&self) -> &str
 impl core::marker::Freeze for wxsl_render::ui::msdf_gpu::MsdfCompute
 impl core::marker::Send for wxsl_render::ui::msdf_gpu::MsdfCompute
@@ -1947,8 +1498,8 @@ impl wxsl_render::ui::msdf_gpu::MsdfGenerator
 pub fn wxsl_render::ui::msdf_gpu::MsdfGenerator::backend(&self) -> wxsl_render::ui::msdf_gpu::MsdfBackend
 pub fn wxsl_render::ui::msdf_gpu::MsdfGenerator::compute(&self) -> core::option::Option<&wxsl_render::ui::msdf_gpu::MsdfCompute>
 pub fn wxsl_render::ui::msdf_gpu::MsdfGenerator::cpu() -> Self
-pub fn wxsl_render::ui::msdf_gpu::MsdfGenerator::generate(&self, &wgpu::api::device::Device, &wgpu::api::queue::Queue, &[wxsl_render::ui::msdf::MsdfRequest<'_>]) -> core::result::Result<alloc::vec::Vec<wxsl_render::ui::msdf::MsdfBitmap>, wxsl_render::error::RenderError>
-pub fn wxsl_render::ui::msdf_gpu::MsdfGenerator::new(&wgpu::api::device::Device, &wxsl_render::library::ShaderLibrary, wxsl_render::ui::msdf_gpu::MsdfBackend) -> core::result::Result<Self, wxsl_render::error::RenderError>
+pub fn wxsl_render::ui::msdf_gpu::MsdfGenerator::generate(&self, &wgpu::api::device::Device, &wgpu::api::queue::Queue, &[wxsl_render::ui::msdf::MsdfRequest<'_>]) -> core::result::Result<alloc::vec::Vec<wxsl_render::ui::msdf::MsdfBitmap>, wxsl_render::RenderError>
+pub fn wxsl_render::ui::msdf_gpu::MsdfGenerator::new(&wgpu::api::device::Device, &wxsl_render::ShaderLibrary, wxsl_render::ui::msdf_gpu::MsdfBackend) -> core::result::Result<Self, wxsl_render::RenderError>
 impl core::marker::Freeze for wxsl_render::ui::msdf_gpu::MsdfGenerator
 impl core::marker::Send for wxsl_render::ui::msdf_gpu::MsdfGenerator
 impl core::marker::Sync for wxsl_render::ui::msdf_gpu::MsdfGenerator
@@ -1959,9 +1510,9 @@ impl !core::panic::unwind_safe::UnwindSafe for wxsl_render::ui::msdf_gpu::MsdfGe
 pub mod wxsl_render::ui::renderer
 pub struct wxsl_render::ui::renderer::UiRenderer
 impl wxsl_render::ui::renderer::UiRenderer
-pub fn wxsl_render::ui::renderer::UiRenderer::new(&wgpu::api::device::Device, &wxsl_render::library::ShaderLibrary, &wxsl_render::ui::atlas::Atlas) -> core::result::Result<Self, wxsl_render::error::RenderError>
+pub fn wxsl_render::ui::renderer::UiRenderer::new(&wgpu::api::device::Device, &wxsl_render::ShaderLibrary, &wxsl_render::ui::atlas::Atlas) -> core::result::Result<Self, wxsl_render::RenderError>
 pub fn wxsl_render::ui::renderer::UiRenderer::register_texture(&mut self, &wgpu::api::device::Device, &wgpu::api::texture_view::TextureView) -> wxsl_render::ui::draw::TextureId
-pub fn wxsl_render::ui::renderer::UiRenderer::render(&mut self, &wgpu::api::device::Device, &wgpu::api::queue::Queue, &mut wgpu::api::command_encoder::CommandEncoder, &wxsl_render::ui::renderer::UiTarget<'_>, &wxsl_render::ui::draw::DrawList) -> core::result::Result<(), wxsl_render::error::RenderError>
+pub fn wxsl_render::ui::renderer::UiRenderer::render(&mut self, &wgpu::api::device::Device, &wgpu::api::queue::Queue, &mut wgpu::api::command_encoder::CommandEncoder, &wxsl_render::ui::renderer::UiTarget<'_>, &wxsl_render::ui::draw::DrawList) -> core::result::Result<(), wxsl_render::RenderError>
 pub fn wxsl_render::ui::renderer::UiRenderer::replace_texture(&mut self, &wgpu::api::device::Device, wxsl_render::ui::draw::TextureId, &wgpu::api::texture_view::TextureView)
 pub fn wxsl_render::ui::renderer::UiRenderer::texture_count(&self) -> usize
 pub fn wxsl_render::ui::renderer::UiRenderer::wgsl(&self) -> &str
@@ -2065,7 +1616,7 @@ pub fn wxsl_render::ui::text::GlyphCache::glyph(&self, wxsl_render::ui::text::Fo
 pub fn wxsl_render::ui::text::GlyphCache::layout(&self, wxsl_render::ui::text::FontId, &str, wxsl_render::ui::text::TextOptions) -> wxsl_render::ui::text::TextLayout
 pub fn wxsl_render::ui::text::GlyphCache::measure(&self, wxsl_render::ui::text::FontId, &str, wxsl_render::ui::text::TextOptions) -> glam::f32::vec2::Vec2
 pub fn wxsl_render::ui::text::GlyphCache::new(wxsl_render::ui::msdf_gpu::MsdfGenerator) -> Self
-pub fn wxsl_render::ui::text::GlyphCache::prepare(&mut self, &wgpu::api::device::Device, &wgpu::api::queue::Queue, &mut wxsl_render::ui::atlas::Atlas, wxsl_render::ui::text::FontId, &str) -> core::result::Result<(), wxsl_render::error::RenderError>
+pub fn wxsl_render::ui::text::GlyphCache::prepare(&mut self, &wgpu::api::device::Device, &wgpu::api::queue::Queue, &mut wxsl_render::ui::atlas::Atlas, wxsl_render::ui::text::FontId, &str) -> core::result::Result<(), wxsl_render::RenderError>
 pub fn wxsl_render::ui::text::GlyphCache::set_generator(&mut self, wxsl_render::ui::msdf_gpu::MsdfGenerator, &mut wxsl_render::ui::atlas::Atlas)
 pub fn wxsl_render::ui::text::GlyphCache::stats(&self) -> wxsl_render::ui::text::GlyphStats
 impl core::marker::Freeze for wxsl_render::ui::text::GlyphCache
@@ -2360,8 +1911,8 @@ pub struct wxsl_render::ui::Atlas
 impl wxsl_render::ui::atlas::Atlas
 pub const wxsl_render::ui::atlas::Atlas::FORMAT: wgpu_types::texture::format::TextureFormat
 pub fn wxsl_render::ui::atlas::Atlas::clear(&mut self)
-pub fn wxsl_render::ui::atlas::Atlas::insert_msdf(&mut self, &wgpu::api::queue::Queue, &wxsl_render::ui::msdf::MsdfBitmap) -> core::result::Result<wxsl_render::ui::atlas::AtlasRegion, wxsl_render::error::RenderError>
-pub fn wxsl_render::ui::atlas::Atlas::insert_rgba8(&mut self, &wgpu::api::queue::Queue, u32, u32, &[u8]) -> core::result::Result<wxsl_render::ui::atlas::AtlasRegion, wxsl_render::error::RenderError>
+pub fn wxsl_render::ui::atlas::Atlas::insert_msdf(&mut self, &wgpu::api::queue::Queue, &wxsl_render::ui::msdf::MsdfBitmap) -> core::result::Result<wxsl_render::ui::atlas::AtlasRegion, wxsl_render::RenderError>
+pub fn wxsl_render::ui::atlas::Atlas::insert_rgba8(&mut self, &wgpu::api::queue::Queue, u32, u32, &[u8]) -> core::result::Result<wxsl_render::ui::atlas::AtlasRegion, wxsl_render::RenderError>
 pub fn wxsl_render::ui::atlas::Atlas::is_empty(&self) -> bool
 pub fn wxsl_render::ui::atlas::Atlas::len(&self) -> usize
 pub fn wxsl_render::ui::atlas::Atlas::new(&wgpu::api::device::Device, u32) -> Self
@@ -2489,7 +2040,7 @@ impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::ui::draw::DrawList
 impl core::panic::unwind_safe::UnwindSafe for wxsl_render::ui::draw::DrawList
 pub struct wxsl_render::ui::Font
 impl wxsl_render::ui::font::Font
-pub fn wxsl_render::ui::font::Font::from_bytes(alloc::vec::Vec<u8>, u32) -> core::result::Result<Self, wxsl_render::error::RenderError>
+pub fn wxsl_render::ui::font::Font::from_bytes(alloc::vec::Vec<u8>, u32) -> core::result::Result<Self, wxsl_render::RenderError>
 pub fn wxsl_render::ui::font::Font::glyph_field(&self, u16, f32, f32) -> core::option::Option<wxsl_render::ui::font::GlyphField>
 pub fn wxsl_render::ui::font::Font::is_monospaced(&self) -> bool
 pub fn wxsl_render::ui::font::Font::kerning(&self, u16, u16) -> f32
@@ -2589,7 +2140,7 @@ pub fn wxsl_render::ui::text::GlyphCache::glyph(&self, wxsl_render::ui::text::Fo
 pub fn wxsl_render::ui::text::GlyphCache::layout(&self, wxsl_render::ui::text::FontId, &str, wxsl_render::ui::text::TextOptions) -> wxsl_render::ui::text::TextLayout
 pub fn wxsl_render::ui::text::GlyphCache::measure(&self, wxsl_render::ui::text::FontId, &str, wxsl_render::ui::text::TextOptions) -> glam::f32::vec2::Vec2
 pub fn wxsl_render::ui::text::GlyphCache::new(wxsl_render::ui::msdf_gpu::MsdfGenerator) -> Self
-pub fn wxsl_render::ui::text::GlyphCache::prepare(&mut self, &wgpu::api::device::Device, &wgpu::api::queue::Queue, &mut wxsl_render::ui::atlas::Atlas, wxsl_render::ui::text::FontId, &str) -> core::result::Result<(), wxsl_render::error::RenderError>
+pub fn wxsl_render::ui::text::GlyphCache::prepare(&mut self, &wgpu::api::device::Device, &wgpu::api::queue::Queue, &mut wxsl_render::ui::atlas::Atlas, wxsl_render::ui::text::FontId, &str) -> core::result::Result<(), wxsl_render::RenderError>
 pub fn wxsl_render::ui::text::GlyphCache::set_generator(&mut self, wxsl_render::ui::msdf_gpu::MsdfGenerator, &mut wxsl_render::ui::atlas::Atlas)
 pub fn wxsl_render::ui::text::GlyphCache::stats(&self) -> wxsl_render::ui::text::GlyphStats
 impl core::marker::Freeze for wxsl_render::ui::text::GlyphCache
@@ -2739,8 +2290,8 @@ impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::ui::msdf::MsdfBitm
 impl core::panic::unwind_safe::UnwindSafe for wxsl_render::ui::msdf::MsdfBitmap
 pub struct wxsl_render::ui::MsdfCompute
 impl wxsl_render::ui::msdf_gpu::MsdfCompute
-pub fn wxsl_render::ui::msdf_gpu::MsdfCompute::generate(&self, &wgpu::api::device::Device, &wgpu::api::queue::Queue, &[wxsl_render::ui::msdf::MsdfRequest<'_>]) -> core::result::Result<alloc::vec::Vec<wxsl_render::ui::msdf::MsdfBitmap>, wxsl_render::error::RenderError>
-pub fn wxsl_render::ui::msdf_gpu::MsdfCompute::new(&wgpu::api::device::Device, &wxsl_render::library::ShaderLibrary) -> core::result::Result<Self, wxsl_render::error::RenderError>
+pub fn wxsl_render::ui::msdf_gpu::MsdfCompute::generate(&self, &wgpu::api::device::Device, &wgpu::api::queue::Queue, &[wxsl_render::ui::msdf::MsdfRequest<'_>]) -> core::result::Result<alloc::vec::Vec<wxsl_render::ui::msdf::MsdfBitmap>, wxsl_render::RenderError>
+pub fn wxsl_render::ui::msdf_gpu::MsdfCompute::new(&wgpu::api::device::Device, &wxsl_render::ShaderLibrary) -> core::result::Result<Self, wxsl_render::RenderError>
 pub fn wxsl_render::ui::msdf_gpu::MsdfCompute::wgsl(&self) -> &str
 impl core::marker::Freeze for wxsl_render::ui::msdf_gpu::MsdfCompute
 impl core::marker::Send for wxsl_render::ui::msdf_gpu::MsdfCompute
@@ -2754,8 +2305,8 @@ impl wxsl_render::ui::msdf_gpu::MsdfGenerator
 pub fn wxsl_render::ui::msdf_gpu::MsdfGenerator::backend(&self) -> wxsl_render::ui::msdf_gpu::MsdfBackend
 pub fn wxsl_render::ui::msdf_gpu::MsdfGenerator::compute(&self) -> core::option::Option<&wxsl_render::ui::msdf_gpu::MsdfCompute>
 pub fn wxsl_render::ui::msdf_gpu::MsdfGenerator::cpu() -> Self
-pub fn wxsl_render::ui::msdf_gpu::MsdfGenerator::generate(&self, &wgpu::api::device::Device, &wgpu::api::queue::Queue, &[wxsl_render::ui::msdf::MsdfRequest<'_>]) -> core::result::Result<alloc::vec::Vec<wxsl_render::ui::msdf::MsdfBitmap>, wxsl_render::error::RenderError>
-pub fn wxsl_render::ui::msdf_gpu::MsdfGenerator::new(&wgpu::api::device::Device, &wxsl_render::library::ShaderLibrary, wxsl_render::ui::msdf_gpu::MsdfBackend) -> core::result::Result<Self, wxsl_render::error::RenderError>
+pub fn wxsl_render::ui::msdf_gpu::MsdfGenerator::generate(&self, &wgpu::api::device::Device, &wgpu::api::queue::Queue, &[wxsl_render::ui::msdf::MsdfRequest<'_>]) -> core::result::Result<alloc::vec::Vec<wxsl_render::ui::msdf::MsdfBitmap>, wxsl_render::RenderError>
+pub fn wxsl_render::ui::msdf_gpu::MsdfGenerator::new(&wgpu::api::device::Device, &wxsl_render::ShaderLibrary, wxsl_render::ui::msdf_gpu::MsdfBackend) -> core::result::Result<Self, wxsl_render::RenderError>
 impl core::marker::Freeze for wxsl_render::ui::msdf_gpu::MsdfGenerator
 impl core::marker::Send for wxsl_render::ui::msdf_gpu::MsdfGenerator
 impl core::marker::Sync for wxsl_render::ui::msdf_gpu::MsdfGenerator
@@ -2977,9 +2528,9 @@ impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::ui::draw::UiInstan
 impl core::panic::unwind_safe::UnwindSafe for wxsl_render::ui::draw::UiInstance
 pub struct wxsl_render::ui::UiRenderer
 impl wxsl_render::ui::renderer::UiRenderer
-pub fn wxsl_render::ui::renderer::UiRenderer::new(&wgpu::api::device::Device, &wxsl_render::library::ShaderLibrary, &wxsl_render::ui::atlas::Atlas) -> core::result::Result<Self, wxsl_render::error::RenderError>
+pub fn wxsl_render::ui::renderer::UiRenderer::new(&wgpu::api::device::Device, &wxsl_render::ShaderLibrary, &wxsl_render::ui::atlas::Atlas) -> core::result::Result<Self, wxsl_render::RenderError>
 pub fn wxsl_render::ui::renderer::UiRenderer::register_texture(&mut self, &wgpu::api::device::Device, &wgpu::api::texture_view::TextureView) -> wxsl_render::ui::draw::TextureId
-pub fn wxsl_render::ui::renderer::UiRenderer::render(&mut self, &wgpu::api::device::Device, &wgpu::api::queue::Queue, &mut wgpu::api::command_encoder::CommandEncoder, &wxsl_render::ui::renderer::UiTarget<'_>, &wxsl_render::ui::draw::DrawList) -> core::result::Result<(), wxsl_render::error::RenderError>
+pub fn wxsl_render::ui::renderer::UiRenderer::render(&mut self, &wgpu::api::device::Device, &wgpu::api::queue::Queue, &mut wgpu::api::command_encoder::CommandEncoder, &wxsl_render::ui::renderer::UiTarget<'_>, &wxsl_render::ui::draw::DrawList) -> core::result::Result<(), wxsl_render::RenderError>
 pub fn wxsl_render::ui::renderer::UiRenderer::replace_texture(&mut self, &wgpu::api::device::Device, wxsl_render::ui::draw::TextureId, &wgpu::api::texture_view::TextureView)
 pub fn wxsl_render::ui::renderer::UiRenderer::texture_count(&self) -> usize
 pub fn wxsl_render::ui::renderer::UiRenderer::wgsl(&self) -> &str
@@ -3003,151 +2554,6 @@ impl<'a> core::marker::Unpin for wxsl_render::ui::renderer::UiTarget<'a>
 impl<'a> core::marker::UnsafeUnpin for wxsl_render::ui::renderer::UiTarget<'a>
 impl<'a> !core::panic::unwind_safe::RefUnwindSafe for wxsl_render::ui::renderer::UiTarget<'a>
 impl<'a> !core::panic::unwind_safe::UnwindSafe for wxsl_render::ui::renderer::UiTarget<'a>
-pub mod wxsl_render::variants
-pub enum wxsl_render::variants::VariantKind
-pub wxsl_render::variants::VariantKind::Effect
-pub wxsl_render::variants::VariantKind::Material
-impl core::clone::Clone for wxsl_render::variants::VariantKind
-pub fn wxsl_render::variants::VariantKind::clone(&self) -> Self
-impl core::cmp::Eq for wxsl_render::variants::VariantKind
-impl core::cmp::PartialEq for wxsl_render::variants::VariantKind
-pub fn wxsl_render::variants::VariantKind::eq(&self, &Self) -> bool
-impl core::fmt::Debug for wxsl_render::variants::VariantKind
-pub fn wxsl_render::variants::VariantKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for wxsl_render::variants::VariantKind
-pub fn wxsl_render::variants::VariantKind::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::Copy for wxsl_render::variants::VariantKind
-impl core::marker::StructuralPartialEq for wxsl_render::variants::VariantKind
-impl core::marker::Freeze for wxsl_render::variants::VariantKind
-impl core::marker::Send for wxsl_render::variants::VariantKind
-impl core::marker::Sync for wxsl_render::variants::VariantKind
-impl core::marker::Unpin for wxsl_render::variants::VariantKind
-impl core::marker::UnsafeUnpin for wxsl_render::variants::VariantKind
-impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::variants::VariantKind
-impl core::panic::unwind_safe::UnwindSafe for wxsl_render::variants::VariantKind
-pub struct wxsl_render::variants::CacheStats
-pub wxsl_render::variants::CacheStats::hits: u64
-pub wxsl_render::variants::CacheStats::misses: u64
-impl core::clone::Clone for wxsl_render::variants::CacheStats
-pub fn wxsl_render::variants::CacheStats::clone(&self) -> Self
-impl core::cmp::Eq for wxsl_render::variants::CacheStats
-impl core::cmp::PartialEq for wxsl_render::variants::CacheStats
-pub fn wxsl_render::variants::CacheStats::eq(&self, &Self) -> bool
-impl core::default::Default for wxsl_render::variants::CacheStats
-pub fn wxsl_render::variants::CacheStats::default() -> Self
-impl core::fmt::Debug for wxsl_render::variants::CacheStats
-pub fn wxsl_render::variants::CacheStats::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for wxsl_render::variants::CacheStats
-impl core::marker::StructuralPartialEq for wxsl_render::variants::CacheStats
-impl core::marker::Freeze for wxsl_render::variants::CacheStats
-impl core::marker::Send for wxsl_render::variants::CacheStats
-impl core::marker::Sync for wxsl_render::variants::CacheStats
-impl core::marker::Unpin for wxsl_render::variants::CacheStats
-impl core::marker::UnsafeUnpin for wxsl_render::variants::CacheStats
-impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::variants::CacheStats
-impl core::panic::unwind_safe::UnwindSafe for wxsl_render::variants::CacheStats
-pub struct wxsl_render::variants::EffectRequest
-pub wxsl_render::variants::EffectRequest::key: wxsl_render::variants::VariantKey
-pub wxsl_render::variants::EffectRequest::label: alloc::string::String
-pub wxsl_render::variants::EffectRequest::macros: wxsl_core::macros::MacroSet
-pub wxsl_render::variants::EffectRequest::path: &'static str
-pub wxsl_render::variants::EffectRequest::source: alloc::borrow::Cow<'static, str>
-impl wxsl_render::variants::EffectRequest
-pub fn wxsl_render::variants::EffectRequest::compile(&self, &wxsl_render::library::ShaderLibrary) -> (alloc::string::String, core::result::Result<alloc::string::String, wxsl_render::error::RenderError>)
-pub fn wxsl_render::variants::EffectRequest::new(wxsl_frame::effect::Effect, &wxsl_core::macros::MacroSet, &wxsl_core::lighting::LightingSet, &[wxsl_core::lighting::ChannelRequest]) -> Self
-pub fn wxsl_render::variants::EffectRequest::pinned(self, &wxsl_core::macros::MacroSet) -> Self
-impl core::clone::Clone for wxsl_render::variants::EffectRequest
-pub fn wxsl_render::variants::EffectRequest::clone(&self) -> Self
-impl core::fmt::Debug for wxsl_render::variants::EffectRequest
-pub fn wxsl_render::variants::EffectRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Freeze for wxsl_render::variants::EffectRequest
-impl core::marker::Send for wxsl_render::variants::EffectRequest
-impl core::marker::Sync for wxsl_render::variants::EffectRequest
-impl core::marker::Unpin for wxsl_render::variants::EffectRequest
-impl core::marker::UnsafeUnpin for wxsl_render::variants::EffectRequest
-impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::variants::EffectRequest
-impl core::panic::unwind_safe::UnwindSafe for wxsl_render::variants::EffectRequest
-pub struct wxsl_render::variants::MaterialRequest
-pub wxsl_render::variants::MaterialRequest::key: wxsl_render::variants::VariantKey
-pub wxsl_render::variants::MaterialRequest::label: alloc::string::String
-pub wxsl_render::variants::MaterialRequest::macros: wxsl_core::macros::MacroSet
-pub wxsl_render::variants::MaterialRequest::source: alloc::string::String
-impl wxsl_render::variants::MaterialRequest
-pub fn wxsl_render::variants::MaterialRequest::compile(&self, &wxsl_render::library::ShaderLibrary) -> (alloc::string::String, core::result::Result<alloc::string::String, wxsl_render::error::RenderError>)
-pub fn wxsl_render::variants::MaterialRequest::new(&wxsl_render::material::Material, wxsl_core::abi::MaterialStage) -> Self
-pub fn wxsl_render::variants::MaterialRequest::pinned(self, &wxsl_core::macros::MacroSet) -> Self
-impl core::clone::Clone for wxsl_render::variants::MaterialRequest
-pub fn wxsl_render::variants::MaterialRequest::clone(&self) -> Self
-impl core::fmt::Debug for wxsl_render::variants::MaterialRequest
-pub fn wxsl_render::variants::MaterialRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Freeze for wxsl_render::variants::MaterialRequest
-impl core::marker::Send for wxsl_render::variants::MaterialRequest
-impl core::marker::Sync for wxsl_render::variants::MaterialRequest
-impl core::marker::Unpin for wxsl_render::variants::MaterialRequest
-impl core::marker::UnsafeUnpin for wxsl_render::variants::MaterialRequest
-impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::variants::MaterialRequest
-impl core::panic::unwind_safe::UnwindSafe for wxsl_render::variants::MaterialRequest
-pub struct wxsl_render::variants::ShaderVariant
-pub wxsl_render::variants::ShaderVariant::key: wxsl_render::variants::VariantKey
-pub wxsl_render::variants::ShaderVariant::label: alloc::string::String
-pub wxsl_render::variants::ShaderVariant::module: wgpu::api::shader_module::ShaderModule
-pub wxsl_render::variants::ShaderVariant::wgsl: alloc::string::String
-impl core::marker::Freeze for wxsl_render::variants::ShaderVariant
-impl core::marker::Send for wxsl_render::variants::ShaderVariant
-impl core::marker::Sync for wxsl_render::variants::ShaderVariant
-impl core::marker::Unpin for wxsl_render::variants::ShaderVariant
-impl core::marker::UnsafeUnpin for wxsl_render::variants::ShaderVariant
-impl !core::panic::unwind_safe::RefUnwindSafe for wxsl_render::variants::ShaderVariant
-impl !core::panic::unwind_safe::UnwindSafe for wxsl_render::variants::ShaderVariant
-pub struct wxsl_render::variants::ShaderVariants
-impl wxsl_render::variants::ShaderVariants
-pub fn wxsl_render::variants::ShaderVariants::clear(&mut self)
-pub fn wxsl_render::variants::ShaderVariants::contains(&self, &wxsl_render::variants::VariantKey) -> bool
-pub fn wxsl_render::variants::ShaderVariants::effect(&mut self, &wgpu::api::device::Device, &wxsl_render::library::ShaderLibrary, wxsl_frame::effect::Effect, &wxsl_core::macros::MacroSet, &wxsl_core::lighting::LightingSet, &[wxsl_core::lighting::ChannelRequest]) -> core::result::Result<alloc::rcs::arc::Arc<wxsl_render::variants::ShaderVariant>, wxsl_render::error::RenderError>
-pub fn wxsl_render::variants::ShaderVariants::effect_key(&wxsl_frame::effect::Effect, &wxsl_core::macros::MacroSet, &wxsl_core::lighting::LightingSet, &[wxsl_core::lighting::ChannelRequest]) -> wxsl_render::variants::VariantKey
-pub fn wxsl_render::variants::ShaderVariants::get(&self, &wxsl_render::variants::VariantKey) -> core::option::Option<&alloc::rcs::arc::Arc<wxsl_render::variants::ShaderVariant>>
-pub fn wxsl_render::variants::ShaderVariants::insert(&mut self, &wgpu::api::device::Device, wxsl_render::variants::VariantKey, alloc::string::String, alloc::string::String) -> core::result::Result<alloc::rcs::arc::Arc<wxsl_render::variants::ShaderVariant>, wxsl_render::error::RenderError>
-pub fn wxsl_render::variants::ShaderVariants::is_empty(&self) -> bool
-pub fn wxsl_render::variants::ShaderVariants::len(&self) -> usize
-pub fn wxsl_render::variants::ShaderVariants::material(&mut self, &wgpu::api::device::Device, &wxsl_render::library::ShaderLibrary, &wxsl_render::material::Material, wxsl_core::abi::MaterialStage) -> core::result::Result<alloc::rcs::arc::Arc<wxsl_render::variants::ShaderVariant>, wxsl_render::error::RenderError>
-pub fn wxsl_render::variants::ShaderVariants::material_key(&wxsl_render::material::Material, wxsl_core::abi::MaterialStage) -> wxsl_render::variants::VariantKey
-pub fn wxsl_render::variants::ShaderVariants::new() -> Self
-pub fn wxsl_render::variants::ShaderVariants::pins(&self) -> &wxsl_core::macros::MacroSet
-pub fn wxsl_render::variants::ShaderVariants::stats(&self) -> wxsl_render::variants::CacheStats
-pub fn wxsl_render::variants::ShaderVariants::with_pins(wxsl_core::macros::MacroSet) -> Self
-impl core::default::Default for wxsl_render::variants::ShaderVariants
-pub fn wxsl_render::variants::ShaderVariants::default() -> Self
-impl core::marker::Freeze for wxsl_render::variants::ShaderVariants
-impl core::marker::Send for wxsl_render::variants::ShaderVariants
-impl core::marker::Sync for wxsl_render::variants::ShaderVariants
-impl core::marker::Unpin for wxsl_render::variants::ShaderVariants
-impl core::marker::UnsafeUnpin for wxsl_render::variants::ShaderVariants
-impl !core::panic::unwind_safe::RefUnwindSafe for wxsl_render::variants::ShaderVariants
-impl !core::panic::unwind_safe::UnwindSafe for wxsl_render::variants::ShaderVariants
-pub struct wxsl_render::variants::VariantKey
-pub wxsl_render::variants::VariantKey::identity: u64
-pub wxsl_render::variants::VariantKey::kind: wxsl_render::variants::VariantKind
-pub wxsl_render::variants::VariantKey::stage: core::option::Option<wxsl_core::abi::MaterialStage>
-impl core::clone::Clone for wxsl_render::variants::VariantKey
-pub fn wxsl_render::variants::VariantKey::clone(&self) -> Self
-impl core::cmp::Eq for wxsl_render::variants::VariantKey
-impl core::cmp::PartialEq for wxsl_render::variants::VariantKey
-pub fn wxsl_render::variants::VariantKey::eq(&self, &Self) -> bool
-impl core::fmt::Debug for wxsl_render::variants::VariantKey
-pub fn wxsl_render::variants::VariantKey::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::hash::Hash for wxsl_render::variants::VariantKey
-pub fn wxsl_render::variants::VariantKey::hash<__H: core::hash::Hasher>(&self, &mut __H)
-impl core::marker::Copy for wxsl_render::variants::VariantKey
-impl core::marker::StructuralPartialEq for wxsl_render::variants::VariantKey
-impl core::marker::Freeze for wxsl_render::variants::VariantKey
-impl core::marker::Send for wxsl_render::variants::VariantKey
-impl core::marker::Sync for wxsl_render::variants::VariantKey
-impl core::marker::Unpin for wxsl_render::variants::VariantKey
-impl core::marker::UnsafeUnpin for wxsl_render::variants::VariantKey
-impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::variants::VariantKey
-impl core::panic::unwind_safe::UnwindSafe for wxsl_render::variants::VariantKey
-pub fn wxsl_render::variants::compile(&wxsl_render::library::ShaderLibrary, &[(&str, alloc::borrow::Cow<'_, str>)], &str, &wxsl_core::macros::MacroSet) -> core::result::Result<alloc::string::String, wxsl_render::error::RenderError>
-pub fn wxsl_render::variants::shader_module(&wgpu::api::device::Device, &str, &str) -> core::result::Result<wgpu::api::shader_module::ShaderModule, wxsl_render::error::RenderError>
 pub enum wxsl_render::AttributeValues
 pub wxsl_render::AttributeValues::F32(alloc::vec::Vec<f32>)
 pub wxsl_render::AttributeValues::Vec2(alloc::vec::Vec<[f32; 2]>)
@@ -3173,6 +2579,55 @@ impl core::marker::Unpin for wxsl_render::mesh::AttributeValues
 impl core::marker::UnsafeUnpin for wxsl_render::mesh::AttributeValues
 impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::mesh::AttributeValues
 impl core::panic::unwind_safe::UnwindSafe for wxsl_render::mesh::AttributeValues
+#[non_exhaustive] pub enum wxsl_render::CompileMode
+pub wxsl_render::CompileMode::Blocking
+pub wxsl_render::CompileMode::Progressive
+impl core::clone::Clone for wxsl_render::CompileMode
+pub fn wxsl_render::CompileMode::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_render::CompileMode
+impl core::cmp::PartialEq for wxsl_render::CompileMode
+pub fn wxsl_render::CompileMode::eq(&self, &Self) -> bool
+impl core::default::Default for wxsl_render::CompileMode
+pub fn wxsl_render::CompileMode::default() -> Self
+impl core::fmt::Debug for wxsl_render::CompileMode
+pub fn wxsl_render::CompileMode::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for wxsl_render::CompileMode
+impl core::marker::StructuralPartialEq for wxsl_render::CompileMode
+impl core::marker::Freeze for wxsl_render::CompileMode
+impl core::marker::Send for wxsl_render::CompileMode
+impl core::marker::Sync for wxsl_render::CompileMode
+impl core::marker::Unpin for wxsl_render::CompileMode
+impl core::marker::UnsafeUnpin for wxsl_render::CompileMode
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::CompileMode
+impl core::panic::unwind_safe::UnwindSafe for wxsl_render::CompileMode
+pub enum wxsl_render::LoadError
+pub wxsl_render::LoadError::Bindings
+pub wxsl_render::LoadError::Bindings::error: wxsl_render::RenderError
+pub wxsl_render::LoadError::Bindings::material: alloc::string::String
+pub wxsl_render::LoadError::Incompatible(alloc::vec::Vec<wxsl_frame::setup::Incompatibility>)
+pub wxsl_render::LoadError::Invalid(alloc::vec::Vec<wxsl_core::scene::SceneError>)
+pub wxsl_render::LoadError::Material
+pub wxsl_render::LoadError::Material::error: wxsl_render::RenderError
+pub wxsl_render::LoadError::Material::material: alloc::string::String
+pub wxsl_render::LoadError::Render(wxsl_render::RenderError)
+pub wxsl_render::LoadError::Texture
+pub wxsl_render::LoadError::Texture::reason: alloc::string::String
+pub wxsl_render::LoadError::Texture::texture: alloc::string::String
+impl core::convert::From<wxsl_render::RenderError> for wxsl_render::scene::LoadError
+pub fn wxsl_render::scene::LoadError::from(wxsl_render::RenderError) -> Self
+impl core::error::Error for wxsl_render::scene::LoadError
+pub fn wxsl_render::scene::LoadError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+impl core::fmt::Debug for wxsl_render::scene::LoadError
+pub fn wxsl_render::scene::LoadError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for wxsl_render::scene::LoadError
+pub fn wxsl_render::scene::LoadError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for wxsl_render::scene::LoadError
+impl core::marker::Send for wxsl_render::scene::LoadError
+impl core::marker::Sync for wxsl_render::scene::LoadError
+impl core::marker::Unpin for wxsl_render::scene::LoadError
+impl core::marker::UnsafeUnpin for wxsl_render::scene::LoadError
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::scene::LoadError
+impl core::panic::unwind_safe::UnwindSafe for wxsl_render::scene::LoadError
 pub enum wxsl_render::MeshKind
 pub wxsl_render::MeshKind::Cube
 pub wxsl_render::MeshKind::Plane
@@ -3283,46 +2738,120 @@ pub wxsl_render::RenderError::VertexStreamLength::attribute: alloc::string::Stri
 pub wxsl_render::RenderError::VertexStreamLength::mesh: alloc::string::String
 pub wxsl_render::RenderError::VertexStreamLength::supplied: usize
 pub wxsl_render::RenderError::VertexStreamLength::vertices: usize
-impl core::convert::From<wxsl_core::error::CodegenError> for wxsl_render::error::RenderError
-pub fn wxsl_render::error::RenderError::from(wxsl_core::error::CodegenError) -> Self
-impl core::convert::From<wxsl_frame::graph::ScheduleError> for wxsl_render::error::RenderError
-pub fn wxsl_render::error::RenderError::from(wxsl_frame::graph::ScheduleError) -> Self
-impl core::convert::From<wxsl_render::error::RenderError> for wxsl_render::scene::LoadError
-pub fn wxsl_render::scene::LoadError::from(wxsl_render::error::RenderError) -> Self
-impl core::error::Error for wxsl_render::error::RenderError
-pub fn wxsl_render::error::RenderError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
-impl core::fmt::Debug for wxsl_render::error::RenderError
-pub fn wxsl_render::error::RenderError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for wxsl_render::error::RenderError
-pub fn wxsl_render::error::RenderError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Freeze for wxsl_render::error::RenderError
-impl core::marker::Send for wxsl_render::error::RenderError
-impl core::marker::Sync for wxsl_render::error::RenderError
-impl core::marker::Unpin for wxsl_render::error::RenderError
-impl core::marker::UnsafeUnpin for wxsl_render::error::RenderError
-impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::error::RenderError
-impl core::panic::unwind_safe::UnwindSafe for wxsl_render::error::RenderError
-pub struct wxsl_render::CacheStats
-pub wxsl_render::CacheStats::hits: u64
-pub wxsl_render::CacheStats::misses: u64
-impl core::clone::Clone for wxsl_render::variants::CacheStats
-pub fn wxsl_render::variants::CacheStats::clone(&self) -> Self
-impl core::cmp::Eq for wxsl_render::variants::CacheStats
-impl core::cmp::PartialEq for wxsl_render::variants::CacheStats
-pub fn wxsl_render::variants::CacheStats::eq(&self, &Self) -> bool
-impl core::default::Default for wxsl_render::variants::CacheStats
-pub fn wxsl_render::variants::CacheStats::default() -> Self
-impl core::fmt::Debug for wxsl_render::variants::CacheStats
-pub fn wxsl_render::variants::CacheStats::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for wxsl_render::variants::CacheStats
-impl core::marker::StructuralPartialEq for wxsl_render::variants::CacheStats
-impl core::marker::Freeze for wxsl_render::variants::CacheStats
-impl core::marker::Send for wxsl_render::variants::CacheStats
-impl core::marker::Sync for wxsl_render::variants::CacheStats
-impl core::marker::Unpin for wxsl_render::variants::CacheStats
-impl core::marker::UnsafeUnpin for wxsl_render::variants::CacheStats
-impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::variants::CacheStats
-impl core::panic::unwind_safe::UnwindSafe for wxsl_render::variants::CacheStats
+impl core::convert::From<wxsl_core::error::CodegenError> for wxsl_render::RenderError
+pub fn wxsl_render::RenderError::from(wxsl_core::error::CodegenError) -> Self
+impl core::convert::From<wxsl_frame::graph::ScheduleError> for wxsl_render::RenderError
+pub fn wxsl_render::RenderError::from(wxsl_frame::graph::ScheduleError) -> Self
+impl core::convert::From<wxsl_render::RenderError> for wxsl_render::scene::LoadError
+pub fn wxsl_render::scene::LoadError::from(wxsl_render::RenderError) -> Self
+impl core::error::Error for wxsl_render::RenderError
+pub fn wxsl_render::RenderError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+impl core::fmt::Debug for wxsl_render::RenderError
+pub fn wxsl_render::RenderError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for wxsl_render::RenderError
+pub fn wxsl_render::RenderError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for wxsl_render::RenderError
+impl core::marker::Send for wxsl_render::RenderError
+impl core::marker::Sync for wxsl_render::RenderError
+impl core::marker::Unpin for wxsl_render::RenderError
+impl core::marker::UnsafeUnpin for wxsl_render::RenderError
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::RenderError
+impl core::panic::unwind_safe::UnwindSafe for wxsl_render::RenderError
+pub enum wxsl_render::SceneImage
+pub wxsl_render::SceneImage::Encoded(alloc::vec::Vec<u8>)
+pub wxsl_render::SceneImage::Rgba8
+pub wxsl_render::SceneImage::Rgba8::height: u32
+pub wxsl_render::SceneImage::Rgba8::pixels: alloc::vec::Vec<u8>
+pub wxsl_render::SceneImage::Rgba8::width: u32
+impl core::clone::Clone for wxsl_render::scene::SceneImage
+pub fn wxsl_render::scene::SceneImage::clone(&self) -> Self
+impl core::fmt::Debug for wxsl_render::scene::SceneImage
+pub fn wxsl_render::scene::SceneImage::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for wxsl_render::scene::SceneImage
+impl core::marker::Send for wxsl_render::scene::SceneImage
+impl core::marker::Sync for wxsl_render::scene::SceneImage
+impl core::marker::Unpin for wxsl_render::scene::SceneImage
+impl core::marker::UnsafeUnpin for wxsl_render::scene::SceneImage
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::scene::SceneImage
+impl core::panic::unwind_safe::UnwindSafe for wxsl_render::scene::SceneImage
+pub struct wxsl_render::CompileProgress
+pub wxsl_render::CompileProgress::done: usize
+pub wxsl_render::CompileProgress::total: usize
+impl wxsl_render::CompileProgress
+pub fn wxsl_render::CompileProgress::fraction(&self) -> f32
+pub fn wxsl_render::CompileProgress::is_complete(&self) -> bool
+impl core::clone::Clone for wxsl_render::CompileProgress
+pub fn wxsl_render::CompileProgress::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_render::CompileProgress
+impl core::cmp::PartialEq for wxsl_render::CompileProgress
+pub fn wxsl_render::CompileProgress::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wxsl_render::CompileProgress
+pub fn wxsl_render::CompileProgress::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for wxsl_render::CompileProgress
+pub fn wxsl_render::CompileProgress::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for wxsl_render::CompileProgress
+impl core::marker::StructuralPartialEq for wxsl_render::CompileProgress
+impl core::marker::Freeze for wxsl_render::CompileProgress
+impl core::marker::Send for wxsl_render::CompileProgress
+impl core::marker::Sync for wxsl_render::CompileProgress
+impl core::marker::Unpin for wxsl_render::CompileProgress
+impl core::marker::UnsafeUnpin for wxsl_render::CompileProgress
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::CompileProgress
+impl core::panic::unwind_safe::UnwindSafe for wxsl_render::CompileProgress
+#[non_exhaustive] pub struct wxsl_render::CompileStats
+pub wxsl_render::CompileStats::blocking_time: core::time::Duration
+pub wxsl_render::CompileStats::compiled_ahead: u64
+pub wxsl_render::CompileStats::module_parses: u64
+pub wxsl_render::CompileStats::module_time: core::time::Duration
+pub wxsl_render::CompileStats::modules: u64
+pub wxsl_render::CompileStats::pipeline_time: core::time::Duration
+pub wxsl_render::CompileStats::pipelines: u64
+pub wxsl_render::CompileStats::variant_hits: u64
+pub wxsl_render::CompileStats::variants: u64
+pub wxsl_render::CompileStats::wgsl_bytes: u64
+pub wxsl_render::CompileStats::wxsl_time: core::time::Duration
+impl core::clone::Clone for wxsl_render::CompileStats
+pub fn wxsl_render::CompileStats::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_render::CompileStats
+impl core::cmp::PartialEq for wxsl_render::CompileStats
+pub fn wxsl_render::CompileStats::eq(&self, &Self) -> bool
+impl core::default::Default for wxsl_render::CompileStats
+pub fn wxsl_render::CompileStats::default() -> Self
+impl core::fmt::Debug for wxsl_render::CompileStats
+pub fn wxsl_render::CompileStats::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for wxsl_render::CompileStats
+impl core::marker::StructuralPartialEq for wxsl_render::CompileStats
+impl core::marker::Freeze for wxsl_render::CompileStats
+impl core::marker::Send for wxsl_render::CompileStats
+impl core::marker::Sync for wxsl_render::CompileStats
+impl core::marker::Unpin for wxsl_render::CompileStats
+impl core::marker::UnsafeUnpin for wxsl_render::CompileStats
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::CompileStats
+impl core::panic::unwind_safe::UnwindSafe for wxsl_render::CompileStats
+pub struct wxsl_render::CompiledShaders
+impl wxsl_render::CompiledShaders
+pub fn wxsl_render::CompiledShaders::from_bytes(&[u8]) -> core::option::Option<Self>
+pub fn wxsl_render::CompiledShaders::is_empty(&self) -> bool
+pub fn wxsl_render::CompiledShaders::len(&self) -> usize
+pub fn wxsl_render::CompiledShaders::merge(&mut self, wxsl_render::CompiledShaders)
+pub fn wxsl_render::CompiledShaders::to_bytes(&self) -> alloc::vec::Vec<u8>
+impl core::clone::Clone for wxsl_render::CompiledShaders
+pub fn wxsl_render::CompiledShaders::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_render::CompiledShaders
+impl core::cmp::PartialEq for wxsl_render::CompiledShaders
+pub fn wxsl_render::CompiledShaders::eq(&self, &Self) -> bool
+impl core::default::Default for wxsl_render::CompiledShaders
+pub fn wxsl_render::CompiledShaders::default() -> Self
+impl core::fmt::Debug for wxsl_render::CompiledShaders
+pub fn wxsl_render::CompiledShaders::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for wxsl_render::CompiledShaders
+impl core::marker::Freeze for wxsl_render::CompiledShaders
+impl core::marker::Send for wxsl_render::CompiledShaders
+impl core::marker::Sync for wxsl_render::CompiledShaders
+impl core::marker::Unpin for wxsl_render::CompiledShaders
+impl core::marker::UnsafeUnpin for wxsl_render::CompiledShaders
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::CompiledShaders
+impl core::panic::unwind_safe::UnwindSafe for wxsl_render::CompiledShaders
 pub struct wxsl_render::DeviceCaps
 pub wxsl_render::DeviceCaps::downlevel: wgpu_types::limits::DownlevelCapabilities
 pub wxsl_render::DeviceCaps::features: wgpu_types::features::Features
@@ -3346,8 +2875,8 @@ impl core::marker::UnsafeUnpin for wxsl_render::gpu::DeviceCaps
 impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::gpu::DeviceCaps
 impl core::panic::unwind_safe::UnwindSafe for wxsl_render::gpu::DeviceCaps
 pub struct wxsl_render::DrawItem<'a>
-pub wxsl_render::DrawItem::attributes: &'a wxsl_render::draw::InstanceAttributes
-pub wxsl_render::DrawItem::bindings: core::option::Option<&'a wxsl_render::bindings::MaterialBindings>
+pub wxsl_render::DrawItem::attributes: &'a wxsl_render::InstanceAttributes
+pub wxsl_render::DrawItem::bindings: core::option::Option<&'a wxsl_render::MaterialBindings>
 pub wxsl_render::DrawItem::bounds: core::option::Option<(glam::f32::vec3::Vec3, glam::f32::vec3::Vec3)>
 pub wxsl_render::DrawItem::material: &'a wxsl_render::material::Material
 pub wxsl_render::DrawItem::mesh: &'a wxsl_render::mesh::Mesh
@@ -3355,53 +2884,84 @@ pub wxsl_render::DrawItem::previous: core::option::Option<glam::Mat4>
 pub wxsl_render::DrawItem::tags: &'a wxsl_core::scene::Tags
 pub wxsl_render::DrawItem::transform: glam::Mat4
 pub wxsl_render::DrawItem::user: core::option::Option<&'a wgpu::api::bind_group::BindGroup>
-impl<'a> wxsl_render::draw::DrawItem<'a>
-pub fn wxsl_render::draw::DrawItem<'a>::instance(&self) -> wxsl_frame::environment::InstanceTransform
-pub fn wxsl_render::draw::DrawItem<'a>::new(&'a wxsl_render::mesh::Mesh, &'a wxsl_render::material::Material) -> Self
-pub fn wxsl_render::draw::DrawItem<'a>::previous_instance(&self) -> wxsl_frame::environment::InstanceTransform
-pub fn wxsl_render::draw::DrawItem<'a>::with_attributes(self, &'a wxsl_render::draw::InstanceAttributes) -> Self
-pub fn wxsl_render::draw::DrawItem<'a>::with_bindings(self, &'a wxsl_render::bindings::MaterialBindings) -> Self
-pub fn wxsl_render::draw::DrawItem<'a>::with_bounds(self, glam::f32::vec3::Vec3, glam::f32::vec3::Vec3) -> Self
-pub fn wxsl_render::draw::DrawItem<'a>::with_previous(self, glam::Mat4) -> Self
-pub fn wxsl_render::draw::DrawItem<'a>::with_tags(self, &'a wxsl_core::scene::Tags) -> Self
-pub fn wxsl_render::draw::DrawItem<'a>::with_transform(self, glam::Mat4) -> Self
-pub fn wxsl_render::draw::DrawItem<'a>::with_user(self, &'a wgpu::api::bind_group::BindGroup) -> Self
-impl<'a> core::clone::Clone for wxsl_render::draw::DrawItem<'a>
-pub fn wxsl_render::draw::DrawItem<'a>::clone(&self) -> Self
-impl<'a> core::iter::traits::collect::FromIterator<wxsl_render::draw::DrawItem<'a>> for wxsl_render::draw::DrawList<'a>
-pub fn wxsl_render::draw::DrawList<'a>::from_iter<I: core::iter::traits::collect::IntoIterator<Item = wxsl_render::draw::DrawItem<'a>>>(I) -> Self
-impl<'a> core::marker::Copy for wxsl_render::draw::DrawItem<'a>
-impl<'a> core::marker::Freeze for wxsl_render::draw::DrawItem<'a>
-impl<'a> core::marker::Send for wxsl_render::draw::DrawItem<'a>
-impl<'a> core::marker::Sync for wxsl_render::draw::DrawItem<'a>
-impl<'a> core::marker::Unpin for wxsl_render::draw::DrawItem<'a>
-impl<'a> core::marker::UnsafeUnpin for wxsl_render::draw::DrawItem<'a>
-impl<'a> !core::panic::unwind_safe::RefUnwindSafe for wxsl_render::draw::DrawItem<'a>
-impl<'a> !core::panic::unwind_safe::UnwindSafe for wxsl_render::draw::DrawItem<'a>
+impl<'a> wxsl_render::DrawItem<'a>
+pub fn wxsl_render::DrawItem<'a>::instance(&self) -> wxsl_frame::environment::InstanceTransform
+pub fn wxsl_render::DrawItem<'a>::new(&'a wxsl_render::mesh::Mesh, &'a wxsl_render::material::Material) -> Self
+pub fn wxsl_render::DrawItem<'a>::previous_instance(&self) -> wxsl_frame::environment::InstanceTransform
+pub fn wxsl_render::DrawItem<'a>::with_attributes(self, &'a wxsl_render::InstanceAttributes) -> Self
+pub fn wxsl_render::DrawItem<'a>::with_bindings(self, &'a wxsl_render::MaterialBindings) -> Self
+pub fn wxsl_render::DrawItem<'a>::with_bounds(self, glam::f32::vec3::Vec3, glam::f32::vec3::Vec3) -> Self
+pub fn wxsl_render::DrawItem<'a>::with_previous(self, glam::Mat4) -> Self
+pub fn wxsl_render::DrawItem<'a>::with_tags(self, &'a wxsl_core::scene::Tags) -> Self
+pub fn wxsl_render::DrawItem<'a>::with_transform(self, glam::Mat4) -> Self
+pub fn wxsl_render::DrawItem<'a>::with_user(self, &'a wgpu::api::bind_group::BindGroup) -> Self
+impl<'a> core::clone::Clone for wxsl_render::DrawItem<'a>
+pub fn wxsl_render::DrawItem<'a>::clone(&self) -> Self
+impl<'a> core::iter::traits::collect::FromIterator<wxsl_render::DrawItem<'a>> for wxsl_render::DrawList<'a>
+pub fn wxsl_render::DrawList<'a>::from_iter<I: core::iter::traits::collect::IntoIterator<Item = wxsl_render::DrawItem<'a>>>(I) -> Self
+impl<'a> core::marker::Copy for wxsl_render::DrawItem<'a>
+impl<'a> core::marker::Freeze for wxsl_render::DrawItem<'a>
+impl<'a> core::marker::Send for wxsl_render::DrawItem<'a>
+impl<'a> core::marker::Sync for wxsl_render::DrawItem<'a>
+impl<'a> core::marker::Unpin for wxsl_render::DrawItem<'a>
+impl<'a> core::marker::UnsafeUnpin for wxsl_render::DrawItem<'a>
+impl<'a> !core::panic::unwind_safe::RefUnwindSafe for wxsl_render::DrawItem<'a>
+impl<'a> !core::panic::unwind_safe::UnwindSafe for wxsl_render::DrawItem<'a>
 pub struct wxsl_render::DrawList<'a>
-impl<'a> wxsl_render::draw::DrawList<'a>
-pub fn wxsl_render::draw::DrawList<'a>::instance_rows(&self) -> core::result::Result<wxsl_frame::environment::InstanceRows, wxsl_render::error::RenderError>
-pub fn wxsl_render::draw::DrawList<'a>::is_empty(&self) -> bool
-pub fn wxsl_render::draw::DrawList<'a>::items(&self) -> &[wxsl_render::draw::DrawItem<'a>]
-pub fn wxsl_render::draw::DrawList<'a>::len(&self) -> usize
-pub fn wxsl_render::draw::DrawList<'a>::new() -> Self
-pub fn wxsl_render::draw::DrawList<'a>::previous_transforms(&self) -> alloc::vec::Vec<wxsl_frame::environment::InstanceTransform>
-pub fn wxsl_render::draw::DrawList<'a>::push(&mut self, wxsl_render::draw::DrawItem<'a>) -> u32
-pub fn wxsl_render::draw::DrawList<'a>::select<'s>(&'s self, &'s wxsl_core::scene::TagExpr) -> impl core::iter::traits::iterator::Iterator<Item = (u32, &'s wxsl_render::draw::DrawItem<'a>)> + 's
-pub fn wxsl_render::draw::DrawList<'a>::transforms(&self) -> alloc::vec::Vec<wxsl_frame::environment::InstanceTransform>
-impl<'a> core::clone::Clone for wxsl_render::draw::DrawList<'a>
-pub fn wxsl_render::draw::DrawList<'a>::clone(&self) -> Self
-impl<'a> core::default::Default for wxsl_render::draw::DrawList<'a>
-pub fn wxsl_render::draw::DrawList<'a>::default() -> Self
-impl<'a> core::iter::traits::collect::FromIterator<wxsl_render::draw::DrawItem<'a>> for wxsl_render::draw::DrawList<'a>
-pub fn wxsl_render::draw::DrawList<'a>::from_iter<I: core::iter::traits::collect::IntoIterator<Item = wxsl_render::draw::DrawItem<'a>>>(I) -> Self
-impl<'a> core::marker::Freeze for wxsl_render::draw::DrawList<'a>
-impl<'a> core::marker::Send for wxsl_render::draw::DrawList<'a>
-impl<'a> core::marker::Sync for wxsl_render::draw::DrawList<'a>
-impl<'a> core::marker::Unpin for wxsl_render::draw::DrawList<'a>
-impl<'a> core::marker::UnsafeUnpin for wxsl_render::draw::DrawList<'a>
-impl<'a> !core::panic::unwind_safe::RefUnwindSafe for wxsl_render::draw::DrawList<'a>
-impl<'a> !core::panic::unwind_safe::UnwindSafe for wxsl_render::draw::DrawList<'a>
+impl<'a> wxsl_render::DrawList<'a>
+pub fn wxsl_render::DrawList<'a>::instance_rows(&self) -> core::result::Result<wxsl_frame::environment::InstanceRows, wxsl_render::RenderError>
+pub fn wxsl_render::DrawList<'a>::is_empty(&self) -> bool
+pub fn wxsl_render::DrawList<'a>::items(&self) -> &[wxsl_render::DrawItem<'a>]
+pub fn wxsl_render::DrawList<'a>::len(&self) -> usize
+pub fn wxsl_render::DrawList<'a>::new() -> Self
+pub fn wxsl_render::DrawList<'a>::previous_transforms(&self) -> alloc::vec::Vec<wxsl_frame::environment::InstanceTransform>
+pub fn wxsl_render::DrawList<'a>::push(&mut self, wxsl_render::DrawItem<'a>) -> u32
+pub fn wxsl_render::DrawList<'a>::select<'s>(&'s self, &'s wxsl_core::scene::TagExpr) -> impl core::iter::traits::iterator::Iterator<Item = (u32, &'s wxsl_render::DrawItem<'a>)> + 's
+pub fn wxsl_render::DrawList<'a>::transforms(&self) -> alloc::vec::Vec<wxsl_frame::environment::InstanceTransform>
+impl<'a> core::clone::Clone for wxsl_render::DrawList<'a>
+pub fn wxsl_render::DrawList<'a>::clone(&self) -> Self
+impl<'a> core::default::Default for wxsl_render::DrawList<'a>
+pub fn wxsl_render::DrawList<'a>::default() -> Self
+impl<'a> core::iter::traits::collect::FromIterator<wxsl_render::DrawItem<'a>> for wxsl_render::DrawList<'a>
+pub fn wxsl_render::DrawList<'a>::from_iter<I: core::iter::traits::collect::IntoIterator<Item = wxsl_render::DrawItem<'a>>>(I) -> Self
+impl<'a> core::marker::Freeze for wxsl_render::DrawList<'a>
+impl<'a> core::marker::Send for wxsl_render::DrawList<'a>
+impl<'a> core::marker::Sync for wxsl_render::DrawList<'a>
+impl<'a> core::marker::Unpin for wxsl_render::DrawList<'a>
+impl<'a> core::marker::UnsafeUnpin for wxsl_render::DrawList<'a>
+impl<'a> !core::panic::unwind_safe::RefUnwindSafe for wxsl_render::DrawList<'a>
+impl<'a> !core::panic::unwind_safe::UnwindSafe for wxsl_render::DrawList<'a>
+pub struct wxsl_render::EffectRequest
+pub wxsl_render::EffectRequest::key: wxsl_render::variants::VariantKey
+pub wxsl_render::EffectRequest::label: alloc::string::String
+pub wxsl_render::EffectRequest::macros: wxsl_core::macros::MacroSet
+pub wxsl_render::EffectRequest::path: &'static str
+pub wxsl_render::EffectRequest::source: alloc::borrow::Cow<'static, str>
+impl wxsl_render::EffectRequest
+pub fn wxsl_render::EffectRequest::compile(&self, &wxsl_render::ShaderLibrary) -> (alloc::string::String, core::result::Result<alloc::string::String, wxsl_render::RenderError>)
+pub fn wxsl_render::EffectRequest::new(wxsl_frame::effect::Effect, &wxsl_core::macros::MacroSet, &wxsl_core::lighting::LightingSet, &[wxsl_core::lighting::ChannelRequest]) -> Self
+pub fn wxsl_render::EffectRequest::pinned(self, &wxsl_core::macros::MacroSet) -> Self
+impl core::clone::Clone for wxsl_render::EffectRequest
+pub fn wxsl_render::EffectRequest::clone(&self) -> Self
+impl core::fmt::Debug for wxsl_render::EffectRequest
+pub fn wxsl_render::EffectRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for wxsl_render::EffectRequest
+impl core::marker::Send for wxsl_render::EffectRequest
+impl core::marker::Sync for wxsl_render::EffectRequest
+impl core::marker::Unpin for wxsl_render::EffectRequest
+impl core::marker::UnsafeUnpin for wxsl_render::EffectRequest
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::EffectRequest
+impl core::panic::unwind_safe::UnwindSafe for wxsl_render::EffectRequest
+pub struct wxsl_render::EnvironmentImage
+pub wxsl_render::EnvironmentImage::scale: f32
+pub wxsl_render::EnvironmentImage::view: wgpu::api::texture_view::TextureView
+impl core::marker::Freeze for wxsl_render::environment::EnvironmentImage
+impl core::marker::Send for wxsl_render::environment::EnvironmentImage
+impl core::marker::Sync for wxsl_render::environment::EnvironmentImage
+impl core::marker::Unpin for wxsl_render::environment::EnvironmentImage
+impl core::marker::UnsafeUnpin for wxsl_render::environment::EnvironmentImage
+impl !core::panic::unwind_safe::RefUnwindSafe for wxsl_render::environment::EnvironmentImage
+impl !core::panic::unwind_safe::UnwindSafe for wxsl_render::environment::EnvironmentImage
 pub struct wxsl_render::FrameBindings
 impl wxsl_render::environment::FrameBindings
 pub fn wxsl_render::environment::FrameBindings::bind_group(&self, wxsl_render::environment::ShadowMaps) -> &wgpu::api::bind_group::BindGroup
@@ -3413,7 +2973,7 @@ pub fn wxsl_render::environment::FrameBindings::instance_group_in(&self, &str, w
 pub fn wxsl_render::environment::FrameBindings::instance_shapes(&self) -> usize
 pub fn wxsl_render::environment::FrameBindings::layout(&self) -> &wgpu::api::bind_group_layout::BindGroupLayout
 pub fn wxsl_render::environment::FrameBindings::light_grid_counts(&self) -> (usize, usize)
-pub fn wxsl_render::environment::FrameBindings::mark_environment_baked(&mut self)
+pub fn wxsl_render::environment::FrameBindings::mark_environment_baked(&mut self, &wgpu::api::queue::Queue)
 pub fn wxsl_render::environment::FrameBindings::needs_environment_bake(&self) -> bool
 pub fn wxsl_render::environment::FrameBindings::new(&wgpu::api::device::Device, wxsl_frame::profile::Profile) -> Self
 pub fn wxsl_render::environment::FrameBindings::set_environment_maps(&mut self, &wgpu::api::device::Device, core::option::Option<(u64, [usize; 2])>, core::option::Option<[&wgpu::api::texture_view::TextureView; 2]>)
@@ -3437,9 +2997,9 @@ pub wxsl_render::GpuContext::device: wgpu::api::device::Device
 pub wxsl_render::GpuContext::instance: wgpu::api::instance::Instance
 pub wxsl_render::GpuContext::queue: wgpu::api::queue::Queue
 impl wxsl_render::gpu::GpuContext
-pub async fn wxsl_render::gpu::GpuContext::headless() -> core::result::Result<Self, wxsl_render::error::RenderError>
-pub async fn wxsl_render::gpu::GpuContext::headless_webgl2() -> core::result::Result<Self, wxsl_render::error::RenderError>
-pub async fn wxsl_render::gpu::GpuContext::new(wgpu::api::instance::Instance, core::option::Option<&wgpu::api::surface::Surface<'_>>) -> core::result::Result<Self, wxsl_render::error::RenderError>
+pub async fn wxsl_render::gpu::GpuContext::headless() -> core::result::Result<Self, wxsl_render::RenderError>
+pub async fn wxsl_render::gpu::GpuContext::headless_webgl2() -> core::result::Result<Self, wxsl_render::RenderError>
+pub async fn wxsl_render::gpu::GpuContext::new(wgpu::api::instance::Instance, core::option::Option<&wgpu::api::surface::Surface<'_>>) -> core::result::Result<Self, wxsl_render::RenderError>
 pub fn wxsl_render::gpu::GpuContext::wait(&self)
 impl core::marker::Freeze for wxsl_render::gpu::GpuContext
 impl core::marker::Send for wxsl_render::gpu::GpuContext
@@ -3449,37 +3009,36 @@ impl core::marker::UnsafeUnpin for wxsl_render::gpu::GpuContext
 impl !core::panic::unwind_safe::RefUnwindSafe for wxsl_render::gpu::GpuContext
 impl !core::panic::unwind_safe::UnwindSafe for wxsl_render::gpu::GpuContext
 pub struct wxsl_render::InstanceAttributes
-impl wxsl_render::draw::InstanceAttributes
-pub const wxsl_render::draw::InstanceAttributes::EMPTY: &'static wxsl_render::draw::InstanceAttributes
-pub fn wxsl_render::draw::InstanceAttributes::get(&self, &str) -> core::option::Option<wxsl_core::node::Value>
-pub fn wxsl_render::draw::InstanceAttributes::is_empty(&self) -> bool
-pub fn wxsl_render::draw::InstanceAttributes::new() -> Self
-pub fn wxsl_render::draw::InstanceAttributes::set(&mut self, impl core::convert::Into<alloc::string::String>, wxsl_core::node::Value) -> &mut Self
-pub fn wxsl_render::draw::InstanceAttributes::with(self, impl core::convert::Into<alloc::string::String>, wxsl_core::node::Value) -> Self
-impl core::clone::Clone for wxsl_render::draw::InstanceAttributes
-pub fn wxsl_render::draw::InstanceAttributes::clone(&self) -> Self
-impl core::cmp::PartialEq for wxsl_render::draw::InstanceAttributes
-pub fn wxsl_render::draw::InstanceAttributes::eq(&self, &Self) -> bool
-impl core::default::Default for wxsl_render::draw::InstanceAttributes
-pub fn wxsl_render::draw::InstanceAttributes::default() -> Self
-impl core::fmt::Debug for wxsl_render::draw::InstanceAttributes
-pub fn wxsl_render::draw::InstanceAttributes::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for wxsl_render::draw::InstanceAttributes
-impl core::marker::Freeze for wxsl_render::draw::InstanceAttributes
-impl core::marker::Send for wxsl_render::draw::InstanceAttributes
-impl core::marker::Sync for wxsl_render::draw::InstanceAttributes
-impl core::marker::Unpin for wxsl_render::draw::InstanceAttributes
-impl core::marker::UnsafeUnpin for wxsl_render::draw::InstanceAttributes
-impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::draw::InstanceAttributes
-impl core::panic::unwind_safe::UnwindSafe for wxsl_render::draw::InstanceAttributes
+impl wxsl_render::InstanceAttributes
+pub const wxsl_render::InstanceAttributes::EMPTY: &'static wxsl_render::InstanceAttributes
+pub fn wxsl_render::InstanceAttributes::get(&self, &str) -> core::option::Option<wxsl_core::node::Value>
+pub fn wxsl_render::InstanceAttributes::is_empty(&self) -> bool
+pub fn wxsl_render::InstanceAttributes::new() -> Self
+pub fn wxsl_render::InstanceAttributes::set(&mut self, impl core::convert::Into<alloc::string::String>, wxsl_core::node::Value) -> &mut Self
+pub fn wxsl_render::InstanceAttributes::with(self, impl core::convert::Into<alloc::string::String>, wxsl_core::node::Value) -> Self
+impl core::clone::Clone for wxsl_render::InstanceAttributes
+pub fn wxsl_render::InstanceAttributes::clone(&self) -> Self
+impl core::cmp::PartialEq for wxsl_render::InstanceAttributes
+pub fn wxsl_render::InstanceAttributes::eq(&self, &Self) -> bool
+impl core::default::Default for wxsl_render::InstanceAttributes
+pub fn wxsl_render::InstanceAttributes::default() -> Self
+impl core::fmt::Debug for wxsl_render::InstanceAttributes
+pub fn wxsl_render::InstanceAttributes::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for wxsl_render::InstanceAttributes
+impl core::marker::Freeze for wxsl_render::InstanceAttributes
+impl core::marker::Send for wxsl_render::InstanceAttributes
+impl core::marker::Sync for wxsl_render::InstanceAttributes
+impl core::marker::Unpin for wxsl_render::InstanceAttributes
+impl core::marker::UnsafeUnpin for wxsl_render::InstanceAttributes
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::InstanceAttributes
+impl core::panic::unwind_safe::UnwindSafe for wxsl_render::InstanceAttributes
 pub struct wxsl_render::Material
 pub wxsl_render::Material::name: alloc::string::String
 impl wxsl_render::material::Material
 pub fn wxsl_render::material::Material::cast_shadow(&self) -> bool
 pub fn wxsl_render::material::Material::config(&self) -> &wxsl_core::material::ResolvedMaterialConfig
 pub fn wxsl_render::material::Material::double_sided(&self) -> bool
-pub fn wxsl_render::material::Material::from_graph(&wxsl_core::graph::Graph, &wxsl_core::node::NodeRegistry) -> core::result::Result<Self, wxsl_render::error::RenderError>
-pub fn wxsl_render::material::Material::from_graph_with_macros(&wxsl_core::graph::Graph, &wxsl_core::node::NodeRegistry, &wxsl_core::macros::MacroSet) -> core::result::Result<Self, wxsl_render::error::RenderError>
+pub fn wxsl_render::material::Material::from_graph(&wxsl_core::graph::Graph, &wxsl_core::node::NodeRegistry) -> core::result::Result<Self, wxsl_render::RenderError>
 pub fn wxsl_render::material::Material::instance_attributes(&self) -> &[wxsl_core::resources::FieldLayout]
 pub fn wxsl_render::material::Material::instance_layout(&self) -> &wxsl_core::resources::BufferLayout
 pub fn wxsl_render::material::Material::instance_signature(&self) -> &str
@@ -3487,14 +3046,13 @@ pub fn wxsl_render::material::Material::interface(&self) -> &wxsl_core::resource
 pub fn wxsl_render::material::Material::lighting(&self) -> &wxsl_core::lighting::MaterialLighting
 pub fn wxsl_render::material::Material::macros(&self) -> &wxsl_core::macros::MacroSet
 pub fn wxsl_render::material::Material::max_layers(&self) -> i32
+pub fn wxsl_render::material::Material::new(&wxsl_core::graph::Graph, &wxsl_core::node::NodeRegistry, &wxsl_core::material::MaterialConfig, &wxsl_core::lighting::LightingSet) -> core::result::Result<Self, wxsl_render::RenderError>
 pub fn wxsl_render::material::Material::receive_shadow(&self) -> bool
 pub fn wxsl_render::material::Material::render_order(&self) -> i32
 pub fn wxsl_render::material::Material::shader(&self, wxsl_core::abi::MaterialStage) -> &wxsl_core::codegen::GeneratedShader
 pub fn wxsl_render::material::Material::signature(&self) -> &str
 pub fn wxsl_render::material::Material::tags(&self) -> &wxsl_core::scene::Tags
 pub fn wxsl_render::material::Material::vertex_attributes(&self) -> &[wxsl_core::resources::VertexAttributeBinding]
-pub fn wxsl_render::material::Material::with_config(&wxsl_core::graph::Graph, &wxsl_core::node::NodeRegistry, &wxsl_core::material::MaterialConfig) -> core::result::Result<Self, wxsl_render::error::RenderError>
-pub fn wxsl_render::material::Material::with_lighting(&wxsl_core::graph::Graph, &wxsl_core::node::NodeRegistry, &wxsl_core::material::MaterialConfig, &wxsl_core::lighting::LightingSet) -> core::result::Result<Self, wxsl_render::error::RenderError>
 pub fn wxsl_render::material::Material::wxsl(&self, wxsl_core::abi::MaterialStage) -> &str
 impl core::clone::Clone for wxsl_render::material::Material
 pub fn wxsl_render::material::Material::clone(&self) -> Self
@@ -3508,30 +3066,50 @@ impl core::marker::UnsafeUnpin for wxsl_render::material::Material
 impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::material::Material
 impl core::panic::unwind_safe::UnwindSafe for wxsl_render::material::Material
 pub struct wxsl_render::MaterialBindings
-impl wxsl_render::bindings::MaterialBindings
-pub fn wxsl_render::bindings::MaterialBindings::bind_group(&self) -> core::option::Option<&wgpu::api::bind_group::BindGroup>
-pub fn wxsl_render::bindings::MaterialBindings::get(&self, &str) -> core::option::Option<wxsl_core::node::Value>
-pub fn wxsl_render::bindings::MaterialBindings::interface(&self) -> &wxsl_core::resources::MaterialInterface
-pub fn wxsl_render::bindings::MaterialBindings::new(&wgpu::api::device::Device, &wxsl_core::resources::MaterialInterface, &wgpu::api::bind_group_layout::BindGroupLayout) -> Self
-pub fn wxsl_render::bindings::MaterialBindings::set(&mut self, &str, wxsl_core::node::Value) -> core::result::Result<(), wxsl_render::error::RenderError>
-pub fn wxsl_render::bindings::MaterialBindings::set_sampler(&mut self, &str, &wgpu::api::sampler::Sampler) -> core::result::Result<(), wxsl_render::error::RenderError>
-pub fn wxsl_render::bindings::MaterialBindings::set_texture(&mut self, &str, &wgpu::api::texture_view::TextureView) -> core::result::Result<(), wxsl_render::error::RenderError>
-pub fn wxsl_render::bindings::MaterialBindings::signature(&self) -> &str
-pub fn wxsl_render::bindings::MaterialBindings::upload(&mut self, &wgpu::api::device::Device, &wgpu::api::queue::Queue) -> core::result::Result<(), wxsl_render::error::RenderError>
-impl core::marker::Freeze for wxsl_render::bindings::MaterialBindings
-impl core::marker::Send for wxsl_render::bindings::MaterialBindings
-impl core::marker::Sync for wxsl_render::bindings::MaterialBindings
-impl core::marker::Unpin for wxsl_render::bindings::MaterialBindings
-impl core::marker::UnsafeUnpin for wxsl_render::bindings::MaterialBindings
-impl !core::panic::unwind_safe::RefUnwindSafe for wxsl_render::bindings::MaterialBindings
-impl !core::panic::unwind_safe::UnwindSafe for wxsl_render::bindings::MaterialBindings
+impl wxsl_render::MaterialBindings
+pub fn wxsl_render::MaterialBindings::bind_group(&self) -> core::option::Option<&wgpu::api::bind_group::BindGroup>
+pub fn wxsl_render::MaterialBindings::get(&self, &str) -> core::option::Option<wxsl_core::node::Value>
+pub fn wxsl_render::MaterialBindings::interface(&self) -> &wxsl_core::resources::MaterialInterface
+pub fn wxsl_render::MaterialBindings::new(&wgpu::api::device::Device, &wxsl_core::resources::MaterialInterface, &wgpu::api::bind_group_layout::BindGroupLayout) -> Self
+pub fn wxsl_render::MaterialBindings::set(&mut self, &str, wxsl_core::node::Value) -> core::result::Result<(), wxsl_render::RenderError>
+pub fn wxsl_render::MaterialBindings::set_sampler(&mut self, &str, &wgpu::api::sampler::Sampler) -> core::result::Result<(), wxsl_render::RenderError>
+pub fn wxsl_render::MaterialBindings::set_texture(&mut self, &str, &wgpu::api::texture_view::TextureView) -> core::result::Result<(), wxsl_render::RenderError>
+pub fn wxsl_render::MaterialBindings::signature(&self) -> &str
+pub fn wxsl_render::MaterialBindings::upload(&mut self, &wgpu::api::device::Device, &wgpu::api::queue::Queue) -> core::result::Result<(), wxsl_render::RenderError>
+impl core::marker::Freeze for wxsl_render::MaterialBindings
+impl core::marker::Send for wxsl_render::MaterialBindings
+impl core::marker::Sync for wxsl_render::MaterialBindings
+impl core::marker::Unpin for wxsl_render::MaterialBindings
+impl core::marker::UnsafeUnpin for wxsl_render::MaterialBindings
+impl !core::panic::unwind_safe::RefUnwindSafe for wxsl_render::MaterialBindings
+impl !core::panic::unwind_safe::UnwindSafe for wxsl_render::MaterialBindings
+pub struct wxsl_render::MaterialRequest
+pub wxsl_render::MaterialRequest::key: wxsl_render::variants::VariantKey
+pub wxsl_render::MaterialRequest::label: alloc::string::String
+pub wxsl_render::MaterialRequest::macros: wxsl_core::macros::MacroSet
+pub wxsl_render::MaterialRequest::source: alloc::string::String
+impl wxsl_render::MaterialRequest
+pub fn wxsl_render::MaterialRequest::compile(&self, &wxsl_render::ShaderLibrary) -> (alloc::string::String, core::result::Result<alloc::string::String, wxsl_render::RenderError>)
+pub fn wxsl_render::MaterialRequest::new(&wxsl_render::material::Material, wxsl_core::abi::MaterialStage) -> Self
+pub fn wxsl_render::MaterialRequest::pinned(self, &wxsl_core::macros::MacroSet) -> Self
+impl core::clone::Clone for wxsl_render::MaterialRequest
+pub fn wxsl_render::MaterialRequest::clone(&self) -> Self
+impl core::fmt::Debug for wxsl_render::MaterialRequest
+pub fn wxsl_render::MaterialRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for wxsl_render::MaterialRequest
+impl core::marker::Send for wxsl_render::MaterialRequest
+impl core::marker::Sync for wxsl_render::MaterialRequest
+impl core::marker::Unpin for wxsl_render::MaterialRequest
+impl core::marker::UnsafeUnpin for wxsl_render::MaterialRequest
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::MaterialRequest
+impl core::panic::unwind_safe::UnwindSafe for wxsl_render::MaterialRequest
 pub struct wxsl_render::Mesh
 impl wxsl_render::mesh::Mesh
 pub fn wxsl_render::mesh::Mesh::attribute_names(&self) -> impl core::iter::traits::iterator::Iterator<Item = &str>
 pub fn wxsl_render::mesh::Mesh::attribute_type(&self, &str) -> core::option::Option<wxsl_core::node::ValueType>
 pub fn wxsl_render::mesh::Mesh::bind(&self, &mut wgpu::api::render_pass::RenderPass<'_>)
 pub fn wxsl_render::mesh::Mesh::bind_attributes(&self, &mut wgpu::api::render_pass::RenderPass<'_>, &[wxsl_core::resources::VertexAttributeBinding])
-pub fn wxsl_render::mesh::Mesh::check_attributes(&self, &str, &[wxsl_core::resources::VertexAttributeBinding]) -> core::result::Result<(), wxsl_render::error::RenderError>
+pub fn wxsl_render::mesh::Mesh::check_attributes(&self, &str, &[wxsl_core::resources::VertexAttributeBinding]) -> core::result::Result<(), wxsl_render::RenderError>
 pub fn wxsl_render::mesh::Mesh::cube(&wgpu::api::device::Device, f32) -> Self
 pub fn wxsl_render::mesh::Mesh::draw(&self, &mut wgpu::api::render_pass::RenderPass<'_>)
 pub fn wxsl_render::mesh::Mesh::draw_instances(&self, &mut wgpu::api::render_pass::RenderPass<'_>, core::ops::range::Range<u32>)
@@ -3540,7 +3118,7 @@ pub fn wxsl_render::mesh::Mesh::index_count(&self) -> u32
 pub fn wxsl_render::mesh::Mesh::label(&self) -> &str
 pub fn wxsl_render::mesh::Mesh::new(&wgpu::api::device::Device, &str, &[wxsl_render::mesh::Vertex], &[u32]) -> Self
 pub fn wxsl_render::mesh::Mesh::plane(&wgpu::api::device::Device, f32) -> Self
-pub fn wxsl_render::mesh::Mesh::set_attribute(&mut self, &wgpu::api::device::Device, &str, &wxsl_render::mesh::AttributeValues) -> core::result::Result<(), wxsl_render::error::RenderError>
+pub fn wxsl_render::mesh::Mesh::set_attribute(&mut self, &wgpu::api::device::Device, &str, &wxsl_render::mesh::AttributeValues) -> core::result::Result<(), wxsl_render::RenderError>
 pub fn wxsl_render::mesh::Mesh::sphere(&wgpu::api::device::Device, f32) -> Self
 pub fn wxsl_render::mesh::Mesh::torus(&wgpu::api::device::Device, f32, f32) -> Self
 pub fn wxsl_render::mesh::Mesh::upload(&wgpu::api::device::Device, &str, &wxsl_render::mesh::MeshData) -> Self
@@ -3556,6 +3134,7 @@ pub wxsl_render::MeshData::attributes: alloc::collections::btree::map::BTreeMap<
 pub wxsl_render::MeshData::indices: alloc::vec::Vec<u32>
 pub wxsl_render::MeshData::vertices: alloc::vec::Vec<wxsl_render::mesh::Vertex>
 impl wxsl_render::mesh::MeshData
+pub fn wxsl_render::mesh::MeshData::decimated(&self, f32) -> Self
 pub fn wxsl_render::mesh::MeshData::extend(&mut self, &wxsl_render::mesh::MeshData)
 pub fn wxsl_render::mesh::MeshData::from_kind(wxsl_render::mesh::MeshKind) -> Self
 pub fn wxsl_render::mesh::MeshData::new(alloc::vec::Vec<wxsl_render::mesh::Vertex>, alloc::vec::Vec<u32>) -> Self
@@ -3601,7 +3180,7 @@ pub fn wxsl_render::graph::RenderGraph::new(wgpu_types::texture::format::Texture
 pub fn wxsl_render::graph::RenderGraph::with_gbuffer_layout(self, alloc::vec::Vec<wxsl_core::abi::GBufferTarget>) -> Self
 impl wxsl_render::graph::RenderGraph
 pub fn wxsl_render::graph::RenderGraph::pass_binding_kinds(&self, &wxsl_frame::pass::PassDesc, core::option::Option<u32>) -> alloc::vec::Vec<wxsl_render::graph::PassBinding>
-pub fn wxsl_render::graph::RenderGraph::record<'s, F>(&self, &wgpu::api::device::Device, &mut wgpu::api::command_encoder::CommandEncoder, &wxsl_frame::graph::Schedule, &mut wxsl_render::graph::ResourcePool, &[(wxsl_frame::pass::ResourceId, &wgpu::api::texture_view::TextureView)], &dyn core::ops::function::Fn(usize) -> bool, &dyn core::ops::function::Fn(usize) -> bool, &(dyn core::ops::function::Fn(&wxsl_frame::pass::PassDesc) -> core::option::Option<(&'s wgpu::api::buffer::Buffer, u32)> + 's), core::option::Option<(&wgpu::api::query_set::QuerySet, usize)>, core::option::Option<&mut wxsl_render::probe::TexelProbe>, F) -> core::result::Result<(), wxsl_render::error::RenderError> where F: core::ops::function::FnMut(&wxsl_render::graph::RecordedPass<'_>, wxsl_render::graph::PassEncoder<'_, '_>) -> core::result::Result<(), wxsl_render::error::RenderError>
+pub fn wxsl_render::graph::RenderGraph::record<'s, F>(&self, &wgpu::api::device::Device, &mut wgpu::api::command_encoder::CommandEncoder, &wxsl_frame::graph::Schedule, &mut wxsl_render::graph::ResourcePool, &[(wxsl_frame::pass::ResourceId, &wgpu::api::texture_view::TextureView)], &dyn core::ops::function::Fn(usize) -> bool, &dyn core::ops::function::Fn(usize) -> bool, &(dyn core::ops::function::Fn(&wxsl_frame::pass::PassDesc) -> core::option::Option<(&'s wgpu::api::buffer::Buffer, u32)> + 's), core::option::Option<(&wgpu::api::query_set::QuerySet, usize)>, core::option::Option<&mut wxsl_render::probe::TexelProbe>, F) -> core::result::Result<(), wxsl_render::RenderError> where F: core::ops::function::FnMut(&wxsl_render::graph::RecordedPass<'_>, wxsl_render::graph::PassEncoder<'_, '_>) -> core::result::Result<(), wxsl_render::RenderError>
 impl core::clone::Clone for wxsl_render::graph::RenderGraph
 pub fn wxsl_render::graph::RenderGraph::clone(&self) -> Self
 impl core::convert::From<wxsl_frame::graph::FrameGraph> for wxsl_render::graph::RenderGraph
@@ -3622,159 +3201,178 @@ impl core::marker::Unpin for wxsl_render::graph::RenderGraph
 impl core::marker::UnsafeUnpin for wxsl_render::graph::RenderGraph
 impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::graph::RenderGraph
 impl core::panic::unwind_safe::UnwindSafe for wxsl_render::graph::RenderGraph
-pub struct wxsl_render::RenderRequest<'a>
-pub wxsl_render::RenderRequest::draws: &'a wxsl_render::draw::DrawList<'a>
+#[non_exhaustive] pub struct wxsl_render::RenderRequest<'a>
+pub wxsl_render::RenderRequest::draws: &'a wxsl_render::DrawList<'a>
 pub wxsl_render::RenderRequest::environment: &'a wxsl_frame::environment::Environment
 pub wxsl_render::RenderRequest::view: &'a wgpu::api::texture_view::TextureView
-impl<'a> core::marker::Freeze for wxsl_render::renderer::RenderRequest<'a>
-impl<'a> core::marker::Send for wxsl_render::renderer::RenderRequest<'a>
-impl<'a> core::marker::Sync for wxsl_render::renderer::RenderRequest<'a>
-impl<'a> core::marker::Unpin for wxsl_render::renderer::RenderRequest<'a>
-impl<'a> core::marker::UnsafeUnpin for wxsl_render::renderer::RenderRequest<'a>
-impl<'a> !core::panic::unwind_safe::RefUnwindSafe for wxsl_render::renderer::RenderRequest<'a>
-impl<'a> !core::panic::unwind_safe::UnwindSafe for wxsl_render::renderer::RenderRequest<'a>
+impl<'a> wxsl_render::RenderRequest<'a>
+pub fn wxsl_render::RenderRequest<'a>::new(&'a wgpu::api::texture_view::TextureView, &'a wxsl_frame::environment::Environment, &'a wxsl_render::DrawList<'a>) -> Self
+impl<'a> core::marker::Freeze for wxsl_render::RenderRequest<'a>
+impl<'a> core::marker::Send for wxsl_render::RenderRequest<'a>
+impl<'a> core::marker::Sync for wxsl_render::RenderRequest<'a>
+impl<'a> core::marker::Unpin for wxsl_render::RenderRequest<'a>
+impl<'a> core::marker::UnsafeUnpin for wxsl_render::RenderRequest<'a>
+impl<'a> !core::panic::unwind_safe::RefUnwindSafe for wxsl_render::RenderRequest<'a>
+impl<'a> !core::panic::unwind_safe::UnwindSafe for wxsl_render::RenderRequest<'a>
 pub struct wxsl_render::Renderer
-impl wxsl_render::renderer::Renderer
-pub fn wxsl_render::renderer::Renderer::add_effect(&mut self, wxsl_frame::effect::Effect)
-pub fn wxsl_render::renderer::Renderer::cache_stats(&self) -> wxsl_render::variants::CacheStats
-pub fn wxsl_render::renderer::Renderer::check_library(&self, &wxsl_render::library::ShaderLibrary, &[&wxsl_render::material::Material]) -> alloc::vec::Vec<alloc::string::String>
-pub fn wxsl_render::renderer::Renderer::display_stage(&self) -> wxsl_core::abi::MaterialStage
-pub fn wxsl_render::renderer::Renderer::effects(&self) -> &wxsl_frame::effect::EffectRegistry
-pub fn wxsl_render::renderer::Renderer::features(&self) -> alloc::vec::Vec<&'static str>
-pub fn wxsl_render::renderer::Renderer::frame_bindings(&self) -> &wxsl_render::environment::FrameBindings
-pub fn wxsl_render::renderer::Renderer::frame_time(&self) -> core::option::Option<f32>
-pub fn wxsl_render::renderer::Renderer::import_resource(&mut self, impl core::convert::Into<alloc::string::String>, wgpu::api::texture_view::TextureView)
-pub fn wxsl_render::renderer::Renderer::invalidate_bakes(&mut self)
-pub fn wxsl_render::renderer::Renderer::invalidate_static_shadows(&mut self)
-pub fn wxsl_render::renderer::Renderer::library(&self) -> &wxsl_render::library::ShaderLibrary
-pub fn wxsl_render::renderer::Renderer::lighting(&self) -> &wxsl_core::lighting::LightingSet
-pub fn wxsl_render::renderer::Renderer::mark_pass(&mut self, &str)
-pub fn wxsl_render::renderer::Renderer::material_bindings(&mut self, &wgpu::api::device::Device, &wxsl_render::material::Material) -> wxsl_render::bindings::MaterialBindings
-pub fn wxsl_render::renderer::Renderer::material_wgsl(&mut self, &wgpu::api::device::Device, &wxsl_render::material::Material) -> core::result::Result<alloc::string::String, wxsl_render::error::RenderError>
-pub fn wxsl_render::renderer::Renderer::material_wgsl_for(&mut self, &wgpu::api::device::Device, &wxsl_render::material::Material, wxsl_core::abi::MaterialStage) -> core::result::Result<alloc::string::String, wxsl_render::error::RenderError>
-pub fn wxsl_render::renderer::Renderer::new(&wgpu::api::device::Device, wxsl_render::library::ShaderLibrary, wxsl_render::pipeline::TargetConfig) -> core::result::Result<Self, wxsl_render::error::RenderError>
-pub fn wxsl_render::renderer::Renderer::pass_call_count(&self, &str) -> core::option::Option<u32>
-pub fn wxsl_render::renderer::Renderer::pass_draw_count(&self, &str) -> core::option::Option<u32>
-pub fn wxsl_render::renderer::Renderer::pass_param(&self, &str, &str) -> core::option::Option<wxsl_core::node::Value>
-pub fn wxsl_render::renderer::Renderer::pass_parameter_layout(&self, &str) -> core::option::Option<&wxsl_core::resources::BufferLayout>
-pub fn wxsl_render::renderer::Renderer::pass_run_count(&self, &str) -> core::option::Option<u32>
-pub fn wxsl_render::renderer::Renderer::pass_time(&self, &str) -> core::option::Option<f32>
-pub fn wxsl_render::renderer::Renderer::pass_triangle_count(&self, &str) -> core::option::Option<u64>
-pub fn wxsl_render::renderer::Renderer::pipeline(&self) -> core::option::Option<wxsl_frame::pipeline::StockPipeline>
-pub fn wxsl_render::renderer::Renderer::pipeline_config(&self) -> &wxsl_frame::pipeline::PipelineConfig
-pub fn wxsl_render::renderer::Renderer::pipeline_count(&self) -> usize
-pub fn wxsl_render::renderer::Renderer::poll_swap(&mut self, &wgpu::api::device::Device) -> core::result::Result<(), wxsl_render::error::RenderError>
-pub fn wxsl_render::renderer::Renderer::prepare(&mut self, &wgpu::api::device::Device, &wxsl_render::material::Material) -> core::result::Result<(), wxsl_render::error::RenderError>
-pub fn wxsl_render::renderer::Renderer::probe(&mut self, [f32; 2])
-pub fn wxsl_render::renderer::Renderer::profile(&self) -> wxsl_frame::profile::Profile
-pub fn wxsl_render::renderer::Renderer::remove_import(&mut self, &str)
-pub fn wxsl_render::renderer::Renderer::render(&mut self, &wgpu::api::device::Device, &wgpu::api::queue::Queue, &wxsl_render::renderer::RenderRequest<'_>) -> core::result::Result<(), wxsl_render::error::RenderError>
-pub fn wxsl_render::renderer::Renderer::render_graph(&self) -> &wxsl_render::graph::RenderGraph
-pub fn wxsl_render::renderer::Renderer::request_graph(&mut self, impl core::convert::Into<wxsl_render::graph::RenderGraph>, &[&wxsl_render::material::Material]) -> core::result::Result<(), wxsl_render::error::RenderError>
-pub fn wxsl_render::renderer::Renderer::request_pipeline(&mut self, wxsl_frame::pipeline::StockPipeline, &[&wxsl_render::material::Material]) -> core::result::Result<(), wxsl_render::error::RenderError>
-pub fn wxsl_render::renderer::Renderer::reset_runs(&mut self)
-pub fn wxsl_render::renderer::Renderer::resize(&mut self, &wgpu::api::device::Device, u32, u32)
-pub fn wxsl_render::renderer::Renderer::set_brdf_lut(&mut self, wxsl_frame::effect::ibl::BrdfLut)
-pub fn wxsl_render::renderer::Renderer::set_environment_scale(&mut self, f32)
-pub fn wxsl_render::renderer::Renderer::set_features(&mut self, &[&str]) -> core::result::Result<(), wxsl_render::error::RenderError>
-pub fn wxsl_render::renderer::Renderer::set_graph(&mut self, impl core::convert::Into<wxsl_render::graph::RenderGraph>) -> core::result::Result<(), wxsl_render::error::RenderError>
-pub fn wxsl_render::renderer::Renderer::set_library(&mut self, wxsl_render::library::ShaderLibrary) -> core::result::Result<(), wxsl_render::error::RenderError>
-pub fn wxsl_render::renderer::Renderer::set_light_cookies(&mut self, &wgpu::api::device::Device, core::option::Option<&wgpu::api::texture_view::TextureView>)
-pub fn wxsl_render::renderer::Renderer::set_lighting(&mut self, wxsl_core::lighting::LightingSet) -> core::result::Result<(), wxsl_render::error::RenderError>
-pub fn wxsl_render::renderer::Renderer::set_pass_param(&mut self, &str, &str, wxsl_core::node::Value) -> core::result::Result<(), wxsl_render::error::RenderError>
-pub fn wxsl_render::renderer::Renderer::set_pass_timing(&mut self, &wgpu::api::device::Device, &wgpu::api::queue::Queue, bool) -> bool
-pub fn wxsl_render::renderer::Renderer::set_pipeline(&mut self, wxsl_frame::pipeline::StockPipeline)
-pub fn wxsl_render::renderer::Renderer::set_wireframe(&mut self, bool) -> bool
-pub fn wxsl_render::renderer::Renderer::shadow_atlas_size(&self) -> core::option::Option<u32>
-pub fn wxsl_render::renderer::Renderer::stages(&self) -> alloc::vec::Vec<wxsl_core::abi::MaterialStage>
-pub fn wxsl_render::renderer::Renderer::supports_wireframe(&self) -> bool
-pub fn wxsl_render::renderer::Renderer::swap_progress(&self) -> core::option::Option<wxsl_render::swap::SwapProgress>
-pub fn wxsl_render::renderer::Renderer::take_probed(&mut self) -> core::option::Option<alloc::vec::Vec<wxsl_render::probe::ProbedTexel>>
-pub fn wxsl_render::renderer::Renderer::target(&self) -> wxsl_render::pipeline::TargetConfig
-pub fn wxsl_render::renderer::Renderer::user_layout(&mut self, &wgpu::api::device::Device, &wxsl_render::material::Material) -> core::option::Option<&wgpu::api::bind_group_layout::BindGroupLayout>
-pub fn wxsl_render::renderer::Renderer::variant_count(&self) -> usize
-pub fn wxsl_render::renderer::Renderer::wireframe(&self) -> bool
-impl core::marker::Freeze for wxsl_render::renderer::Renderer
-impl core::marker::Send for wxsl_render::renderer::Renderer
-impl !core::marker::Sync for wxsl_render::renderer::Renderer
-impl core::marker::Unpin for wxsl_render::renderer::Renderer
-impl core::marker::UnsafeUnpin for wxsl_render::renderer::Renderer
-impl !core::panic::unwind_safe::RefUnwindSafe for wxsl_render::renderer::Renderer
-impl !core::panic::unwind_safe::UnwindSafe for wxsl_render::renderer::Renderer
+impl wxsl_render::Renderer
+pub fn wxsl_render::Renderer::add_effect(&mut self, wxsl_frame::effect::Effect)
+pub fn wxsl_render::Renderer::check_library(&self, &wxsl_render::ShaderLibrary, &[&wxsl_render::material::Material]) -> alloc::vec::Vec<alloc::string::String>
+pub fn wxsl_render::Renderer::compile_stats(&self) -> wxsl_render::CompileStats
+pub fn wxsl_render::Renderer::device(&self) -> &wgpu::api::device::Device
+pub fn wxsl_render::Renderer::display_stage(&self) -> wxsl_core::abi::MaterialStage
+pub fn wxsl_render::Renderer::drop_pipelines(&mut self)
+pub fn wxsl_render::Renderer::effects(&self) -> &wxsl_frame::effect::EffectRegistry
+pub fn wxsl_render::Renderer::features(&self) -> alloc::vec::Vec<&'static str>
+pub fn wxsl_render::Renderer::frame_bindings(&self) -> &wxsl_render::environment::FrameBindings
+pub fn wxsl_render::Renderer::frame_time(&self) -> core::option::Option<f32>
+pub fn wxsl_render::Renderer::import_resource(&mut self, impl core::convert::Into<alloc::string::String>, wgpu::api::texture_view::TextureView)
+pub fn wxsl_render::Renderer::invalidate_bakes(&mut self)
+pub fn wxsl_render::Renderer::invalidate_static_shadows(&mut self)
+pub fn wxsl_render::Renderer::is_ready(&self) -> bool
+pub fn wxsl_render::Renderer::library(&self) -> &wxsl_render::ShaderLibrary
+pub fn wxsl_render::Renderer::light_class(&self) -> wxsl_frame::environment::LightClass
+pub fn wxsl_render::Renderer::lighting(&self) -> &wxsl_core::lighting::LightingSet
+pub fn wxsl_render::Renderer::mark_pass(&mut self, &str)
+pub fn wxsl_render::Renderer::material_bindings(&mut self, &wxsl_render::material::Material) -> wxsl_render::MaterialBindings
+pub fn wxsl_render::Renderer::material_wgsl(&mut self, &wxsl_render::material::Material) -> core::result::Result<alloc::string::String, wxsl_render::RenderError>
+pub fn wxsl_render::Renderer::material_wgsl_for(&mut self, &wxsl_render::material::Material, wxsl_core::abi::MaterialStage) -> core::result::Result<alloc::string::String, wxsl_render::RenderError>
+pub fn wxsl_render::Renderer::new(&wgpu::api::device::Device, &wgpu::api::queue::Queue, wxsl_render::ShaderLibrary, wxsl_render::TargetConfig) -> core::result::Result<Self, wxsl_render::RenderError>
+pub fn wxsl_render::Renderer::pass_call_count(&self, &str) -> core::option::Option<u32>
+pub fn wxsl_render::Renderer::pass_draw_count(&self, &str) -> core::option::Option<u32>
+pub fn wxsl_render::Renderer::pass_param(&self, &str, &str) -> core::option::Option<wxsl_core::node::Value>
+pub fn wxsl_render::Renderer::pass_parameter_layout(&self, &str) -> core::option::Option<&wxsl_core::resources::BufferLayout>
+pub fn wxsl_render::Renderer::pass_run_count(&self, &str) -> core::option::Option<u32>
+pub fn wxsl_render::Renderer::pass_time(&self, &str) -> core::option::Option<f32>
+pub fn wxsl_render::Renderer::pass_triangle_count(&self, &str) -> core::option::Option<u64>
+pub fn wxsl_render::Renderer::pipeline(&self) -> core::option::Option<wxsl_frame::pipeline::StockPipeline>
+pub fn wxsl_render::Renderer::pipeline_config(&self) -> &wxsl_frame::pipeline::PipelineConfig
+pub fn wxsl_render::Renderer::pipeline_count(&self) -> usize
+pub fn wxsl_render::Renderer::poll(&mut self) -> core::result::Result<(), wxsl_render::RenderError>
+pub fn wxsl_render::Renderer::prepare(&mut self, &[&wxsl_render::material::Material]) -> core::result::Result<(), wxsl_render::RenderError>
+pub fn wxsl_render::Renderer::prepare_frame(&mut self, &wxsl_frame::environment::Environment, &wxsl_render::DrawList<'_>) -> core::result::Result<(), wxsl_render::RenderError>
+pub fn wxsl_render::Renderer::probe(&mut self, [f32; 2])
+pub fn wxsl_render::Renderer::profile(&self) -> wxsl_frame::profile::Profile
+pub fn wxsl_render::Renderer::progress(&self) -> core::option::Option<wxsl_render::CompileProgress>
+pub fn wxsl_render::Renderer::queue(&self) -> &wgpu::api::queue::Queue
+pub fn wxsl_render::Renderer::remove_import(&mut self, &str)
+pub fn wxsl_render::Renderer::render(&mut self, &wxsl_render::RenderRequest<'_>) -> core::result::Result<(), wxsl_render::RenderError>
+pub fn wxsl_render::Renderer::render_graph(&self) -> &wxsl_render::graph::RenderGraph
+pub fn wxsl_render::Renderer::request_graph(&mut self, impl core::convert::Into<wxsl_render::graph::RenderGraph>, &[&wxsl_render::material::Material]) -> core::result::Result<(), wxsl_render::RenderError>
+pub fn wxsl_render::Renderer::request_pipeline(&mut self, wxsl_frame::pipeline::StockPipeline, &[&wxsl_render::material::Material]) -> core::result::Result<(), wxsl_render::RenderError>
+pub fn wxsl_render::Renderer::reset_runs(&mut self)
+pub fn wxsl_render::Renderer::resize(&mut self, u32, u32)
+pub fn wxsl_render::Renderer::set_brdf_lut(&mut self, wxsl_frame::effect::ibl::BrdfLut)
+pub fn wxsl_render::Renderer::set_compile_mode(&mut self, wxsl_render::CompileMode)
+pub fn wxsl_render::Renderer::set_environment_scale(&mut self, f32)
+pub fn wxsl_render::Renderer::set_features(&mut self, &[&str]) -> core::result::Result<(), wxsl_render::RenderError>
+pub fn wxsl_render::Renderer::set_graph(&mut self, impl core::convert::Into<wxsl_render::graph::RenderGraph>) -> core::result::Result<(), wxsl_render::RenderError>
+pub fn wxsl_render::Renderer::set_library(&mut self, wxsl_render::ShaderLibrary) -> core::result::Result<(), wxsl_render::RenderError>
+pub fn wxsl_render::Renderer::set_light_class(&mut self, wxsl_frame::environment::LightClass)
+pub fn wxsl_render::Renderer::set_light_cookies(&mut self, core::option::Option<&wgpu::api::texture_view::TextureView>)
+pub fn wxsl_render::Renderer::set_lighting(&mut self, wxsl_core::lighting::LightingSet) -> core::result::Result<(), wxsl_render::RenderError>
+pub fn wxsl_render::Renderer::set_pass_param(&mut self, &str, &str, wxsl_core::node::Value) -> core::result::Result<(), wxsl_render::RenderError>
+pub fn wxsl_render::Renderer::set_pass_timing(&mut self, bool) -> bool
+pub fn wxsl_render::Renderer::set_pipeline(&mut self, wxsl_frame::pipeline::StockPipeline)
+pub fn wxsl_render::Renderer::set_surface_style(&mut self, &str) -> core::result::Result<(), wxsl_render::RenderError>
+pub fn wxsl_render::Renderer::set_wireframe(&mut self, bool) -> bool
+pub fn wxsl_render::Renderer::shadow_atlas_size(&self) -> core::option::Option<u32>
+pub fn wxsl_render::Renderer::stages(&self) -> alloc::vec::Vec<wxsl_core::abi::MaterialStage>
+pub fn wxsl_render::Renderer::supports_wireframe(&self) -> bool
+pub fn wxsl_render::Renderer::surface_style(&self) -> &'static str
+pub fn wxsl_render::Renderer::take_probed(&mut self) -> core::option::Option<alloc::vec::Vec<wxsl_render::probe::ProbedTexel>>
+pub fn wxsl_render::Renderer::target(&self) -> wxsl_render::TargetConfig
+pub fn wxsl_render::Renderer::user_layout(&mut self, &wxsl_render::material::Material) -> core::option::Option<&wgpu::api::bind_group_layout::BindGroupLayout>
+pub fn wxsl_render::Renderer::variant_count(&self) -> usize
+pub fn wxsl_render::Renderer::wait_ready(&mut self) -> core::result::Result<(), wxsl_render::RenderError>
+pub fn wxsl_render::Renderer::wireframe(&self) -> bool
+impl !core::marker::Freeze for wxsl_render::Renderer
+impl core::marker::Send for wxsl_render::Renderer
+impl !core::marker::Sync for wxsl_render::Renderer
+impl core::marker::Unpin for wxsl_render::Renderer
+impl core::marker::UnsafeUnpin for wxsl_render::Renderer
+impl !core::panic::unwind_safe::RefUnwindSafe for wxsl_render::Renderer
+impl !core::panic::unwind_safe::UnwindSafe for wxsl_render::Renderer
+pub struct wxsl_render::SceneResources
+impl wxsl_render::scene::SceneResources
+pub fn wxsl_render::scene::SceneResources::bindings_mut(&mut self, usize) -> core::option::Option<&mut wxsl_render::MaterialBindings>
+pub fn wxsl_render::scene::SceneResources::create_bindings(&mut self, &wgpu::api::device::Device, &wgpu::api::queue::Queue, &mut wxsl_render::Renderer) -> core::result::Result<(), wxsl_render::scene::LoadError>
+pub fn wxsl_render::scene::SceneResources::draw_instance(&self, usize) -> core::option::Option<usize>
+pub fn wxsl_render::scene::SceneResources::draw_list(&self) -> wxsl_render::DrawList<'_>
+pub fn wxsl_render::scene::SceneResources::instance_attributes_mut(&mut self, usize) -> core::option::Option<&mut wxsl_render::InstanceAttributes>
+pub fn wxsl_render::scene::SceneResources::instance_count(&self) -> usize
+pub fn wxsl_render::scene::SceneResources::load(&wgpu::api::device::Device, &wxsl_core::scene::Scene, &wxsl_core::node::NodeRegistry, core::option::Option<&std::path::Path>) -> core::result::Result<Self, wxsl_render::scene::LoadError>
+pub fn wxsl_render::scene::SceneResources::load_imported(&wgpu::api::device::Device, &wxsl_gltf::ImportedScene, &wxsl_core::node::NodeRegistry, &wxsl_core::lighting::LightingSet, &[wxsl_core::lighting::ChannelRequest]) -> core::result::Result<Self, wxsl_render::scene::LoadError>
+pub fn wxsl_render::scene::SceneResources::load_resolved(&wgpu::api::device::Device, &wxsl_core::scene::Scene, &wxsl_core::node::NodeRegistry, core::option::Option<&std::path::Path>, &wxsl_core::lighting::LightingSet, &[wxsl_core::lighting::ChannelRequest], &[wxsl_render::mesh::MeshData]) -> core::result::Result<Self, wxsl_render::scene::LoadError>
+pub fn wxsl_render::scene::SceneResources::load_with_lighting(&wgpu::api::device::Device, &wxsl_core::scene::Scene, &wxsl_core::node::NodeRegistry, core::option::Option<&std::path::Path>, &wxsl_core::lighting::LightingSet) -> core::result::Result<Self, wxsl_render::scene::LoadError>
+pub fn wxsl_render::scene::SceneResources::load_with_plan(&wgpu::api::device::Device, &wxsl_core::scene::Scene, &wxsl_core::node::NodeRegistry, core::option::Option<&std::path::Path>, &wxsl_core::lighting::LightingSet, &[wxsl_core::lighting::ChannelRequest]) -> core::result::Result<Self, wxsl_render::scene::LoadError>
+pub fn wxsl_render::scene::SceneResources::materials(&self) -> &[wxsl_render::material::Material]
+pub fn wxsl_render::scene::SceneResources::meshes(&self) -> &[wxsl_render::mesh::Mesh]
+pub fn wxsl_render::scene::SceneResources::set_images(&mut self, alloc::vec::Vec<wxsl_render::scene::SceneImage>)
+pub fn wxsl_render::scene::SceneResources::set_instances(&mut self, &wxsl_core::scene::Scene) -> core::result::Result<(), wxsl_render::scene::LoadError>
+pub fn wxsl_render::scene::SceneResources::set_material(&mut self, &mut wxsl_render::Renderer, usize, &wxsl_core::scene::MaterialEntry, &wxsl_core::node::NodeRegistry, &wxsl_core::lighting::LightingSet, &[wxsl_core::lighting::ChannelRequest]) -> core::result::Result<(), wxsl_render::scene::LoadError>
+pub fn wxsl_render::scene::SceneResources::upload(&mut self, &wgpu::api::device::Device, &wgpu::api::queue::Queue) -> core::result::Result<(), wxsl_render::scene::LoadError>
+impl core::marker::Freeze for wxsl_render::scene::SceneResources
+impl core::marker::Send for wxsl_render::scene::SceneResources
+impl core::marker::Sync for wxsl_render::scene::SceneResources
+impl core::marker::Unpin for wxsl_render::scene::SceneResources
+impl core::marker::UnsafeUnpin for wxsl_render::scene::SceneResources
+impl !core::panic::unwind_safe::RefUnwindSafe for wxsl_render::scene::SceneResources
+impl !core::panic::unwind_safe::UnwindSafe for wxsl_render::scene::SceneResources
 pub struct wxsl_render::ShaderLibrary
-impl wxsl_render::library::ShaderLibrary
-pub fn wxsl_render::library::ShaderLibrary::check_abi(&self) -> core::result::Result<(), wxsl_render::error::RenderError>
-pub fn wxsl_render::library::ShaderLibrary::contains(&self, &str) -> bool
-pub fn wxsl_render::library::ShaderLibrary::get(&self, &str) -> core::option::Option<&str>
-pub fn wxsl_render::library::ShaderLibrary::insert(&mut self, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::borrow::Cow<'static, str>>) -> core::option::Option<alloc::borrow::Cow<'static, str>>
-pub fn wxsl_render::library::ShaderLibrary::insert_all<P, S>(&mut self, impl core::iter::traits::collect::IntoIterator<Item = (P, S)>) where P: core::convert::Into<alloc::string::String>, S: core::convert::Into<alloc::borrow::Cow<'static, str>>
-pub fn wxsl_render::library::ShaderLibrary::is_empty(&self) -> bool
-pub fn wxsl_render::library::ShaderLibrary::iter(&self) -> impl core::iter::traits::iterator::Iterator<Item = (&str, &str)>
-pub fn wxsl_render::library::ShaderLibrary::len(&self) -> usize
-pub fn wxsl_render::library::ShaderLibrary::new() -> Self
-impl core::clone::Clone for wxsl_render::library::ShaderLibrary
-pub fn wxsl_render::library::ShaderLibrary::clone(&self) -> Self
-impl core::default::Default for wxsl_render::library::ShaderLibrary
-pub fn wxsl_render::library::ShaderLibrary::default() -> Self
-impl core::fmt::Debug for wxsl_render::library::ShaderLibrary
-pub fn wxsl_render::library::ShaderLibrary::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Freeze for wxsl_render::library::ShaderLibrary
-impl core::marker::Send for wxsl_render::library::ShaderLibrary
-impl core::marker::Sync for wxsl_render::library::ShaderLibrary
-impl core::marker::Unpin for wxsl_render::library::ShaderLibrary
-impl core::marker::UnsafeUnpin for wxsl_render::library::ShaderLibrary
-impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::library::ShaderLibrary
-impl core::panic::unwind_safe::UnwindSafe for wxsl_render::library::ShaderLibrary
-pub struct wxsl_render::SwapProgress
-pub wxsl_render::SwapProgress::done: usize
-pub wxsl_render::SwapProgress::total: usize
-impl wxsl_render::swap::SwapProgress
-pub fn wxsl_render::swap::SwapProgress::fraction(&self) -> f32
-pub fn wxsl_render::swap::SwapProgress::is_complete(&self) -> bool
-impl core::clone::Clone for wxsl_render::swap::SwapProgress
-pub fn wxsl_render::swap::SwapProgress::clone(&self) -> Self
-impl core::cmp::Eq for wxsl_render::swap::SwapProgress
-impl core::cmp::PartialEq for wxsl_render::swap::SwapProgress
-pub fn wxsl_render::swap::SwapProgress::eq(&self, &Self) -> bool
-impl core::fmt::Debug for wxsl_render::swap::SwapProgress
-pub fn wxsl_render::swap::SwapProgress::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::fmt::Display for wxsl_render::swap::SwapProgress
-pub fn wxsl_render::swap::SwapProgress::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for wxsl_render::swap::SwapProgress
-impl core::marker::StructuralPartialEq for wxsl_render::swap::SwapProgress
-impl core::marker::Freeze for wxsl_render::swap::SwapProgress
-impl core::marker::Send for wxsl_render::swap::SwapProgress
-impl core::marker::Sync for wxsl_render::swap::SwapProgress
-impl core::marker::Unpin for wxsl_render::swap::SwapProgress
-impl core::marker::UnsafeUnpin for wxsl_render::swap::SwapProgress
-impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::swap::SwapProgress
-impl core::panic::unwind_safe::UnwindSafe for wxsl_render::swap::SwapProgress
+impl wxsl_render::ShaderLibrary
+pub fn wxsl_render::ShaderLibrary::check_abi(&self) -> core::result::Result<(), wxsl_render::RenderError>
+pub fn wxsl_render::ShaderLibrary::compiled(&self) -> wxsl_render::CompiledShaders
+pub fn wxsl_render::ShaderLibrary::contains(&self, &str) -> bool
+pub fn wxsl_render::ShaderLibrary::get(&self, &str) -> core::option::Option<&str>
+pub fn wxsl_render::ShaderLibrary::insert(&mut self, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::borrow::Cow<'static, str>>) -> core::option::Option<alloc::borrow::Cow<'static, str>>
+pub fn wxsl_render::ShaderLibrary::insert_all<P, S>(&mut self, impl core::iter::traits::collect::IntoIterator<Item = (P, S)>) where P: core::convert::Into<alloc::string::String>, S: core::convert::Into<alloc::borrow::Cow<'static, str>>
+pub fn wxsl_render::ShaderLibrary::is_empty(&self) -> bool
+pub fn wxsl_render::ShaderLibrary::iter(&self) -> impl core::iter::traits::iterator::Iterator<Item = (&str, &str)>
+pub fn wxsl_render::ShaderLibrary::len(&self) -> usize
+pub fn wxsl_render::ShaderLibrary::new() -> Self
+pub fn wxsl_render::ShaderLibrary::parse_count(&self) -> u64
+pub fn wxsl_render::ShaderLibrary::record_compiled(&self)
+pub fn wxsl_render::ShaderLibrary::use_compiled(&mut self, wxsl_render::CompiledShaders)
+impl core::clone::Clone for wxsl_render::ShaderLibrary
+pub fn wxsl_render::ShaderLibrary::clone(&self) -> Self
+impl core::default::Default for wxsl_render::ShaderLibrary
+pub fn wxsl_render::ShaderLibrary::default() -> Self
+impl core::fmt::Debug for wxsl_render::ShaderLibrary
+pub fn wxsl_render::ShaderLibrary::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl !core::marker::Freeze for wxsl_render::ShaderLibrary
+impl core::marker::Send for wxsl_render::ShaderLibrary
+impl core::marker::Sync for wxsl_render::ShaderLibrary
+impl core::marker::Unpin for wxsl_render::ShaderLibrary
+impl core::marker::UnsafeUnpin for wxsl_render::ShaderLibrary
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::ShaderLibrary
+impl core::panic::unwind_safe::UnwindSafe for wxsl_render::ShaderLibrary
 pub struct wxsl_render::TargetConfig
 pub wxsl_render::TargetConfig::clear_color: wgpu_types::Color
 pub wxsl_render::TargetConfig::format: wgpu_types::texture::format::TextureFormat
 pub wxsl_render::TargetConfig::height: u32
 pub wxsl_render::TargetConfig::width: u32
-impl wxsl_render::pipeline::TargetConfig
-pub fn wxsl_render::pipeline::TargetConfig::new(u32, u32, wgpu_types::texture::format::TextureFormat) -> Self
-impl core::clone::Clone for wxsl_render::pipeline::TargetConfig
-pub fn wxsl_render::pipeline::TargetConfig::clone(&self) -> Self
-impl core::cmp::PartialEq for wxsl_render::pipeline::TargetConfig
-pub fn wxsl_render::pipeline::TargetConfig::eq(&self, &Self) -> bool
-impl core::convert::From<wxsl_frame::pipeline::TargetDesc> for wxsl_render::pipeline::TargetConfig
-pub fn wxsl_render::pipeline::TargetConfig::from(wxsl_frame::pipeline::TargetDesc) -> Self
-impl core::convert::From<wxsl_render::pipeline::TargetConfig> for wxsl_frame::pipeline::TargetDesc
-pub fn wxsl_frame::pipeline::TargetDesc::from(wxsl_render::pipeline::TargetConfig) -> Self
-impl core::fmt::Debug for wxsl_render::pipeline::TargetConfig
-pub fn wxsl_render::pipeline::TargetConfig::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for wxsl_render::pipeline::TargetConfig
-impl core::marker::StructuralPartialEq for wxsl_render::pipeline::TargetConfig
-impl core::marker::Freeze for wxsl_render::pipeline::TargetConfig
-impl core::marker::Send for wxsl_render::pipeline::TargetConfig
-impl core::marker::Sync for wxsl_render::pipeline::TargetConfig
-impl core::marker::Unpin for wxsl_render::pipeline::TargetConfig
-impl core::marker::UnsafeUnpin for wxsl_render::pipeline::TargetConfig
-impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::pipeline::TargetConfig
-impl core::panic::unwind_safe::UnwindSafe for wxsl_render::pipeline::TargetConfig
+impl wxsl_render::TargetConfig
+pub fn wxsl_render::TargetConfig::new(u32, u32, wgpu_types::texture::format::TextureFormat) -> Self
+impl core::clone::Clone for wxsl_render::TargetConfig
+pub fn wxsl_render::TargetConfig::clone(&self) -> Self
+impl core::cmp::PartialEq for wxsl_render::TargetConfig
+pub fn wxsl_render::TargetConfig::eq(&self, &Self) -> bool
+impl core::convert::From<wxsl_frame::pipeline::TargetDesc> for wxsl_render::TargetConfig
+pub fn wxsl_render::TargetConfig::from(wxsl_frame::pipeline::TargetDesc) -> Self
+impl core::convert::From<wxsl_render::TargetConfig> for wxsl_frame::pipeline::TargetDesc
+pub fn wxsl_frame::pipeline::TargetDesc::from(wxsl_render::TargetConfig) -> Self
+impl core::fmt::Debug for wxsl_render::TargetConfig
+pub fn wxsl_render::TargetConfig::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for wxsl_render::TargetConfig
+impl core::marker::StructuralPartialEq for wxsl_render::TargetConfig
+impl core::marker::Freeze for wxsl_render::TargetConfig
+impl core::marker::Send for wxsl_render::TargetConfig
+impl core::marker::Sync for wxsl_render::TargetConfig
+impl core::marker::Unpin for wxsl_render::TargetConfig
+impl core::marker::UnsafeUnpin for wxsl_render::TargetConfig
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::TargetConfig
+impl core::panic::unwind_safe::UnwindSafe for wxsl_render::TargetConfig
 #[repr(C)] pub struct wxsl_render::Vertex
 pub wxsl_render::Vertex::normal: [f32; 3]
 pub wxsl_render::Vertex::position: [f32; 3]
@@ -3801,6 +3399,10 @@ impl core::marker::Unpin for wxsl_render::mesh::Vertex
 impl core::marker::UnsafeUnpin for wxsl_render::mesh::Vertex
 impl core::panic::unwind_safe::RefUnwindSafe for wxsl_render::mesh::Vertex
 impl core::panic::unwind_safe::UnwindSafe for wxsl_render::mesh::Vertex
+pub fn wxsl_render::compile(&wxsl_render::ShaderLibrary, &[(&str, alloc::borrow::Cow<'_, str>)], &str, &wxsl_core::macros::MacroSet) -> core::result::Result<alloc::string::String, wxsl_render::RenderError>
 pub fn wxsl_render::compile_pipeline(&wxsl_core::graph::Graph, &wxsl_core::node::NodeRegistry, &wxsl_frame::effect::EffectRegistry, &wxsl_frame::pipeline::PipelineConfig) -> core::result::Result<wxsl_render::graph::RenderGraph, wxsl_frame::pipeline_doc::PipelineError>
 pub fn wxsl_render::device_profile(&wgpu::api::device::Device) -> wxsl_frame::profile::Profile
-pub fn wxsl_render::single_draw<'a>(wxsl_render::draw::DrawItem<'a>) -> wxsl_render::draw::DrawList<'a>
+pub fn wxsl_render::gbuffer_format(wxsl_core::abi::GBufferPrecision) -> wgpu_types::texture::format::TextureFormat
+pub fn wxsl_render::shader_module(&wgpu::api::device::Device, &str, &str) -> core::result::Result<wgpu::api::shader_module::ShaderModule, wxsl_render::RenderError>
+pub fn wxsl_render::single_draw<'a>(wxsl_render::DrawItem<'a>) -> wxsl_render::DrawList<'a>
+pub fn wxsl_render::upload_environment_image(&wgpu::api::device::Device, &wgpu::api::queue::Queue, u32, u32, &[[f32; 3]]) -> core::result::Result<wxsl_render::environment::EnvironmentImage, alloc::string::String>

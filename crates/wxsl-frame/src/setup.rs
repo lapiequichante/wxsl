@@ -346,7 +346,7 @@ fn check_material(
     // The demand half of the handshake is only visible once codegen has
     // overlaid the macros — a graph can pin a feature's macro as exactly
     // as a config can — so one stage is generated and read the way
-    // `Material::with_lighting` reads `stages[0]`.
+    // `Material::new` reads `stages[0]`.
     let generated = codegen::generate(
         &entry.graph,
         registry,

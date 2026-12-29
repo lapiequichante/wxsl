@@ -1,0 +1,1207 @@
+{
+  "version": 2,
+  "abi": 1,
+  "name": "still life",
+  "meshes": [
+    {
+      "name": "cube",
+      "source": {
+        "kind": "cube",
+        "size": 1.0
+      }
+    },
+    {
+      "name": "ball",
+      "source": {
+        "kind": "sphere",
+        "radius": 0.6
+      }
+    },
+    {
+      "name": "ring",
+      "source": {
+        "kind": "torus",
+        "radius": 0.6,
+        "tube_radius": 0.2
+      }
+    },
+    {
+      "name": "ground",
+      "source": {
+        "kind": "plane",
+        "size": 6.0
+      }
+    }
+  ],
+  "materials": [
+    {
+      "name": "marble",
+      "graph": {
+        "version": 1,
+        "abi": 1,
+        "name": "pbr cube",
+        "macros": {
+          "WXSL_FBM_OCTAVES": {
+            "int": 5
+          },
+          "wxsl_debug_normals": {
+            "flag": false
+          },
+          "wxsl_fbm_ridged": {
+            "flag": false
+          }
+        },
+        "attributes": [
+          {
+            "name": "instance_tint",
+            "ty": "vec3",
+            "frequency": "instance"
+          }
+        ],
+        "nodes": [
+          {
+            "id": 1,
+            "def": "input.object_position",
+            "label": "object-space surface point",
+            "position": [
+              0.0,
+              0.0
+            ],
+            "stage": "Vertex"
+          },
+          {
+            "id": 2,
+            "def": "math.multiply",
+            "params": {
+              "b": {
+                "vec3": [
+                  3.0,
+                  3.0,
+                  3.0
+                ]
+              }
+            },
+            "generics": {
+              "A": "vec3",
+              "B": "vec3"
+            },
+            "label": "noise scale",
+            "position": [
+              260.0,
+              0.0
+            ]
+          },
+          {
+            "id": 3,
+            "def": "generative.fbm3",
+            "params": {
+              "gain": {
+                "f32": 0.55
+              },
+              "lacunarity": {
+                "f32": 2.1
+              }
+            },
+            "label": "surface detail",
+            "position": [
+              520.0,
+              0.0
+            ],
+            "stage": "Fragment"
+          },
+          {
+            "id": 4,
+            "def": "math.remap",
+            "params": {
+              "in_max": {
+                "f32": 1.0
+              },
+              "in_min": {
+                "f32": 0.0
+              },
+              "out_max": {
+                "f32": 0.55
+              },
+              "out_min": {
+                "f32": 0.07
+              }
+            },
+            "generics": {
+              "T": "f32"
+            },
+            "label": "roughness range",
+            "position": [
+              780.0,
+              0.0
+            ]
+          },
+          {
+            "id": 5,
+            "def": "const.value",
+            "params": {
+              "value": {
+                "vec3": [
+                  0.95,
+                  0.36,
+                  0.18
+                ]
+              }
+            },
+            "generics": {
+              "T": "vec3"
+            },
+            "label": "albedo (sRGB)",
+            "position": [
+              0.0,
+              74.0
+            ]
+          },
+          {
+            "id": 6,
+            "def": "color.srgb_to_linear",
+            "label": "to linear light",
+            "position": [
+              260.0,
+              118.0
+            ]
+          },
+          {
+            "id": 7,
+            "def": "math.step",
+            "params": {
+              "edge": {
+                "f32": 0.62
+              }
+            },
+            "generics": {
+              "T": "f32"
+            },
+            "label": "metal patches",
+            "position": [
+              780.0,
+              184.0
+            ]
+          },
+          {
+            "id": 8,
+            "def": "math.multiply",
+            "params": {
+              "b": {
+                "f32": 0.9
+              }
+            },
+            "generics": {
+              "A": "f32",
+              "B": "f32"
+            },
+            "label": "metallic",
+            "position": [
+              1040.0,
+              0.0
+            ]
+          },
+          {
+            "id": 9,
+            "def": "input.time",
+            "position": [
+              0.0,
+              170.0
+            ]
+          },
+          {
+            "id": 10,
+            "def": "animation.pulse",
+            "params": {
+              "frequency": {
+                "f32": 0.22
+              },
+              "phase": {
+                "f32": 0.0
+              }
+            },
+            "label": "slow breath",
+            "position": [
+              260.0,
+              214.0
+            ]
+          },
+          {
+            "id": 11,
+            "def": "convert.splat",
+            "generics": {
+              "T": "vec3"
+            },
+            "position": [
+              520.0,
+              140.0
+            ]
+          },
+          {
+            "id": 12,
+            "def": "const.value",
+            "params": {
+              "value": {
+                "vec3": [
+                  0.07,
+                  0.018,
+                  0.005
+                ]
+              }
+            },
+            "generics": {
+              "T": "vec3"
+            },
+            "label": "ember colour",
+            "color": [
+              0.46,
+              0.26,
+              0.16
+            ],
+            "position": [
+              0.0,
+              244.0
+            ]
+          },
+          {
+            "id": 13,
+            "def": "math.multiply",
+            "generics": {
+              "A": "vec3",
+              "B": "vec3"
+            },
+            "label": "emissive",
+            "color": [
+              0.46,
+              0.26,
+              0.16
+            ],
+            "position": [
+              780.0,
+              442.0
+            ]
+          },
+          {
+            "id": 14,
+            "def": "math.smootherstep",
+            "params": {
+              "edge0": {
+                "f32": 0.05
+              },
+              "edge1": {
+                "f32": 0.75
+              }
+            },
+            "generics": {
+              "T": "f32"
+            },
+            "label": "crevice occlusion",
+            "position": [
+              780.0,
+              302.0
+            ]
+          },
+          {
+            "id": 15,
+            "def": "output.surface",
+            "position": [
+              1300.0,
+              0.0
+            ]
+          },
+          {
+            "id": 16,
+            "def": "texture.texture_2d",
+            "settings": {
+              "name": "albedo"
+            },
+            "label": "surface map",
+            "position": [
+              0.0,
+              330.0
+            ]
+          },
+          {
+            "id": 17,
+            "def": "texture.sampler",
+            "settings": {
+              "name": "linear"
+            },
+            "position": [
+              0.0,
+              430.0
+            ]
+          },
+          {
+            "id": 18,
+            "def": "input.uv",
+            "position": [
+              0.0,
+              530.0
+            ]
+          },
+          {
+            "id": 19,
+            "def": "sample.texture_2d",
+            "label": "read the map",
+            "position": [
+              260.0,
+              400.0
+            ]
+          },
+          {
+            "id": 20,
+            "def": "convert.split.vec4f",
+            "position": [
+              520.0,
+              400.0
+            ]
+          },
+          {
+            "id": 21,
+            "def": "convert.combine.vec3f",
+            "position": [
+              780.0,
+              560.0
+            ]
+          },
+          {
+            "id": 22,
+            "def": "math.multiply",
+            "generics": {
+              "A": "vec3",
+              "B": "vec3"
+            },
+            "label": "albedo x map",
+            "position": [
+              1040.0,
+              560.0
+            ]
+          },
+          {
+            "id": 23,
+            "def": "param.value",
+            "params": {
+              "value": {
+                "vec3": [
+                  1.0,
+                  1.0,
+                  1.0
+                ]
+              }
+            },
+            "generics": {
+              "T": "vec3"
+            },
+            "settings": {
+              "name": "tint"
+            },
+            "label": "tint (live)",
+            "position": [
+              780.0,
+              760.0
+            ]
+          },
+          {
+            "id": 24,
+            "def": "math.multiply",
+            "generics": {
+              "A": "vec3",
+              "B": "vec3"
+            },
+            "label": "tinted",
+            "position": [
+              1300.0,
+              560.0
+            ]
+          },
+          {
+            "id": 25,
+            "def": "input.attribute",
+            "generics": {
+              "T": "vec3"
+            },
+            "settings": {
+              "name": "instance_tint"
+            },
+            "label": "per-instance tint"
+          },
+          {
+            "id": 26,
+            "def": "math.multiply",
+            "generics": {
+              "A": "vec3",
+              "B": "vec3"
+            },
+            "label": "x instance"
+          }
+        ],
+        "edges": [
+          {
+            "from": {
+              "node": 1,
+              "socket": "out"
+            },
+            "to": {
+              "node": 2,
+              "socket": "a"
+            }
+          },
+          {
+            "from": {
+              "node": 2,
+              "socket": "out"
+            },
+            "to": {
+              "node": 3,
+              "socket": "p"
+            }
+          },
+          {
+            "from": {
+              "node": 3,
+              "socket": "out"
+            },
+            "to": {
+              "node": 4,
+              "socket": "value"
+            }
+          },
+          {
+            "from": {
+              "node": 3,
+              "socket": "out"
+            },
+            "to": {
+              "node": 7,
+              "socket": "x"
+            }
+          },
+          {
+            "from": {
+              "node": 3,
+              "socket": "out"
+            },
+            "to": {
+              "node": 14,
+              "socket": "x"
+            }
+          },
+          {
+            "from": {
+              "node": 5,
+              "socket": "out"
+            },
+            "to": {
+              "node": 6,
+              "socket": "color"
+            }
+          },
+          {
+            "from": {
+              "node": 7,
+              "socket": "out"
+            },
+            "to": {
+              "node": 8,
+              "socket": "a"
+            }
+          },
+          {
+            "from": {
+              "node": 9,
+              "socket": "out"
+            },
+            "to": {
+              "node": 10,
+              "socket": "time"
+            }
+          },
+          {
+            "from": {
+              "node": 10,
+              "socket": "out"
+            },
+            "to": {
+              "node": 11,
+              "socket": "value"
+            }
+          },
+          {
+            "from": {
+              "node": 11,
+              "socket": "out"
+            },
+            "to": {
+              "node": 13,
+              "socket": "a"
+            }
+          },
+          {
+            "from": {
+              "node": 12,
+              "socket": "out"
+            },
+            "to": {
+              "node": 13,
+              "socket": "b"
+            }
+          },
+          {
+            "from": {
+              "node": 4,
+              "socket": "out"
+            },
+            "to": {
+              "node": 15,
+              "socket": "roughness"
+            }
+          },
+          {
+            "from": {
+              "node": 13,
+              "socket": "out"
+            },
+            "to": {
+              "node": 15,
+              "socket": "emissive"
+            }
+          },
+          {
+            "from": {
+              "node": 14,
+              "socket": "out"
+            },
+            "to": {
+              "node": 15,
+              "socket": "occlusion"
+            }
+          },
+          {
+            "from": {
+              "node": 16,
+              "socket": "out"
+            },
+            "to": {
+              "node": 19,
+              "socket": "tex"
+            }
+          },
+          {
+            "from": {
+              "node": 17,
+              "socket": "out"
+            },
+            "to": {
+              "node": 19,
+              "socket": "samp"
+            }
+          },
+          {
+            "from": {
+              "node": 18,
+              "socket": "out"
+            },
+            "to": {
+              "node": 19,
+              "socket": "uv"
+            }
+          },
+          {
+            "from": {
+              "node": 19,
+              "socket": "out"
+            },
+            "to": {
+              "node": 20,
+              "socket": "v"
+            }
+          },
+          {
+            "from": {
+              "node": 20,
+              "socket": "x"
+            },
+            "to": {
+              "node": 21,
+              "socket": "x"
+            }
+          },
+          {
+            "from": {
+              "node": 20,
+              "socket": "y"
+            },
+            "to": {
+              "node": 21,
+              "socket": "y"
+            }
+          },
+          {
+            "from": {
+              "node": 20,
+              "socket": "z"
+            },
+            "to": {
+              "node": 21,
+              "socket": "z"
+            }
+          },
+          {
+            "from": {
+              "node": 6,
+              "socket": "out"
+            },
+            "to": {
+              "node": 22,
+              "socket": "a"
+            }
+          },
+          {
+            "from": {
+              "node": 21,
+              "socket": "out"
+            },
+            "to": {
+              "node": 22,
+              "socket": "b"
+            }
+          },
+          {
+            "from": {
+              "node": 22,
+              "socket": "out"
+            },
+            "to": {
+              "node": 24,
+              "socket": "a"
+            }
+          },
+          {
+            "from": {
+              "node": 23,
+              "socket": "out"
+            },
+            "to": {
+              "node": 24,
+              "socket": "b"
+            }
+          },
+          {
+            "from": {
+              "node": 24,
+              "socket": "out"
+            },
+            "to": {
+              "node": 26,
+              "socket": "a"
+            }
+          },
+          {
+            "from": {
+              "node": 25,
+              "socket": "out"
+            },
+            "to": {
+              "node": 26,
+              "socket": "b"
+            }
+          },
+          {
+            "from": {
+              "node": 26,
+              "socket": "out"
+            },
+            "to": {
+              "node": 15,
+              "socket": "base_color"
+            }
+          }
+        ]
+      },
+      "macros": {
+        "WXSL_FBM_OCTAVES": {
+          "int": 3
+        }
+      },
+      "cast_shadow": true,
+      "receive_shadow": true,
+      "tags": [
+        "opaque"
+      ],
+      "render_order": 0,
+      "forward_shaded": false,
+      "max_layers": 0,
+      "bakes": true,
+      "bindings": {
+        "textures": {
+          "albedo": 0,
+          "linear": 0
+        }
+      }
+    },
+    {
+      "name": "velvet",
+      "graph": {
+        "version": 1,
+        "abi": 1,
+        "name": "velvet",
+        "nodes": [
+          {
+            "id": 1,
+            "def": "param.value",
+            "params": {
+              "value": {
+                "vec3": [
+                  0.1,
+                  0.02,
+                  0.05
+                ]
+              }
+            },
+            "generics": {
+              "T": "vec3"
+            },
+            "settings": {
+              "name": "tint"
+            }
+          },
+          {
+            "id": 2,
+            "def": "output.surface",
+            "params": {
+              "roughness": {
+                "f32": 0.8
+              },
+              "sheen_color": {
+                "vec3": [
+                  0.9,
+                  0.4,
+                  0.6
+                ]
+              }
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": {
+              "node": 1,
+              "socket": "out"
+            },
+            "to": {
+              "node": 2,
+              "socket": "base_color"
+            }
+          }
+        ]
+      },
+      "macros": {},
+      "model": "wxsl.sheen",
+      "cast_shadow": true,
+      "receive_shadow": true,
+      "tags": [
+        "opaque"
+      ],
+      "render_order": 0,
+      "forward_shaded": false,
+      "max_layers": 0,
+      "bakes": true,
+      "bindings": {
+        "params": {
+          "tint": {
+            "vec3": [
+              0.05,
+              0.02,
+              0.3
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "paint",
+      "graph": {
+        "version": 1,
+        "abi": 1,
+        "name": "paint",
+        "nodes": [
+          {
+            "id": 1,
+            "def": "param.value",
+            "params": {
+              "value": {
+                "vec3": [
+                  0.8,
+                  0.3,
+                  0.05
+                ]
+              }
+            },
+            "generics": {
+              "T": "vec3"
+            },
+            "settings": {
+              "name": "tint"
+            }
+          },
+          {
+            "id": 2,
+            "def": "output.surface",
+            "params": {
+              "roughness": {
+                "f32": 0.35
+              }
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": {
+              "node": 1,
+              "socket": "out"
+            },
+            "to": {
+              "node": 2,
+              "socket": "base_color"
+            }
+          }
+        ]
+      },
+      "macros": {},
+      "cast_shadow": true,
+      "receive_shadow": true,
+      "double_sided": true,
+      "tags": [
+        "opaque"
+      ],
+      "render_order": -1,
+      "forward_shaded": false,
+      "max_layers": 0,
+      "bakes": true
+    },
+    {
+      "name": "floor",
+      "graph": {
+        "version": 1,
+        "abi": 1,
+        "name": "floor",
+        "nodes": [
+          {
+            "id": 1,
+            "def": "param.value",
+            "params": {
+              "value": {
+                "vec3": [
+                  0.4,
+                  0.45,
+                  0.4
+                ]
+              }
+            },
+            "generics": {
+              "T": "vec3"
+            },
+            "settings": {
+              "name": "tint"
+            }
+          },
+          {
+            "id": 2,
+            "def": "output.surface",
+            "params": {
+              "roughness": {
+                "f32": 0.9
+              }
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": {
+              "node": 1,
+              "socket": "out"
+            },
+            "to": {
+              "node": 2,
+              "socket": "base_color"
+            }
+          }
+        ]
+      },
+      "macros": {},
+      "cast_shadow": false,
+      "receive_shadow": true,
+      "tags": [
+        "opaque"
+      ],
+      "render_order": 0,
+      "forward_shaded": false,
+      "max_layers": 0,
+      "bakes": true
+    }
+  ],
+  "instances": [
+    {
+      "name": "cube",
+      "mesh": 0,
+      "material": 0,
+      "transform": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "node": 0
+    },
+    {
+      "name": "ball",
+      "mesh": 1,
+      "material": 1,
+      "transform": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "node": 1
+    },
+    {
+      "name": "ring",
+      "mesh": 2,
+      "material": 2,
+      "transform": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        1.4,
+        0.4,
+        0.2,
+        1.0
+      ],
+      "tags": [
+        "opaque",
+        "outlined"
+      ]
+    },
+    {
+      "name": "ground",
+      "mesh": 3,
+      "material": 3,
+      "transform": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    }
+  ],
+  "textures": [
+    {
+      "name": "stripes",
+      "source": {
+        "kind": "embedded",
+        "index": 0
+      },
+      "color_space": "srgb",
+      "sampler": {
+        "mag": "linear",
+        "min": "linear",
+        "mipmap": "linear",
+        "wrap_u": "repeat",
+        "wrap_v": "repeat"
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "name": "table",
+      "transform": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.5,
+        0.0,
+        1.0
+      ]
+    },
+    {
+      "name": "left",
+      "transform": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        -1.3,
+        0.1,
+        0.0,
+        1.0
+      ],
+      "parent": 0
+    },
+    {
+      "name": "eye",
+      "transform": [
+        0.9363292,
+        -0.0,
+        -0.35112345,
+        -0.0,
+        -0.13633713,
+        0.92153794,
+        -0.36356568,
+        0.0,
+        0.3235736,
+        0.38828832,
+        0.8628629,
+        -0.0,
+        1.5000001,
+        2.2,
+        4.0,
+        1.0
+      ]
+    },
+    {
+      "name": "sun",
+      "transform": [
+        0.55470026,
+        -1.4901163e-8,
+        -0.8320504,
+        -0.0,
+        -0.67488194,
+        0.5848977,
+        -0.44992134,
+        0.0,
+        0.4866643,
+        0.8111072,
+        0.32444286,
+        -0.0,
+        2.9999998,
+        4.9999995,
+        1.9999999,
+        1.0
+      ]
+    },
+    {
+      "name": "lamp",
+      "transform": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        -1.5,
+        1.8,
+        1.5,
+        1.0
+      ]
+    }
+  ],
+  "environment": {
+    "lights": [
+      {
+        "name": "sun",
+        "node": 3,
+        "kind": "directional",
+        "color": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "intensity": 2.5,
+        "range": 0.0,
+        "casts_shadow": true
+      },
+      {
+        "name": "lamp",
+        "node": 4,
+        "kind": "point",
+        "color": [
+          1.0,
+          0.7,
+          0.4
+        ],
+        "intensity": 3.0,
+        "range": 6.0,
+        "casts_shadow": false
+      }
+    ],
+    "cameras": [
+      {
+        "name": "eye",
+        "node": 2,
+        "fov_y": 0.7,
+        "near": 0.2,
+        "far": 40.0
+      }
+    ]
+  }
+}

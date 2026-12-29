@@ -33,7 +33,8 @@ const CELL_MARGIN: f32 = 1e-3;
 /// and its exponential depth slicing.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GridMapping {
-    /// World (buffer space) to clip, the camera's own matrix.
+    /// World (buffer space) to clip, the camera's own matrix — but for an
+    /// orthographic view, whose `w` says nothing, `z` is the view depth.
     pub view_proj: Mat4,
     /// View depth of the first slice's near edge.
     pub near: f32,
@@ -42,26 +43,37 @@ pub struct GridMapping {
 }
 
 impl GridMapping {
+    /// The view depth of a point in clip space.
+    fn view_depth(&self, clip: Vec4) -> f32 {
+        let row = self.view_proj.row(3);
+        if row.x == 0.0 && row.y == 0.0 && row.z == 0.0 {
+            clip.z
+        } else {
+            clip.w
+        }
+    }
+
     /// Slices per natural-log unit of depth past `near`.
     pub fn slice_scale(&self) -> f32 {
         GRID_Z as f32 / (self.far / self.near).ln()
     }
 
     /// The `light_grid_depth` the scene uniform carries.
-    pub fn depth(&self) -> [f32; 4] {
-        [self.near, self.slice_scale(), 0.0, 0.0]
+    pub fn depth(&self) -> [f32; 2] {
+        [self.near, self.slice_scale()]
     }
 
     /// The cell `point` reads — `local_light_span` in `bindings.wxsl`,
     /// without the margin. `None` behind the view.
     pub fn cell(&self, point: Vec3) -> Option<usize> {
         let clip = self.view_proj * point.extend(1.0);
-        if clip.w.is_nan() || clip.w <= 0.0 {
+        let depth = self.view_depth(clip);
+        if depth.is_nan() || depth <= 0.0 {
             return None;
         }
         let x = cell_index(((clip.x / clip.w) * 0.5 + 0.5) * GRID_X as f32, GRID_X);
         let y = cell_index(((clip.y / clip.w) * 0.5 + 0.5) * GRID_Y as f32, GRID_Y);
-        let z = cell_index(self.slice(clip.w), GRID_Z);
+        let z = cell_index(self.slice(depth), GRID_Z);
         Some(((z * GRID_Y + y) * GRID_X + x) as usize)
     }
 
@@ -80,7 +92,7 @@ fn cell_index(continuous: f32, count: u32) -> u32 {
 ///
 /// Conservative by construction: the sphere lies inside its bounding box,
 /// a projection with every corner in front of the eye maps the box's hull
-/// into the hull of the projected corners, and clip `w` is affine, so its
+/// into the hull of the projected corners, and view depth is affine, so its
 /// extremes are at corners too. A box that straddles the eye plane covers
 /// every column and row.
 fn footprint(mapping: &GridMapping, centre: Vec3, radius: f32) -> Option<[[u32; 2]; 3]> {
@@ -96,11 +108,11 @@ fn footprint(mapping: &GridMapping, centre: Vec3, radius: f32) -> Option<[[u32; 
     }
     let w_min = clips
         .iter()
-        .map(|clip| clip.w)
+        .map(|clip| mapping.view_depth(*clip))
         .fold(f32::INFINITY, f32::min);
     let w_max = clips
         .iter()
-        .map(|clip| clip.w)
+        .map(|clip| mapping.view_depth(*clip))
         .fold(f32::NEG_INFINITY, f32::max);
     // Wholly nearer than the near plane, or past the far one: nothing the
     // camera draws is inside it.
@@ -235,6 +247,14 @@ mod tests {
     use super::*;
     use crate::environment::Camera;
 
+    fn mapping_of(camera: Camera) -> GridMapping {
+        crate::environment::Environment {
+            camera,
+            ..Default::default()
+        }
+        .grid_mapping()
+    }
+
     fn mapping() -> GridMapping {
         let camera = Camera {
             eye: Vec3::new(0.0, 3.0, 12.0),
@@ -242,11 +262,7 @@ mod tests {
             aspect: 16.0 / 9.0,
             ..Camera::default()
         };
-        GridMapping {
-            view_proj: camera.view_proj(),
-            near: camera.near,
-            far: camera.far,
-        }
+        mapping_of(camera)
     }
 
     /// A deterministic scatter in [-1, 1).
@@ -262,7 +278,20 @@ mod tests {
     /// range reaches finds that light in its own cell.
     #[test]
     fn every_point_in_range_finds_its_light() {
-        let mapping = mapping();
+        every_point_finds_its_light(mapping());
+    }
+
+    #[test]
+    fn every_point_in_an_orthographic_range_finds_its_light() {
+        every_point_finds_its_light(mapping_of(Camera {
+            eye: Vec3::new(0.0, 3.0, 12.0),
+            projection: crate::environment::Projection::Orthographic { height: 9.0 },
+            aspect: 16.0 / 9.0,
+            ..Camera::default()
+        }));
+    }
+
+    fn every_point_finds_its_light(mapping: GridMapping) {
         let lights: Vec<Light> = (0..300)
             .map(|index| {
                 let position = Vec3::new(
@@ -286,8 +315,9 @@ mod tests {
             );
             let clip = mapping.view_proj * point.extend(1.0);
             let ndc = clip.truncate() / clip.w;
-            let visible = clip.w > mapping.near
-                && clip.w < mapping.far
+            let depth = mapping.view_depth(clip);
+            let visible = depth > mapping.near
+                && depth < mapping.far
                 && ndc.x.abs() <= 1.0
                 && ndc.y.abs() <= 1.0;
             if !visible {

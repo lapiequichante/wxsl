@@ -18,7 +18,6 @@ use wxsl::core::node::{
     self, GraphDomain, NodeBody, NodeDefinition, NodeRegistry, Value, ValueType,
 };
 use wxsl::render::material::Material;
-use wxsl::render::variants;
 
 mod glsl_es;
 
@@ -50,7 +49,7 @@ fn compile_with(
         codegen::MATERIAL_MODULE,
         Cow::Borrowed(shader.source.as_str()),
     )];
-    variants::compile(&library, &extra, codegen::MATERIAL_MODULE, &macros)
+    wxsl::render::compile(&library, &extra, codegen::MATERIAL_MODULE, &macros)
         .map_err(|error| error.to_string())
 }
 
@@ -63,7 +62,7 @@ fn compile_lighting_pass(macros: &MacroSet) -> Result<String, String> {
         &[],
     );
     let extra = [(abi::LIGHTING_PASS_MODULE, Cow::Owned(source))];
-    variants::compile(&library, &extra, abi::LIGHTING_PASS_MODULE, macros)
+    wxsl::render::compile(&library, &extra, abi::LIGHTING_PASS_MODULE, macros)
         .map_err(|error| error.to_string())
 }
 
@@ -165,8 +164,13 @@ fn every_forward_debug_view_compiles_and_validates() {
     {
         let mut macros = MacroSet::new();
         macros.set(lighting::DEBUG_VIEW_MACRO, MacroValue::Int(view.id));
-        let material = Material::from_graph_with_macros(&demo_graph(), &registry, &macros)
-            .expect("codegen succeeds");
+        let material = Material::new(
+            &demo_graph(),
+            &registry,
+            &wxsl::core::material::MaterialConfig::with_macros(macros.clone()),
+            &wxsl::core::lighting::LightingSet::default(),
+        )
+        .expect("codegen succeeds");
         let wgsl = compile(&material, MaterialStage::FORWARD_LIT)
             .unwrap_or_else(|error| panic!("`{}` does not compile: {error}", view.label));
         assert!(
@@ -193,8 +197,13 @@ fn every_forward_debug_view_compiles_and_validates() {
 fn a_double_sided_material_flips_its_back_faces_in_every_stage() {
     let registry = wxsl::stdlib::registry();
     let config = wxsl::core::material::MaterialConfig::default().with_double_sided(true);
-    let material =
-        Material::with_config(&demo_graph(), &registry, &config).expect("codegen succeeds");
+    let material = Material::new(
+        &demo_graph(),
+        &registry,
+        &config,
+        &wxsl::core::lighting::LightingSet::default(),
+    )
+    .expect("codegen succeeds");
     for &stage in MaterialStage::ALL {
         let wgsl = compile(&material, stage)
             .unwrap_or_else(|error| panic!("`{stage:?}` does not compile: {error}"));
@@ -253,7 +262,13 @@ fn macro_variables_change_the_compiled_shader() {
     // paths, because both call the same shading function.
     let mut overrides = MacroSet::new();
     overrides.set(abi::FEATURE_DEBUG_NORMALS, MacroValue::Flag(true));
-    let debug = Material::from_graph_with_macros(&graph, &registry, &overrides).unwrap();
+    let debug = Material::new(
+        &graph,
+        &registry,
+        &wxsl::core::material::MaterialConfig::with_macros(overrides.clone()),
+        &wxsl::core::lighting::LightingSet::default(),
+    )
+    .unwrap();
     let debug_forward = compile(&debug, MaterialStage::FORWARD_LIT).unwrap();
     assert!(!debug_forward.contains("sample_light"), "{debug_forward}");
     let debug_lighting = compile_lighting_pass(debug.macros()).unwrap();
@@ -262,7 +277,13 @@ fn macro_variables_change_the_compiled_shader() {
     // Turning the tonemap off drops the curve, and nothing else.
     overrides.set(abi::FEATURE_DEBUG_NORMALS, MacroValue::Flag(false));
     overrides.set(abi::FEATURE_DEBUG_NORMALS, MacroValue::Flag(true));
-    let raw = Material::from_graph_with_macros(&graph, &registry, &overrides).unwrap();
+    let raw = Material::new(
+        &graph,
+        &registry,
+        &wxsl::core::material::MaterialConfig::with_macros(overrides.clone()),
+        &wxsl::core::lighting::LightingSet::default(),
+    )
+    .unwrap();
     let raw_wgsl = compile(&raw, MaterialStage::FORWARD_LIT).unwrap();
     assert!(!raw_wgsl.contains("tonemap_filmic"), "{raw_wgsl}");
 }
@@ -784,7 +805,7 @@ fn an_invalid_graph_is_rejected_before_the_shader_compiler_sees_it() {
 fn the_ui_pass_compiles_to_wgsl() {
     let library = wxsl::stdlib_library();
     let extra: [(&str, Cow<'_, str>); 0] = [];
-    let wgsl = variants::compile(&library, &extra, abi::UI_MODULE, &MacroSet::new())
+    let wgsl = wxsl::render::compile(&library, &extra, abi::UI_MODULE, &MacroSet::new())
         .expect("the UI pass compiles");
     assert!(
         wgsl.contains(&format!("fn {}", abi::UI_VERTEX_ENTRY)),
@@ -811,7 +832,7 @@ fn the_ui_pass_compiles_to_wgsl() {
 fn the_msdf_compute_pass_compiles_to_wgsl() {
     let library = wxsl::stdlib_library();
     let extra: [(&str, Cow<'_, str>); 0] = [];
-    let wgsl = variants::compile(&library, &extra, abi::MSDF_MODULE, &MacroSet::new())
+    let wgsl = wxsl::render::compile(&library, &extra, abi::MSDF_MODULE, &MacroSet::new())
         .expect("the MSDF pass compiles");
     assert!(wgsl.contains(&format!("fn {}", abi::MSDF_ENTRY)), "{wgsl}");
     let [x, y] = abi::MSDF_WORKGROUP;

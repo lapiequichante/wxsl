@@ -278,10 +278,12 @@ pub const wxsl_core::abi::DISCARD_OUTPUT_ID: &str
 pub const wxsl_core::abi::ENCODE_NORMAL_FN: &str
 pub const wxsl_core::abi::ENVIRONMENT_LUT_SIZE: u32
 pub const wxsl_core::abi::FACING_CONTEXT_FN: &str
+pub const wxsl_core::abi::FEATURE_AREA_LIGHTS: &str
 pub const wxsl_core::abi::FEATURE_DEBUG_NORMALS: &str
 pub const wxsl_core::abi::FEATURE_INSIDE_PENUMBRA: &str
 pub const wxsl_core::abi::FEATURE_INSTANCE_TEXTURE: &str
 pub const wxsl_core::abi::FEATURE_PREVIOUS_FRAME: &str
+pub const wxsl_core::abi::FEATURE_PUNCTUAL_LIGHTS: &str
 pub const wxsl_core::abi::FEATURE_RECEIVE_SHADOWS: &str
 pub const wxsl_core::abi::FEATURE_RELATIVE_TO_EYE: &str
 pub const wxsl_core::abi::FRAGMENT_FN: &str
@@ -544,6 +546,7 @@ pub wxsl_core::error::CodegenError::BadTemplate::def: alloc::string::String
 pub wxsl_core::error::CodegenError::BadTemplate::placeholder: alloc::string::String
 pub wxsl_core::error::CodegenError::FragmentNeedsPreshaded
 pub wxsl_core::error::CodegenError::Invalid(wxsl_core::error::GraphErrors)
+pub wxsl_core::error::CodegenError::Lighting(wxsl_core::lighting::LightingError)
 pub wxsl_core::error::CodegenError::MultipleOutputNodes(alloc::vec::Vec<wxsl_core::graph::NodeId>)
 pub wxsl_core::error::CodegenError::NoOutputNode
 pub wxsl_core::error::CodegenError::NoUserBlock
@@ -1341,6 +1344,12 @@ pub wxsl_core::lighting::LightingError::FeatureNotCarried::feature: &'static str
 pub wxsl_core::lighting::LightingError::FeatureNotCarried::macro_name: &'static str
 pub wxsl_core::lighting::LightingError::ForwardShadedModel
 pub wxsl_core::lighting::LightingError::ForwardShadedWithShadows
+pub wxsl_core::lighting::LightingError::InvalidStyle
+pub wxsl_core::lighting::LightingError::InvalidStyle::id: u32
+pub wxsl_core::lighting::LightingError::InvalidStyle::name: alloc::string::String
+pub wxsl_core::lighting::LightingError::ModelBesideStyles
+pub wxsl_core::lighting::LightingError::ModelBesideStyles::id: u32
+pub wxsl_core::lighting::LightingError::ModelBesideStyles::name: alloc::string::String
 pub wxsl_core::lighting::LightingError::PreshadedNotEnabled
 pub wxsl_core::lighting::LightingError::TwoDataSources
 pub wxsl_core::lighting::LightingError::TwoDataSources::name: alloc::string::String
@@ -1348,6 +1357,8 @@ pub wxsl_core::lighting::LightingError::UnknownFeature
 pub wxsl_core::lighting::LightingError::UnknownFeature::name: alloc::string::String
 pub wxsl_core::lighting::LightingError::UnknownModel
 pub wxsl_core::lighting::LightingError::UnknownModel::name: alloc::string::String
+pub wxsl_core::lighting::LightingError::UnknownStyle
+pub wxsl_core::lighting::LightingError::UnknownStyle::name: alloc::string::String
 pub wxsl_core::lighting::LightingError::UnnamespacedModel
 pub wxsl_core::lighting::LightingError::UnnamespacedModel::name: alloc::string::String
 impl core::clone::Clone for wxsl_core::lighting::LightingError
@@ -1453,7 +1464,7 @@ impl core::marker::Unpin for wxsl_core::lighting::GeneratedLighting
 impl core::marker::UnsafeUnpin for wxsl_core::lighting::GeneratedLighting
 impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::lighting::GeneratedLighting
 impl core::panic::unwind_safe::UnwindSafe for wxsl_core::lighting::GeneratedLighting
-pub struct wxsl_core::lighting::LightingModel
+#[non_exhaustive] pub struct wxsl_core::lighting::LightingModel
 pub wxsl_core::lighting::LightingModel::ambient: core::option::Option<&'static str>
 pub wxsl_core::lighting::LightingModel::area: core::option::Option<&'static str>
 pub wxsl_core::lighting::LightingModel::doc: &'static str
@@ -1463,6 +1474,12 @@ pub wxsl_core::lighting::LightingModel::function: &'static str
 pub wxsl_core::lighting::LightingModel::id: u32
 pub wxsl_core::lighting::LightingModel::module: &'static str
 pub wxsl_core::lighting::LightingModel::name: &'static str
+impl wxsl_core::lighting::LightingModel
+pub const fn wxsl_core::lighting::LightingModel::ambient(self, &'static str) -> Self
+pub const fn wxsl_core::lighting::LightingModel::area(self, &'static str) -> Self
+pub const fn wxsl_core::lighting::LightingModel::extra(self, wxsl_core::lighting::ModelExtra) -> Self
+pub const fn wxsl_core::lighting::LightingModel::feature(self, &'static str) -> Self
+pub const fn wxsl_core::lighting::LightingModel::new(u32, &'static str, &'static str, &'static str, &'static str) -> Self
 impl core::clone::Clone for wxsl_core::lighting::LightingModel
 pub fn wxsl_core::lighting::LightingModel::clone(&self) -> Self
 impl core::cmp::Eq for wxsl_core::lighting::LightingModel
@@ -1498,6 +1515,9 @@ pub fn wxsl_core::lighting::LightingSet::preshaded(&self) -> core::option::Optio
 pub fn wxsl_core::lighting::LightingSet::signature(&self) -> alloc::string::String
 pub fn wxsl_core::lighting::LightingSet::single(wxsl_core::lighting::LightingModel) -> Self
 pub fn wxsl_core::lighting::LightingSet::stable_id(&self) -> u64
+pub fn wxsl_core::lighting::LightingSet::style_id(&self, &str) -> core::result::Result<u32, wxsl_core::lighting::LightingError>
+pub fn wxsl_core::lighting::LightingSet::styles(&self) -> &[wxsl_core::style::SurfaceStyle]
+pub fn wxsl_core::lighting::LightingSet::with_styles(self, impl core::iter::traits::collect::IntoIterator<Item = wxsl_core::style::SurfaceStyle>) -> core::result::Result<Self, wxsl_core::lighting::LightingError>
 impl core::clone::Clone for wxsl_core::lighting::LightingSet
 pub fn wxsl_core::lighting::LightingSet::clone(&self) -> Self
 impl core::cmp::Eq for wxsl_core::lighting::LightingSet
@@ -1544,6 +1564,7 @@ pub struct wxsl_core::lighting::MaterialLighting
 pub wxsl_core::lighting::MaterialLighting::features: alloc::vec::Vec<wxsl_core::lighting::ChannelRequest>
 pub wxsl_core::lighting::MaterialLighting::model: u32
 pub wxsl_core::lighting::MaterialLighting::set: wxsl_core::lighting::LightingSet
+pub wxsl_core::lighting::MaterialLighting::style: core::option::Option<u32>
 impl wxsl_core::lighting::MaterialLighting
 pub fn wxsl_core::lighting::MaterialLighting::features(&self) -> &[wxsl_core::lighting::ChannelRequest]
 pub fn wxsl_core::lighting::MaterialLighting::model(&self) -> &wxsl_core::lighting::LightingModel
@@ -1609,7 +1630,6 @@ pub fn wxsl_core::lighting::gbuffer_struct(&[wxsl_core::abi::GBufferTarget]) -> 
 pub fn wxsl_core::lighting::lighting_pass_source(&wxsl_core::lighting::LightingSet, &[wxsl_core::lighting::ChannelRequest]) -> alloc::string::String
 pub fn wxsl_core::lighting::pack_gbuffer(&wxsl_core::lighting::LightingModel, &wxsl_core::lighting::LightingSet, &[wxsl_core::lighting::ChannelRequest], bool) -> wxsl_core::lighting::GeneratedLighting
 pub fn wxsl_core::lighting::shade_surface(&wxsl_core::lighting::Dispatch) -> wxsl_core::lighting::GeneratedLighting
-pub fn wxsl_core::lighting::shade_surface_with(&wxsl_core::lighting::Dispatch, &[wxsl_core::lighting::ChannelRequest], bool) -> wxsl_core::lighting::GeneratedLighting
 pub mod wxsl_core::macros
 pub enum wxsl_core::macros::MacroKind
 pub wxsl_core::macros::MacroKind::Flag
@@ -1731,8 +1751,10 @@ pub wxsl_core::material::MaterialConfig::forward_shaded: bool
 pub wxsl_core::material::MaterialConfig::macros: wxsl_core::macros::MacroSet
 pub wxsl_core::material::MaterialConfig::max_layers: i32
 pub wxsl_core::material::MaterialConfig::model: core::option::Option<alloc::string::String>
+pub wxsl_core::material::MaterialConfig::overlay: bool
 pub wxsl_core::material::MaterialConfig::receive_shadow: bool
 pub wxsl_core::material::MaterialConfig::render_order: i32
+pub wxsl_core::material::MaterialConfig::style: core::option::Option<alloc::string::String>
 pub wxsl_core::material::MaterialConfig::tags: wxsl_core::scene::Tags
 impl wxsl_core::material::MaterialConfig
 pub fn wxsl_core::material::MaterialConfig::forward_shaded(self, bool) -> Self
@@ -1742,8 +1764,10 @@ pub fn wxsl_core::material::MaterialConfig::with_features(self, alloc::vec::Vec<
 pub fn wxsl_core::material::MaterialConfig::with_macros(wxsl_core::macros::MacroSet) -> Self
 pub fn wxsl_core::material::MaterialConfig::with_max_layers(self, i32) -> Self
 pub fn wxsl_core::material::MaterialConfig::with_model(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn wxsl_core::material::MaterialConfig::with_overlay(self, bool) -> Self
 pub fn wxsl_core::material::MaterialConfig::with_render_order(self, i32) -> Self
 pub fn wxsl_core::material::MaterialConfig::with_shadows(self, bool, bool) -> Self
+pub fn wxsl_core::material::MaterialConfig::with_style(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn wxsl_core::material::MaterialConfig::with_tags(self, wxsl_core::scene::Tags) -> Self
 impl core::clone::Clone for wxsl_core::material::MaterialConfig
 pub fn wxsl_core::material::MaterialConfig::clone(&self) -> Self
@@ -1773,6 +1797,7 @@ pub wxsl_core::material::ResolvedMaterialConfig::forward_shaded: bool
 pub wxsl_core::material::ResolvedMaterialConfig::lighting: wxsl_core::lighting::MaterialLighting
 pub wxsl_core::material::ResolvedMaterialConfig::macros: wxsl_core::macros::MacroSet
 pub wxsl_core::material::ResolvedMaterialConfig::max_layers: i32
+pub wxsl_core::material::ResolvedMaterialConfig::overlay: bool
 pub wxsl_core::material::ResolvedMaterialConfig::render_order: i32
 pub wxsl_core::material::ResolvedMaterialConfig::tags: wxsl_core::scene::Tags
 impl wxsl_core::material::ResolvedMaterialConfig
@@ -2693,6 +2718,35 @@ impl core::marker::Unpin for wxsl_core::scene::NodeReferrer
 impl core::marker::UnsafeUnpin for wxsl_core::scene::NodeReferrer
 impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::scene::NodeReferrer
 impl core::panic::unwind_safe::UnwindSafe for wxsl_core::scene::NodeReferrer
+pub enum wxsl_core::scene::Projection
+pub wxsl_core::scene::Projection::Orthographic
+pub wxsl_core::scene::Projection::Orthographic::height: f32
+pub wxsl_core::scene::Projection::Perspective
+pub wxsl_core::scene::Projection::Perspective::fov_y: f32
+impl wxsl_core::scene::Projection
+pub fn wxsl_core::scene::Projection::half_height(self, f32) -> f32
+pub fn wxsl_core::scene::Projection::is_orthographic(self) -> bool
+impl core::clone::Clone for wxsl_core::scene::Projection
+pub fn wxsl_core::scene::Projection::clone(&self) -> Self
+impl core::cmp::PartialEq for wxsl_core::scene::Projection
+pub fn wxsl_core::scene::Projection::eq(&self, &Self) -> bool
+impl core::default::Default for wxsl_core::scene::Projection
+pub fn wxsl_core::scene::Projection::default() -> Self
+impl core::fmt::Debug for wxsl_core::scene::Projection
+pub fn wxsl_core::scene::Projection::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for wxsl_core::scene::Projection
+impl core::marker::StructuralPartialEq for wxsl_core::scene::Projection
+impl serde_core::ser::Serialize for wxsl_core::scene::Projection
+pub fn wxsl_core::scene::Projection::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for wxsl_core::scene::Projection
+pub fn wxsl_core::scene::Projection::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for wxsl_core::scene::Projection
+impl core::marker::Send for wxsl_core::scene::Projection
+impl core::marker::Sync for wxsl_core::scene::Projection
+impl core::marker::Unpin for wxsl_core::scene::Projection
+impl core::marker::UnsafeUnpin for wxsl_core::scene::Projection
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::scene::Projection
+impl core::panic::unwind_safe::UnwindSafe for wxsl_core::scene::Projection
 pub enum wxsl_core::scene::SceneError
 pub wxsl_core::scene::SceneError::InvalidSpotCone
 pub wxsl_core::scene::SceneError::InvalidSpotCone::light: usize
@@ -3054,10 +3108,10 @@ impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::scene::Scene
 impl core::panic::unwind_safe::UnwindSafe for wxsl_core::scene::Scene
 pub struct wxsl_core::scene::SceneCamera
 pub wxsl_core::scene::SceneCamera::far: f32
-pub wxsl_core::scene::SceneCamera::fov_y: f32
 pub wxsl_core::scene::SceneCamera::name: alloc::string::String
 pub wxsl_core::scene::SceneCamera::near: f32
 pub wxsl_core::scene::SceneCamera::node: core::option::Option<usize>
+pub wxsl_core::scene::SceneCamera::projection: wxsl_core::scene::Projection
 impl wxsl_core::scene::SceneCamera
 pub fn wxsl_core::scene::SceneCamera::new(impl core::convert::Into<alloc::string::String>) -> Self
 pub fn wxsl_core::scene::SceneCamera::with_node(self, usize) -> Self
@@ -3248,8 +3302,69 @@ impl core::marker::UnsafeUnpin for wxsl_core::stages::StagePlan
 impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::stages::StagePlan
 impl core::panic::unwind_safe::UnwindSafe for wxsl_core::stages::StagePlan
 pub fn wxsl_core::stages::analyze(&wxsl_core::graph::Graph, &wxsl_core::node::NodeRegistry, &wxsl_core::graph::GraphOutputs) -> core::result::Result<wxsl_core::stages::StagePlan, wxsl_core::error::GraphErrors>
-pub mod wxsl_core::template
-pub fn wxsl_core::template::fill(&str, &[(&str, &str)]) -> alloc::string::String
+pub mod wxsl_core::style
+pub struct wxsl_core::style::StyleLighting
+pub wxsl_core::style::StyleLighting::ambient: &'static str
+pub wxsl_core::style::StyleLighting::emission: bool
+pub wxsl_core::style::StyleLighting::light: &'static str
+pub wxsl_core::style::StyleLighting::resolve: &'static str
+impl core::clone::Clone for wxsl_core::style::StyleLighting
+pub fn wxsl_core::style::StyleLighting::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_core::style::StyleLighting
+impl core::cmp::PartialEq for wxsl_core::style::StyleLighting
+pub fn wxsl_core::style::StyleLighting::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wxsl_core::style::StyleLighting
+pub fn wxsl_core::style::StyleLighting::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for wxsl_core::style::StyleLighting
+pub fn wxsl_core::style::StyleLighting::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for wxsl_core::style::StyleLighting
+impl core::marker::StructuralPartialEq for wxsl_core::style::StyleLighting
+impl core::marker::Freeze for wxsl_core::style::StyleLighting
+impl core::marker::Send for wxsl_core::style::StyleLighting
+impl core::marker::Sync for wxsl_core::style::StyleLighting
+impl core::marker::Unpin for wxsl_core::style::StyleLighting
+impl core::marker::UnsafeUnpin for wxsl_core::style::StyleLighting
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::style::StyleLighting
+impl core::panic::unwind_safe::UnwindSafe for wxsl_core::style::StyleLighting
+#[non_exhaustive] pub struct wxsl_core::style::SurfaceStyle
+pub wxsl_core::style::SurfaceStyle::doc: &'static str
+pub wxsl_core::style::SurfaceStyle::glass: core::option::Option<&'static str>
+pub wxsl_core::style::SurfaceStyle::id: u32
+pub wxsl_core::style::SurfaceStyle::lighting: core::option::Option<wxsl_core::style::StyleLighting>
+pub wxsl_core::style::SurfaceStyle::module: &'static str
+pub wxsl_core::style::SurfaceStyle::name: &'static str
+pub wxsl_core::style::SurfaceStyle::surface: core::option::Option<&'static str>
+pub wxsl_core::style::SurfaceStyle::unlit: core::option::Option<&'static str>
+impl wxsl_core::style::SurfaceStyle
+pub const fn wxsl_core::style::SurfaceStyle::glass(self, &'static str) -> Self
+pub const fn wxsl_core::style::SurfaceStyle::lighting(self, wxsl_core::style::StyleLighting) -> Self
+pub const fn wxsl_core::style::SurfaceStyle::new(u32, &'static str, &'static str, &'static str) -> Self
+pub fn wxsl_core::style::SurfaceStyle::output_def(&self) -> wxsl_core::node::NodeDefinition
+pub const fn wxsl_core::style::SurfaceStyle::surface(self, &'static str) -> Self
+pub const fn wxsl_core::style::SurfaceStyle::unlit(self, &'static str) -> Self
+impl core::clone::Clone for wxsl_core::style::SurfaceStyle
+pub fn wxsl_core::style::SurfaceStyle::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_core::style::SurfaceStyle
+impl core::cmp::PartialEq for wxsl_core::style::SurfaceStyle
+pub fn wxsl_core::style::SurfaceStyle::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wxsl_core::style::SurfaceStyle
+pub fn wxsl_core::style::SurfaceStyle::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for wxsl_core::style::SurfaceStyle
+pub fn wxsl_core::style::SurfaceStyle::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for wxsl_core::style::SurfaceStyle
+impl core::marker::StructuralPartialEq for wxsl_core::style::SurfaceStyle
+impl core::marker::Freeze for wxsl_core::style::SurfaceStyle
+impl core::marker::Send for wxsl_core::style::SurfaceStyle
+impl core::marker::Sync for wxsl_core::style::SurfaceStyle
+impl core::marker::Unpin for wxsl_core::style::SurfaceStyle
+impl core::marker::UnsafeUnpin for wxsl_core::style::SurfaceStyle
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::style::SurfaceStyle
+impl core::panic::unwind_safe::UnwindSafe for wxsl_core::style::SurfaceStyle
+pub const wxsl_core::style::MAX_STYLES: u32
+pub const wxsl_core::style::PHOTOREAL: &str
+pub const wxsl_core::style::STYLES: &[wxsl_core::style::SurfaceStyle]
+pub fn wxsl_core::style::of_graph<'a>(&'a wxsl_core::graph::Graph, &wxsl_core::node::NodeRegistry) -> core::option::Option<&'a str>
+pub fn wxsl_core::style::shipped(&str) -> core::option::Option<wxsl_core::style::SurfaceStyle>
 pub mod wxsl_core::wxsl
 pub struct wxsl_core::wxsl::ModulePath(_)
 impl wxsl_core::wxsl::ModulePath
@@ -3317,6 +3432,7 @@ pub wxsl_core::CodegenError::BadTemplate::def: alloc::string::String
 pub wxsl_core::CodegenError::BadTemplate::placeholder: alloc::string::String
 pub wxsl_core::CodegenError::FragmentNeedsPreshaded
 pub wxsl_core::CodegenError::Invalid(wxsl_core::error::GraphErrors)
+pub wxsl_core::CodegenError::Lighting(wxsl_core::lighting::LightingError)
 pub wxsl_core::CodegenError::MultipleOutputNodes(alloc::vec::Vec<wxsl_core::graph::NodeId>)
 pub wxsl_core::CodegenError::NoOutputNode
 pub wxsl_core::CodegenError::NoUserBlock
@@ -3356,6 +3472,47 @@ impl core::marker::Unpin for wxsl_core::error::CodegenError
 impl core::marker::UnsafeUnpin for wxsl_core::error::CodegenError
 impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::error::CodegenError
 impl core::panic::unwind_safe::UnwindSafe for wxsl_core::error::CodegenError
+pub enum wxsl_core::GraphDomain
+pub wxsl_core::GraphDomain::Document
+pub wxsl_core::GraphDomain::Screen
+pub wxsl_core::GraphDomain::Surface
+impl wxsl_core::node::GraphDomain
+pub const wxsl_core::node::GraphDomain::ALL: &'static [wxsl_core::node::GraphDomain]
+pub fn wxsl_core::node::GraphDomain::is_surface(&self) -> bool
+pub fn wxsl_core::node::GraphDomain::name(&self) -> &'static str
+pub const fn wxsl_core::node::GraphDomain::only(self) -> wxsl_core::node::Domains
+impl core::clone::Clone for wxsl_core::node::GraphDomain
+pub fn wxsl_core::node::GraphDomain::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_core::node::GraphDomain
+impl core::cmp::Ord for wxsl_core::node::GraphDomain
+pub fn wxsl_core::node::GraphDomain::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for wxsl_core::node::GraphDomain
+pub fn wxsl_core::node::GraphDomain::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for wxsl_core::node::GraphDomain
+pub fn wxsl_core::node::GraphDomain::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::convert::From<wxsl_core::node::GraphDomain> for wxsl_core::node::Domains
+pub fn wxsl_core::node::Domains::from(wxsl_core::node::GraphDomain) -> Self
+impl core::default::Default for wxsl_core::node::GraphDomain
+pub fn wxsl_core::node::GraphDomain::default() -> Self
+impl core::fmt::Debug for wxsl_core::node::GraphDomain
+pub fn wxsl_core::node::GraphDomain::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for wxsl_core::node::GraphDomain
+pub fn wxsl_core::node::GraphDomain::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for wxsl_core::node::GraphDomain
+pub fn wxsl_core::node::GraphDomain::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for wxsl_core::node::GraphDomain
+impl core::marker::StructuralPartialEq for wxsl_core::node::GraphDomain
+impl serde_core::ser::Serialize for wxsl_core::node::GraphDomain
+pub fn wxsl_core::node::GraphDomain::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for wxsl_core::node::GraphDomain
+pub fn wxsl_core::node::GraphDomain::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for wxsl_core::node::GraphDomain
+impl core::marker::Send for wxsl_core::node::GraphDomain
+impl core::marker::Sync for wxsl_core::node::GraphDomain
+impl core::marker::Unpin for wxsl_core::node::GraphDomain
+impl core::marker::UnsafeUnpin for wxsl_core::node::GraphDomain
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::node::GraphDomain
+impl core::panic::unwind_safe::UnwindSafe for wxsl_core::node::GraphDomain
 #[non_exhaustive] pub enum wxsl_core::GraphError
 pub wxsl_core::GraphError::AttributeTypeMismatch
 pub wxsl_core::GraphError::AttributeTypeMismatch::attribute: alloc::string::String
@@ -3569,6 +3726,69 @@ impl core::marker::Unpin for wxsl_core::scene::MeshSource
 impl core::marker::UnsafeUnpin for wxsl_core::scene::MeshSource
 impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::scene::MeshSource
 impl core::panic::unwind_safe::UnwindSafe for wxsl_core::scene::MeshSource
+pub enum wxsl_core::Projection
+pub wxsl_core::Projection::Orthographic
+pub wxsl_core::Projection::Orthographic::height: f32
+pub wxsl_core::Projection::Perspective
+pub wxsl_core::Projection::Perspective::fov_y: f32
+impl wxsl_core::scene::Projection
+pub fn wxsl_core::scene::Projection::half_height(self, f32) -> f32
+pub fn wxsl_core::scene::Projection::is_orthographic(self) -> bool
+impl core::clone::Clone for wxsl_core::scene::Projection
+pub fn wxsl_core::scene::Projection::clone(&self) -> Self
+impl core::cmp::PartialEq for wxsl_core::scene::Projection
+pub fn wxsl_core::scene::Projection::eq(&self, &Self) -> bool
+impl core::default::Default for wxsl_core::scene::Projection
+pub fn wxsl_core::scene::Projection::default() -> Self
+impl core::fmt::Debug for wxsl_core::scene::Projection
+pub fn wxsl_core::scene::Projection::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for wxsl_core::scene::Projection
+impl core::marker::StructuralPartialEq for wxsl_core::scene::Projection
+impl serde_core::ser::Serialize for wxsl_core::scene::Projection
+pub fn wxsl_core::scene::Projection::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for wxsl_core::scene::Projection
+pub fn wxsl_core::scene::Projection::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for wxsl_core::scene::Projection
+impl core::marker::Send for wxsl_core::scene::Projection
+impl core::marker::Sync for wxsl_core::scene::Projection
+impl core::marker::Unpin for wxsl_core::scene::Projection
+impl core::marker::UnsafeUnpin for wxsl_core::scene::Projection
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::scene::Projection
+impl core::panic::unwind_safe::UnwindSafe for wxsl_core::scene::Projection
+pub enum wxsl_core::StageConstraint
+pub wxsl_core::StageConstraint::Auto
+pub wxsl_core::StageConstraint::Fragment
+pub wxsl_core::StageConstraint::Vertex
+impl wxsl_core::graph::StageConstraint
+pub fn wxsl_core::graph::StageConstraint::is_auto(&self) -> bool
+impl core::clone::Clone for wxsl_core::graph::StageConstraint
+pub fn wxsl_core::graph::StageConstraint::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_core::graph::StageConstraint
+impl core::cmp::Ord for wxsl_core::graph::StageConstraint
+pub fn wxsl_core::graph::StageConstraint::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for wxsl_core::graph::StageConstraint
+pub fn wxsl_core::graph::StageConstraint::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for wxsl_core::graph::StageConstraint
+pub fn wxsl_core::graph::StageConstraint::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::default::Default for wxsl_core::graph::StageConstraint
+pub fn wxsl_core::graph::StageConstraint::default() -> Self
+impl core::fmt::Debug for wxsl_core::graph::StageConstraint
+pub fn wxsl_core::graph::StageConstraint::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for wxsl_core::graph::StageConstraint
+pub fn wxsl_core::graph::StageConstraint::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for wxsl_core::graph::StageConstraint
+impl core::marker::StructuralPartialEq for wxsl_core::graph::StageConstraint
+impl serde_core::ser::Serialize for wxsl_core::graph::StageConstraint
+pub fn wxsl_core::graph::StageConstraint::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for wxsl_core::graph::StageConstraint
+pub fn wxsl_core::graph::StageConstraint::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for wxsl_core::graph::StageConstraint
+impl core::marker::Send for wxsl_core::graph::StageConstraint
+impl core::marker::Sync for wxsl_core::graph::StageConstraint
+impl core::marker::Unpin for wxsl_core::graph::StageConstraint
+impl core::marker::UnsafeUnpin for wxsl_core::graph::StageConstraint
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::graph::StageConstraint
+impl core::panic::unwind_safe::UnwindSafe for wxsl_core::graph::StageConstraint
 pub enum wxsl_core::TagExpr
 pub wxsl_core::TagExpr::Always
 pub wxsl_core::TagExpr::And(alloc::boxed::Box<wxsl_core::scene::TagExpr>, alloc::boxed::Box<wxsl_core::scene::TagExpr>)
@@ -3614,6 +3834,30 @@ impl core::marker::Unpin for wxsl_core::scene::TagExpr
 impl core::marker::UnsafeUnpin for wxsl_core::scene::TagExpr
 impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::scene::TagExpr
 impl core::panic::unwind_safe::UnwindSafe for wxsl_core::scene::TagExpr
+pub enum wxsl_core::TextureSource
+pub wxsl_core::TextureSource::Embedded
+pub wxsl_core::TextureSource::Embedded::index: usize
+pub wxsl_core::TextureSource::File
+pub wxsl_core::TextureSource::File::path: alloc::string::String
+impl core::clone::Clone for wxsl_core::scene::TextureSource
+pub fn wxsl_core::scene::TextureSource::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_core::scene::TextureSource
+impl core::cmp::PartialEq for wxsl_core::scene::TextureSource
+pub fn wxsl_core::scene::TextureSource::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wxsl_core::scene::TextureSource
+pub fn wxsl_core::scene::TextureSource::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for wxsl_core::scene::TextureSource
+impl serde_core::ser::Serialize for wxsl_core::scene::TextureSource
+pub fn wxsl_core::scene::TextureSource::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for wxsl_core::scene::TextureSource
+pub fn wxsl_core::scene::TextureSource::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for wxsl_core::scene::TextureSource
+impl core::marker::Send for wxsl_core::scene::TextureSource
+impl core::marker::Sync for wxsl_core::scene::TextureSource
+impl core::marker::Unpin for wxsl_core::scene::TextureSource
+impl core::marker::UnsafeUnpin for wxsl_core::scene::TextureSource
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::scene::TextureSource
+impl core::panic::unwind_safe::UnwindSafe for wxsl_core::scene::TextureSource
 pub enum wxsl_core::Value
 pub wxsl_core::Value::Bool(bool)
 pub wxsl_core::Value::F32(f32)
@@ -3721,6 +3965,33 @@ impl core::marker::Unpin for wxsl_core::node::ValueType
 impl core::marker::UnsafeUnpin for wxsl_core::node::ValueType
 impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::node::ValueType
 impl core::panic::unwind_safe::UnwindSafe for wxsl_core::node::ValueType
+pub struct wxsl_core::AttributeDecl
+pub wxsl_core::AttributeDecl::frequency: wxsl_core::graph::AttributeFrequency
+pub wxsl_core::AttributeDecl::name: alloc::string::String
+pub wxsl_core::AttributeDecl::ty: wxsl_core::node::ValueType
+impl wxsl_core::graph::AttributeDecl
+pub fn wxsl_core::graph::AttributeDecl::computed(impl core::convert::Into<alloc::string::String>, wxsl_core::node::ValueType) -> Self
+pub fn wxsl_core::graph::AttributeDecl::instance(impl core::convert::Into<alloc::string::String>, wxsl_core::node::ValueType) -> Self
+pub fn wxsl_core::graph::AttributeDecl::vertex(impl core::convert::Into<alloc::string::String>, wxsl_core::node::ValueType) -> Self
+impl core::clone::Clone for wxsl_core::graph::AttributeDecl
+pub fn wxsl_core::graph::AttributeDecl::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_core::graph::AttributeDecl
+impl core::cmp::PartialEq for wxsl_core::graph::AttributeDecl
+pub fn wxsl_core::graph::AttributeDecl::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wxsl_core::graph::AttributeDecl
+pub fn wxsl_core::graph::AttributeDecl::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for wxsl_core::graph::AttributeDecl
+impl serde_core::ser::Serialize for wxsl_core::graph::AttributeDecl
+pub fn wxsl_core::graph::AttributeDecl::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for wxsl_core::graph::AttributeDecl
+pub fn wxsl_core::graph::AttributeDecl::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for wxsl_core::graph::AttributeDecl
+impl core::marker::Send for wxsl_core::graph::AttributeDecl
+impl core::marker::Sync for wxsl_core::graph::AttributeDecl
+impl core::marker::Unpin for wxsl_core::graph::AttributeDecl
+impl core::marker::UnsafeUnpin for wxsl_core::graph::AttributeDecl
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::graph::AttributeDecl
+impl core::panic::unwind_safe::UnwindSafe for wxsl_core::graph::AttributeDecl
 pub struct wxsl_core::BufferLayout
 impl wxsl_core::resources::BufferLayout
 pub fn wxsl_core::resources::BufferLayout::align(&self) -> u32
@@ -3952,6 +4223,77 @@ impl core::marker::Unpin for wxsl_core::scene::Instance
 impl core::marker::UnsafeUnpin for wxsl_core::scene::Instance
 impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::scene::Instance
 impl core::panic::unwind_safe::UnwindSafe for wxsl_core::scene::Instance
+#[non_exhaustive] pub struct wxsl_core::LightingModel
+pub wxsl_core::LightingModel::ambient: core::option::Option<&'static str>
+pub wxsl_core::LightingModel::area: core::option::Option<&'static str>
+pub wxsl_core::LightingModel::doc: &'static str
+pub wxsl_core::LightingModel::extra: core::option::Option<wxsl_core::lighting::ModelExtra>
+pub wxsl_core::LightingModel::feature: core::option::Option<&'static str>
+pub wxsl_core::LightingModel::function: &'static str
+pub wxsl_core::LightingModel::id: u32
+pub wxsl_core::LightingModel::module: &'static str
+pub wxsl_core::LightingModel::name: &'static str
+impl wxsl_core::lighting::LightingModel
+pub const fn wxsl_core::lighting::LightingModel::ambient(self, &'static str) -> Self
+pub const fn wxsl_core::lighting::LightingModel::area(self, &'static str) -> Self
+pub const fn wxsl_core::lighting::LightingModel::extra(self, wxsl_core::lighting::ModelExtra) -> Self
+pub const fn wxsl_core::lighting::LightingModel::feature(self, &'static str) -> Self
+pub const fn wxsl_core::lighting::LightingModel::new(u32, &'static str, &'static str, &'static str, &'static str) -> Self
+impl core::clone::Clone for wxsl_core::lighting::LightingModel
+pub fn wxsl_core::lighting::LightingModel::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_core::lighting::LightingModel
+impl core::cmp::PartialEq for wxsl_core::lighting::LightingModel
+pub fn wxsl_core::lighting::LightingModel::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wxsl_core::lighting::LightingModel
+pub fn wxsl_core::lighting::LightingModel::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for wxsl_core::lighting::LightingModel
+pub fn wxsl_core::lighting::LightingModel::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for wxsl_core::lighting::LightingModel
+impl core::marker::StructuralPartialEq for wxsl_core::lighting::LightingModel
+impl core::marker::Freeze for wxsl_core::lighting::LightingModel
+impl core::marker::Send for wxsl_core::lighting::LightingModel
+impl core::marker::Sync for wxsl_core::lighting::LightingModel
+impl core::marker::Unpin for wxsl_core::lighting::LightingModel
+impl core::marker::UnsafeUnpin for wxsl_core::lighting::LightingModel
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::lighting::LightingModel
+impl core::panic::unwind_safe::UnwindSafe for wxsl_core::lighting::LightingModel
+pub struct wxsl_core::LightingSet
+impl wxsl_core::lighting::LightingSet
+pub fn wxsl_core::lighting::LightingSet::by_name(&self, &str) -> core::option::Option<&wxsl_core::lighting::LightingModel>
+pub fn wxsl_core::lighting::LightingSet::default_model(&self) -> &wxsl_core::lighting::LightingModel
+pub fn wxsl_core::lighting::LightingSet::dispatches(&self) -> bool
+pub fn wxsl_core::lighting::LightingSet::extras(&self) -> alloc::vec::Vec<wxsl_core::lighting::ModelExtra>
+pub fn wxsl_core::lighting::LightingSet::gbuffer_layout(&self) -> alloc::vec::Vec<wxsl_core::abi::GBufferTarget>
+pub fn wxsl_core::lighting::LightingSet::get(&self, u32) -> core::option::Option<&wxsl_core::lighting::LightingModel>
+pub fn wxsl_core::lighting::LightingSet::is_empty(&self) -> bool
+pub fn wxsl_core::lighting::LightingSet::len(&self) -> usize
+pub fn wxsl_core::lighting::LightingSet::models(&self) -> &[wxsl_core::lighting::LightingModel]
+pub fn wxsl_core::lighting::LightingSet::new(impl core::iter::traits::collect::IntoIterator<Item = wxsl_core::lighting::LightingModel>) -> core::result::Result<Self, wxsl_core::lighting::LightingError>
+pub fn wxsl_core::lighting::LightingSet::plan(&self, &[wxsl_core::lighting::ChannelRequest]) -> core::result::Result<wxsl_core::lighting::GBufferPlan, wxsl_core::lighting::LightingError>
+pub fn wxsl_core::lighting::LightingSet::preshaded(&self) -> core::option::Option<&wxsl_core::lighting::LightingModel>
+pub fn wxsl_core::lighting::LightingSet::signature(&self) -> alloc::string::String
+pub fn wxsl_core::lighting::LightingSet::single(wxsl_core::lighting::LightingModel) -> Self
+pub fn wxsl_core::lighting::LightingSet::stable_id(&self) -> u64
+pub fn wxsl_core::lighting::LightingSet::style_id(&self, &str) -> core::result::Result<u32, wxsl_core::lighting::LightingError>
+pub fn wxsl_core::lighting::LightingSet::styles(&self) -> &[wxsl_core::style::SurfaceStyle]
+pub fn wxsl_core::lighting::LightingSet::with_styles(self, impl core::iter::traits::collect::IntoIterator<Item = wxsl_core::style::SurfaceStyle>) -> core::result::Result<Self, wxsl_core::lighting::LightingError>
+impl core::clone::Clone for wxsl_core::lighting::LightingSet
+pub fn wxsl_core::lighting::LightingSet::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_core::lighting::LightingSet
+impl core::cmp::PartialEq for wxsl_core::lighting::LightingSet
+pub fn wxsl_core::lighting::LightingSet::eq(&self, &Self) -> bool
+impl core::default::Default for wxsl_core::lighting::LightingSet
+pub fn wxsl_core::lighting::LightingSet::default() -> Self
+impl core::fmt::Debug for wxsl_core::lighting::LightingSet
+pub fn wxsl_core::lighting::LightingSet::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for wxsl_core::lighting::LightingSet
+impl core::marker::Freeze for wxsl_core::lighting::LightingSet
+impl core::marker::Send for wxsl_core::lighting::LightingSet
+impl core::marker::Sync for wxsl_core::lighting::LightingSet
+impl core::marker::Unpin for wxsl_core::lighting::LightingSet
+impl core::marker::UnsafeUnpin for wxsl_core::lighting::LightingSet
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::lighting::LightingSet
+impl core::panic::unwind_safe::UnwindSafe for wxsl_core::lighting::LightingSet
 pub struct wxsl_core::MacroDef
 pub wxsl_core::MacroDef::default: wxsl_core::macros::MacroValue
 pub wxsl_core::MacroDef::doc: alloc::string::String
@@ -4017,8 +4359,10 @@ pub wxsl_core::MaterialConfig::forward_shaded: bool
 pub wxsl_core::MaterialConfig::macros: wxsl_core::macros::MacroSet
 pub wxsl_core::MaterialConfig::max_layers: i32
 pub wxsl_core::MaterialConfig::model: core::option::Option<alloc::string::String>
+pub wxsl_core::MaterialConfig::overlay: bool
 pub wxsl_core::MaterialConfig::receive_shadow: bool
 pub wxsl_core::MaterialConfig::render_order: i32
+pub wxsl_core::MaterialConfig::style: core::option::Option<alloc::string::String>
 pub wxsl_core::MaterialConfig::tags: wxsl_core::scene::Tags
 impl wxsl_core::material::MaterialConfig
 pub fn wxsl_core::material::MaterialConfig::forward_shaded(self, bool) -> Self
@@ -4028,8 +4372,10 @@ pub fn wxsl_core::material::MaterialConfig::with_features(self, alloc::vec::Vec<
 pub fn wxsl_core::material::MaterialConfig::with_macros(wxsl_core::macros::MacroSet) -> Self
 pub fn wxsl_core::material::MaterialConfig::with_max_layers(self, i32) -> Self
 pub fn wxsl_core::material::MaterialConfig::with_model(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn wxsl_core::material::MaterialConfig::with_overlay(self, bool) -> Self
 pub fn wxsl_core::material::MaterialConfig::with_render_order(self, i32) -> Self
 pub fn wxsl_core::material::MaterialConfig::with_shadows(self, bool, bool) -> Self
+pub fn wxsl_core::material::MaterialConfig::with_style(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn wxsl_core::material::MaterialConfig::with_tags(self, wxsl_core::scene::Tags) -> Self
 impl core::clone::Clone for wxsl_core::material::MaterialConfig
 pub fn wxsl_core::material::MaterialConfig::clone(&self) -> Self
@@ -4110,6 +4456,58 @@ impl core::marker::Unpin for wxsl_core::resources::MaterialInterface
 impl core::marker::UnsafeUnpin for wxsl_core::resources::MaterialInterface
 impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::resources::MaterialInterface
 impl core::panic::unwind_safe::UnwindSafe for wxsl_core::resources::MaterialInterface
+pub struct wxsl_core::MaterialStage(_)
+impl wxsl_core::abi::MaterialStage
+pub const wxsl_core::abi::MaterialStage::ALL: &'static [wxsl_core::abi::MaterialStage]
+pub const wxsl_core::abi::MaterialStage::DEPTH_ONLY: wxsl_core::abi::MaterialStage
+pub const wxsl_core::abi::MaterialStage::FORWARD_LIT: wxsl_core::abi::MaterialStage
+pub const wxsl_core::abi::MaterialStage::GBUFFER: wxsl_core::abi::MaterialStage
+pub const wxsl_core::abi::MaterialStage::PEEL_BACK: wxsl_core::abi::MaterialStage
+pub const wxsl_core::abi::MaterialStage::PEEL_DEPTH: wxsl_core::abi::MaterialStage
+pub const wxsl_core::abi::MaterialStage::PEEL_FRONT: wxsl_core::abi::MaterialStage
+pub const wxsl_core::abi::MaterialStage::PEEL_RESOLVE: wxsl_core::abi::MaterialStage
+pub const wxsl_core::abi::MaterialStage::REFRACTION_DEPTH: wxsl_core::abi::MaterialStage
+pub const wxsl_core::abi::MaterialStage::REFRACTION_SURFACE: wxsl_core::abi::MaterialStage
+pub const wxsl_core::abi::MaterialStage::SHADOW: wxsl_core::abi::MaterialStage
+pub const wxsl_core::abi::MaterialStage::VELOCITY: wxsl_core::abi::MaterialStage
+pub fn wxsl_core::abi::MaterialStage::always_has_fragment(self) -> bool
+pub fn wxsl_core::abi::MaterialStage::color_targets(self) -> usize
+pub fn wxsl_core::abi::MaterialStage::desc(self) -> &'static wxsl_core::abi::MaterialStageDesc
+pub fn wxsl_core::abi::MaterialStage::fragment_entry(self) -> &'static str
+pub fn wxsl_core::abi::MaterialStage::from_index(usize) -> core::option::Option<Self>
+pub fn wxsl_core::abi::MaterialStage::index(self) -> usize
+pub fn wxsl_core::abi::MaterialStage::name(self) -> &'static str
+pub fn wxsl_core::abi::MaterialStage::needs_surface(self) -> bool
+pub fn wxsl_core::abi::MaterialStage::output(self) -> wxsl_core::abi::StageOutput
+pub fn wxsl_core::abi::MaterialStage::parse(&str) -> core::option::Option<Self>
+impl core::clone::Clone for wxsl_core::abi::MaterialStage
+pub fn wxsl_core::abi::MaterialStage::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_core::abi::MaterialStage
+impl core::cmp::Ord for wxsl_core::abi::MaterialStage
+pub fn wxsl_core::abi::MaterialStage::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for wxsl_core::abi::MaterialStage
+pub fn wxsl_core::abi::MaterialStage::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for wxsl_core::abi::MaterialStage
+pub fn wxsl_core::abi::MaterialStage::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::default::Default for wxsl_core::abi::MaterialStage
+pub fn wxsl_core::abi::MaterialStage::default() -> Self
+impl core::fmt::Debug for wxsl_core::abi::MaterialStage
+pub fn wxsl_core::abi::MaterialStage::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for wxsl_core::abi::MaterialStage
+pub fn wxsl_core::abi::MaterialStage::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for wxsl_core::abi::MaterialStage
+pub fn wxsl_core::abi::MaterialStage::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for wxsl_core::abi::MaterialStage
+impl core::marker::StructuralPartialEq for wxsl_core::abi::MaterialStage
+impl serde_core::ser::Serialize for wxsl_core::abi::MaterialStage
+pub fn wxsl_core::abi::MaterialStage::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
+impl core::marker::Freeze for wxsl_core::abi::MaterialStage
+impl core::marker::Send for wxsl_core::abi::MaterialStage
+impl core::marker::Sync for wxsl_core::abi::MaterialStage
+impl core::marker::Unpin for wxsl_core::abi::MaterialStage
+impl core::marker::UnsafeUnpin for wxsl_core::abi::MaterialStage
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::abi::MaterialStage
+impl core::panic::unwind_safe::UnwindSafe for wxsl_core::abi::MaterialStage
 pub struct wxsl_core::MeshEntry
 pub wxsl_core::MeshEntry::name: alloc::string::String
 pub wxsl_core::MeshEntry::source: wxsl_core::scene::MeshSource
@@ -4133,6 +4531,27 @@ impl core::marker::Unpin for wxsl_core::scene::MeshEntry
 impl core::marker::UnsafeUnpin for wxsl_core::scene::MeshEntry
 impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::scene::MeshEntry
 impl core::panic::unwind_safe::UnwindSafe for wxsl_core::scene::MeshEntry
+pub struct wxsl_core::ModelExtra
+pub wxsl_core::ModelExtra::pack: &'static str
+pub wxsl_core::ModelExtra::target: wxsl_core::abi::GBufferTarget
+impl core::clone::Clone for wxsl_core::lighting::ModelExtra
+pub fn wxsl_core::lighting::ModelExtra::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_core::lighting::ModelExtra
+impl core::cmp::PartialEq for wxsl_core::lighting::ModelExtra
+pub fn wxsl_core::lighting::ModelExtra::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wxsl_core::lighting::ModelExtra
+pub fn wxsl_core::lighting::ModelExtra::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for wxsl_core::lighting::ModelExtra
+pub fn wxsl_core::lighting::ModelExtra::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for wxsl_core::lighting::ModelExtra
+impl core::marker::StructuralPartialEq for wxsl_core::lighting::ModelExtra
+impl core::marker::Freeze for wxsl_core::lighting::ModelExtra
+impl core::marker::Send for wxsl_core::lighting::ModelExtra
+impl core::marker::Sync for wxsl_core::lighting::ModelExtra
+impl core::marker::Unpin for wxsl_core::lighting::ModelExtra
+impl core::marker::UnsafeUnpin for wxsl_core::lighting::ModelExtra
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::lighting::ModelExtra
+impl core::panic::unwind_safe::UnwindSafe for wxsl_core::lighting::ModelExtra
 pub struct wxsl_core::Node
 pub wxsl_core::Node::color: core::option::Option<[f32; 3]>
 pub wxsl_core::Node::def: alloc::string::String
@@ -4271,6 +4690,29 @@ impl core::marker::Unpin for wxsl_core::node::NodeRegistry
 impl core::marker::UnsafeUnpin for wxsl_core::node::NodeRegistry
 impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::node::NodeRegistry
 impl core::panic::unwind_safe::UnwindSafe for wxsl_core::node::NodeRegistry
+pub struct wxsl_core::PlanarReflection
+impl wxsl_core::reflection::PlanarReflection
+pub fn wxsl_core::reflection::PlanarReflection::distance(self) -> f32
+pub fn wxsl_core::reflection::PlanarReflection::equation(self) -> [f32; 4]
+pub fn wxsl_core::reflection::PlanarReflection::matrix(self) -> [[f32; 4]; 4]
+pub fn wxsl_core::reflection::PlanarReflection::new([f32; 3], f32) -> core::option::Option<Self>
+pub fn wxsl_core::reflection::PlanarReflection::normal(self) -> [f32; 3]
+pub fn wxsl_core::reflection::PlanarReflection::reflect_point(self, [f32; 3]) -> [f32; 3]
+impl core::clone::Clone for wxsl_core::reflection::PlanarReflection
+pub fn wxsl_core::reflection::PlanarReflection::clone(&self) -> Self
+impl core::cmp::PartialEq for wxsl_core::reflection::PlanarReflection
+pub fn wxsl_core::reflection::PlanarReflection::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wxsl_core::reflection::PlanarReflection
+pub fn wxsl_core::reflection::PlanarReflection::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for wxsl_core::reflection::PlanarReflection
+impl core::marker::StructuralPartialEq for wxsl_core::reflection::PlanarReflection
+impl core::marker::Freeze for wxsl_core::reflection::PlanarReflection
+impl core::marker::Send for wxsl_core::reflection::PlanarReflection
+impl core::marker::Sync for wxsl_core::reflection::PlanarReflection
+impl core::marker::Unpin for wxsl_core::reflection::PlanarReflection
+impl core::marker::UnsafeUnpin for wxsl_core::reflection::PlanarReflection
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::reflection::PlanarReflection
+impl core::panic::unwind_safe::UnwindSafe for wxsl_core::reflection::PlanarReflection
 pub struct wxsl_core::ResolvedMaterialConfig
 pub wxsl_core::ResolvedMaterialConfig::bakes: bool
 pub wxsl_core::ResolvedMaterialConfig::cast_shadow: bool
@@ -4279,6 +4721,7 @@ pub wxsl_core::ResolvedMaterialConfig::forward_shaded: bool
 pub wxsl_core::ResolvedMaterialConfig::lighting: wxsl_core::lighting::MaterialLighting
 pub wxsl_core::ResolvedMaterialConfig::macros: wxsl_core::macros::MacroSet
 pub wxsl_core::ResolvedMaterialConfig::max_layers: i32
+pub wxsl_core::ResolvedMaterialConfig::overlay: bool
 pub wxsl_core::ResolvedMaterialConfig::render_order: i32
 pub wxsl_core::ResolvedMaterialConfig::tags: wxsl_core::scene::Tags
 impl wxsl_core::material::ResolvedMaterialConfig
@@ -4322,6 +4765,34 @@ impl core::marker::Unpin for wxsl_core::resources::ResourceBinding
 impl core::marker::UnsafeUnpin for wxsl_core::resources::ResourceBinding
 impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::resources::ResourceBinding
 impl core::panic::unwind_safe::UnwindSafe for wxsl_core::resources::ResourceBinding
+pub struct wxsl_core::SamplerEntry
+pub wxsl_core::SamplerEntry::mag: wxsl_core::scene::Filter
+pub wxsl_core::SamplerEntry::min: wxsl_core::scene::Filter
+pub wxsl_core::SamplerEntry::mipmap: wxsl_core::scene::Filter
+pub wxsl_core::SamplerEntry::wrap_u: wxsl_core::scene::Wrap
+pub wxsl_core::SamplerEntry::wrap_v: wxsl_core::scene::Wrap
+impl core::clone::Clone for wxsl_core::scene::SamplerEntry
+pub fn wxsl_core::scene::SamplerEntry::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_core::scene::SamplerEntry
+impl core::cmp::PartialEq for wxsl_core::scene::SamplerEntry
+pub fn wxsl_core::scene::SamplerEntry::eq(&self, &Self) -> bool
+impl core::default::Default for wxsl_core::scene::SamplerEntry
+pub fn wxsl_core::scene::SamplerEntry::default() -> Self
+impl core::fmt::Debug for wxsl_core::scene::SamplerEntry
+pub fn wxsl_core::scene::SamplerEntry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for wxsl_core::scene::SamplerEntry
+impl core::marker::StructuralPartialEq for wxsl_core::scene::SamplerEntry
+impl serde_core::ser::Serialize for wxsl_core::scene::SamplerEntry
+pub fn wxsl_core::scene::SamplerEntry::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for wxsl_core::scene::SamplerEntry where wxsl_core::scene::SamplerEntry: core::default::Default
+pub fn wxsl_core::scene::SamplerEntry::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for wxsl_core::scene::SamplerEntry
+impl core::marker::Send for wxsl_core::scene::SamplerEntry
+impl core::marker::Sync for wxsl_core::scene::SamplerEntry
+impl core::marker::Unpin for wxsl_core::scene::SamplerEntry
+impl core::marker::UnsafeUnpin for wxsl_core::scene::SamplerEntry
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::scene::SamplerEntry
+impl core::panic::unwind_safe::UnwindSafe for wxsl_core::scene::SamplerEntry
 pub struct wxsl_core::Scene
 pub wxsl_core::Scene::environment: core::option::Option<wxsl_core::scene::SceneEnvironment>
 pub wxsl_core::Scene::instances: alloc::vec::Vec<wxsl_core::scene::Instance>
@@ -4362,6 +4833,85 @@ impl core::marker::Unpin for wxsl_core::scene::Scene
 impl core::marker::UnsafeUnpin for wxsl_core::scene::Scene
 impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::scene::Scene
 impl core::panic::unwind_safe::UnwindSafe for wxsl_core::scene::Scene
+pub struct wxsl_core::SceneCamera
+pub wxsl_core::SceneCamera::far: f32
+pub wxsl_core::SceneCamera::name: alloc::string::String
+pub wxsl_core::SceneCamera::near: f32
+pub wxsl_core::SceneCamera::node: core::option::Option<usize>
+pub wxsl_core::SceneCamera::projection: wxsl_core::scene::Projection
+impl wxsl_core::scene::SceneCamera
+pub fn wxsl_core::scene::SceneCamera::new(impl core::convert::Into<alloc::string::String>) -> Self
+pub fn wxsl_core::scene::SceneCamera::with_node(self, usize) -> Self
+impl core::clone::Clone for wxsl_core::scene::SceneCamera
+pub fn wxsl_core::scene::SceneCamera::clone(&self) -> Self
+impl core::cmp::PartialEq for wxsl_core::scene::SceneCamera
+pub fn wxsl_core::scene::SceneCamera::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wxsl_core::scene::SceneCamera
+pub fn wxsl_core::scene::SceneCamera::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for wxsl_core::scene::SceneCamera
+impl serde_core::ser::Serialize for wxsl_core::scene::SceneCamera
+pub fn wxsl_core::scene::SceneCamera::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for wxsl_core::scene::SceneCamera
+pub fn wxsl_core::scene::SceneCamera::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for wxsl_core::scene::SceneCamera
+impl core::marker::Send for wxsl_core::scene::SceneCamera
+impl core::marker::Sync for wxsl_core::scene::SceneCamera
+impl core::marker::Unpin for wxsl_core::scene::SceneCamera
+impl core::marker::UnsafeUnpin for wxsl_core::scene::SceneCamera
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::scene::SceneCamera
+impl core::panic::unwind_safe::UnwindSafe for wxsl_core::scene::SceneCamera
+pub struct wxsl_core::SceneEnvironment
+pub wxsl_core::SceneEnvironment::cameras: alloc::vec::Vec<wxsl_core::scene::SceneCamera>
+pub wxsl_core::SceneEnvironment::lights: alloc::vec::Vec<wxsl_core::scene::SceneLight>
+impl core::clone::Clone for wxsl_core::scene::SceneEnvironment
+pub fn wxsl_core::scene::SceneEnvironment::clone(&self) -> Self
+impl core::cmp::PartialEq for wxsl_core::scene::SceneEnvironment
+pub fn wxsl_core::scene::SceneEnvironment::eq(&self, &Self) -> bool
+impl core::default::Default for wxsl_core::scene::SceneEnvironment
+pub fn wxsl_core::scene::SceneEnvironment::default() -> Self
+impl core::fmt::Debug for wxsl_core::scene::SceneEnvironment
+pub fn wxsl_core::scene::SceneEnvironment::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for wxsl_core::scene::SceneEnvironment
+impl serde_core::ser::Serialize for wxsl_core::scene::SceneEnvironment
+pub fn wxsl_core::scene::SceneEnvironment::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for wxsl_core::scene::SceneEnvironment
+pub fn wxsl_core::scene::SceneEnvironment::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for wxsl_core::scene::SceneEnvironment
+impl core::marker::Send for wxsl_core::scene::SceneEnvironment
+impl core::marker::Sync for wxsl_core::scene::SceneEnvironment
+impl core::marker::Unpin for wxsl_core::scene::SceneEnvironment
+impl core::marker::UnsafeUnpin for wxsl_core::scene::SceneEnvironment
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::scene::SceneEnvironment
+impl core::panic::unwind_safe::UnwindSafe for wxsl_core::scene::SceneEnvironment
+pub struct wxsl_core::SceneLight
+pub wxsl_core::SceneLight::casts_shadow: bool
+pub wxsl_core::SceneLight::color: [f32; 3]
+pub wxsl_core::SceneLight::intensity: f32
+pub wxsl_core::SceneLight::kind: wxsl_core::scene::SceneLightKind
+pub wxsl_core::SceneLight::name: alloc::string::String
+pub wxsl_core::SceneLight::node: core::option::Option<usize>
+pub wxsl_core::SceneLight::range: f32
+impl wxsl_core::scene::SceneLight
+pub fn wxsl_core::scene::SceneLight::new(impl core::convert::Into<alloc::string::String>, wxsl_core::scene::SceneLightKind) -> Self
+pub fn wxsl_core::scene::SceneLight::with_node(self, usize) -> Self
+impl core::clone::Clone for wxsl_core::scene::SceneLight
+pub fn wxsl_core::scene::SceneLight::clone(&self) -> Self
+impl core::cmp::PartialEq for wxsl_core::scene::SceneLight
+pub fn wxsl_core::scene::SceneLight::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wxsl_core::scene::SceneLight
+pub fn wxsl_core::scene::SceneLight::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for wxsl_core::scene::SceneLight
+impl serde_core::ser::Serialize for wxsl_core::scene::SceneLight
+pub fn wxsl_core::scene::SceneLight::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for wxsl_core::scene::SceneLight
+pub fn wxsl_core::scene::SceneLight::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for wxsl_core::scene::SceneLight
+impl core::marker::Send for wxsl_core::scene::SceneLight
+impl core::marker::Sync for wxsl_core::scene::SceneLight
+impl core::marker::Unpin for wxsl_core::scene::SceneLight
+impl core::marker::UnsafeUnpin for wxsl_core::scene::SceneLight
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::scene::SceneLight
+impl core::panic::unwind_safe::UnwindSafe for wxsl_core::scene::SceneLight
 pub struct wxsl_core::Socket
 pub wxsl_core::Socket::combine: core::option::Option<wxsl_core::node::Combined>
 pub wxsl_core::Socket::constant: bool
@@ -4430,6 +4980,63 @@ impl core::marker::Unpin for wxsl_core::graph::SocketRef
 impl core::marker::UnsafeUnpin for wxsl_core::graph::SocketRef
 impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::graph::SocketRef
 impl core::panic::unwind_safe::UnwindSafe for wxsl_core::graph::SocketRef
+pub struct wxsl_core::StyleLighting
+pub wxsl_core::StyleLighting::ambient: &'static str
+pub wxsl_core::StyleLighting::emission: bool
+pub wxsl_core::StyleLighting::light: &'static str
+pub wxsl_core::StyleLighting::resolve: &'static str
+impl core::clone::Clone for wxsl_core::style::StyleLighting
+pub fn wxsl_core::style::StyleLighting::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_core::style::StyleLighting
+impl core::cmp::PartialEq for wxsl_core::style::StyleLighting
+pub fn wxsl_core::style::StyleLighting::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wxsl_core::style::StyleLighting
+pub fn wxsl_core::style::StyleLighting::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for wxsl_core::style::StyleLighting
+pub fn wxsl_core::style::StyleLighting::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for wxsl_core::style::StyleLighting
+impl core::marker::StructuralPartialEq for wxsl_core::style::StyleLighting
+impl core::marker::Freeze for wxsl_core::style::StyleLighting
+impl core::marker::Send for wxsl_core::style::StyleLighting
+impl core::marker::Sync for wxsl_core::style::StyleLighting
+impl core::marker::Unpin for wxsl_core::style::StyleLighting
+impl core::marker::UnsafeUnpin for wxsl_core::style::StyleLighting
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::style::StyleLighting
+impl core::panic::unwind_safe::UnwindSafe for wxsl_core::style::StyleLighting
+#[non_exhaustive] pub struct wxsl_core::SurfaceStyle
+pub wxsl_core::SurfaceStyle::doc: &'static str
+pub wxsl_core::SurfaceStyle::glass: core::option::Option<&'static str>
+pub wxsl_core::SurfaceStyle::id: u32
+pub wxsl_core::SurfaceStyle::lighting: core::option::Option<wxsl_core::style::StyleLighting>
+pub wxsl_core::SurfaceStyle::module: &'static str
+pub wxsl_core::SurfaceStyle::name: &'static str
+pub wxsl_core::SurfaceStyle::surface: core::option::Option<&'static str>
+pub wxsl_core::SurfaceStyle::unlit: core::option::Option<&'static str>
+impl wxsl_core::style::SurfaceStyle
+pub const fn wxsl_core::style::SurfaceStyle::glass(self, &'static str) -> Self
+pub const fn wxsl_core::style::SurfaceStyle::lighting(self, wxsl_core::style::StyleLighting) -> Self
+pub const fn wxsl_core::style::SurfaceStyle::new(u32, &'static str, &'static str, &'static str) -> Self
+pub fn wxsl_core::style::SurfaceStyle::output_def(&self) -> wxsl_core::node::NodeDefinition
+pub const fn wxsl_core::style::SurfaceStyle::surface(self, &'static str) -> Self
+pub const fn wxsl_core::style::SurfaceStyle::unlit(self, &'static str) -> Self
+impl core::clone::Clone for wxsl_core::style::SurfaceStyle
+pub fn wxsl_core::style::SurfaceStyle::clone(&self) -> Self
+impl core::cmp::Eq for wxsl_core::style::SurfaceStyle
+impl core::cmp::PartialEq for wxsl_core::style::SurfaceStyle
+pub fn wxsl_core::style::SurfaceStyle::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wxsl_core::style::SurfaceStyle
+pub fn wxsl_core::style::SurfaceStyle::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for wxsl_core::style::SurfaceStyle
+pub fn wxsl_core::style::SurfaceStyle::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for wxsl_core::style::SurfaceStyle
+impl core::marker::StructuralPartialEq for wxsl_core::style::SurfaceStyle
+impl core::marker::Freeze for wxsl_core::style::SurfaceStyle
+impl core::marker::Send for wxsl_core::style::SurfaceStyle
+impl core::marker::Sync for wxsl_core::style::SurfaceStyle
+impl core::marker::Unpin for wxsl_core::style::SurfaceStyle
+impl core::marker::UnsafeUnpin for wxsl_core::style::SurfaceStyle
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::style::SurfaceStyle
+impl core::panic::unwind_safe::UnwindSafe for wxsl_core::style::SurfaceStyle
 pub struct wxsl_core::Tags(_)
 impl wxsl_core::scene::Tags
 pub const wxsl_core::scene::Tags::EMPTY: &'static wxsl_core::scene::Tags
@@ -4471,6 +5078,32 @@ impl core::marker::Unpin for wxsl_core::scene::Tags
 impl core::marker::UnsafeUnpin for wxsl_core::scene::Tags
 impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::scene::Tags
 impl core::panic::unwind_safe::UnwindSafe for wxsl_core::scene::Tags
+pub struct wxsl_core::TextureEntry
+pub wxsl_core::TextureEntry::color_space: wxsl_core::scene::ColorSpace
+pub wxsl_core::TextureEntry::name: alloc::string::String
+pub wxsl_core::TextureEntry::sampler: wxsl_core::scene::SamplerEntry
+pub wxsl_core::TextureEntry::source: wxsl_core::scene::TextureSource
+impl wxsl_core::scene::TextureEntry
+pub fn wxsl_core::scene::TextureEntry::new(impl core::convert::Into<alloc::string::String>, wxsl_core::scene::TextureSource) -> Self
+pub fn wxsl_core::scene::TextureEntry::with_color_space(self, wxsl_core::scene::ColorSpace) -> Self
+impl core::clone::Clone for wxsl_core::scene::TextureEntry
+pub fn wxsl_core::scene::TextureEntry::clone(&self) -> Self
+impl core::cmp::PartialEq for wxsl_core::scene::TextureEntry
+pub fn wxsl_core::scene::TextureEntry::eq(&self, &Self) -> bool
+impl core::fmt::Debug for wxsl_core::scene::TextureEntry
+pub fn wxsl_core::scene::TextureEntry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for wxsl_core::scene::TextureEntry
+impl serde_core::ser::Serialize for wxsl_core::scene::TextureEntry
+pub fn wxsl_core::scene::TextureEntry::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for wxsl_core::scene::TextureEntry
+pub fn wxsl_core::scene::TextureEntry::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Freeze for wxsl_core::scene::TextureEntry
+impl core::marker::Send for wxsl_core::scene::TextureEntry
+impl core::marker::Sync for wxsl_core::scene::TextureEntry
+impl core::marker::Unpin for wxsl_core::scene::TextureEntry
+impl core::marker::UnsafeUnpin for wxsl_core::scene::TextureEntry
+impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::scene::TextureEntry
+impl core::panic::unwind_safe::UnwindSafe for wxsl_core::scene::TextureEntry
 pub struct wxsl_core::UserBlock
 pub wxsl_core::UserBlock::layout: wxsl_core::resources::BufferLayout
 pub wxsl_core::UserBlock::name: wxsl_core::wxsl::WxslIdent
@@ -4519,3 +5152,5 @@ impl core::marker::Unpin for wxsl_core::node::WxslFunction
 impl core::marker::UnsafeUnpin for wxsl_core::node::WxslFunction
 impl core::panic::unwind_safe::RefUnwindSafe for wxsl_core::node::WxslFunction
 impl core::panic::unwind_safe::UnwindSafe for wxsl_core::node::WxslFunction
+pub const wxsl_core::MAX_LIGHTS: usize
+pub const wxsl_core::SURFACE_OUTPUT_ID: &str

@@ -33,9 +33,11 @@ pub(crate) fn apply(demo: &Demo, renderer: &mut Renderer) -> Result<(), Box<dyn 
         Some(_) => wxsl::core::lighting::default_set()?,
         None => wxsl::core::lighting::default_single_set(),
     };
+    let set = set.with_styles(demo.style.and_then(wxsl::core::style::shipped))?;
     if renderer.lighting() != &set {
         renderer.set_lighting(set)?;
     }
+    renderer.set_surface_style(demo.style.unwrap_or(wxsl::core::style::PHOTOREAL))?;
     if !demo.features.is_empty() && renderer.features() != demo.features {
         renderer.set_features(demo.features)?;
     }

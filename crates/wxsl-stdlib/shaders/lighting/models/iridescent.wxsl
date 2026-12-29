@@ -25,13 +25,24 @@ import package::wxsl::bindings::{
 };
 import package::wxsl::surface::{Surface, SurfaceContext};
 
+// The thickness is split into a multiple of 32 nm, which a 16-bit float
+// holds exactly, and the rest: a film a few hundred nanometres thick would
+// otherwise round by up to half a nanometre in the G-buffer, which shows
+// where a channel's response is steep.
 fn pack_iridescence(surface: Surface) -> vec4f {
+    let thickness = clamp(surface.iridescence_thickness, 0.0, 65504.0);
+    let coarse = floor(thickness / 32.0) * 32.0;
     return vec4f(
         saturate(surface.iridescence_strength),
-        clamp(surface.iridescence_thickness, 0.0, 65504.0),
+        coarse,
         clamp(surface.iridescence_ior, 1.0, 3.0),
-        0.0,
+        thickness - coarse,
     );
+}
+
+// The film thickness `pack_iridescence` stored, in nanometres.
+fn film_thickness(extra: vec4f) -> f32 {
+    return extra.y + extra.w;
 }
 
 fn lighting_iridescent(
@@ -40,7 +51,8 @@ fn lighting_iridescent(
     light: LightSample,
     extra: vec4f,
 ) -> vec3f {
-    if extra.x <= 0.0 || extra.y <= 0.0 {
+    let thickness = film_thickness(extra);
+    if extra.x <= 0.0 || thickness <= 0.0 {
         return lighting_pbr(surface, ctx, light, extra);
     }
     let normal = normalize(surface.normal);
@@ -55,7 +67,7 @@ fn lighting_iridescent(
     let v_dot_h = saturate(dot(view, half_vector));
     let f0 = mix(vec3f(0.04), surface.base_color, saturate(surface.metallic));
     let base_fresnel = fresnel_schlick(f0, v_dot_h);
-    let film_fresnel = clamp(iridescence(f0, v_dot_h, extra.y, extra.z), vec3f(0.0), vec3f(1.0));
+    let film_fresnel = clamp(iridescence(f0, v_dot_h, thickness, extra.z), vec3f(0.0), vec3f(1.0));
     let fresnel = mix(base_fresnel, film_fresnel, extra.x);
     let specular = fresnel * distribution_ggx(n_dot_h, surface.roughness)
         * visibility_smith(n_dot_v, n_dot_l, surface.roughness);
@@ -75,8 +87,9 @@ fn ambient_iridescent(surface: Surface, ctx: SurfaceContext, extra: vec4f) -> ve
     // place of Schlick's where there is a film. Restated from the
     // library's default ambient, which a model module cannot call.
     var reflectance = f0 * brdf.x + vec3f(brdf.y);
-    if extra.x > 0.0 && extra.y > 0.0 {
-        let film = clamp(iridescence(f0, max(n_dot_v, 1e-4), extra.y, extra.z), vec3f(0.0), vec3f(1.0));
+    let thickness = film_thickness(extra);
+    if extra.x > 0.0 && thickness > 0.0 {
+        let film = clamp(iridescence(f0, max(n_dot_v, 1e-4), thickness, extra.z), vec3f(0.0), vec3f(1.0));
         reflectance = mix(reflectance, film * (brdf.x + brdf.y), saturate(extra.x));
     }
     if scene.environment_enabled > 0.0 {

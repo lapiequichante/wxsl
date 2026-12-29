@@ -1,0 +1,103 @@
+// The blueprint, neon, comic, manga and risograph styles
+//
+// Inks on a sheet, and the neon's light on black. The dots are the press's, not
+// the drawing's: they are laid on the page, all of one size whatever is behind
+// them. On the surfaces, perspective would line them up into stripes.
+//
+// Colours are exposed radiances, like the drawings'.
+
+import package::color::luminance::luminance;
+import package::lighting::styles::crayon::shade_of;
+
+// The exposed radiance of the paper.
+const PAPER: f32 = 1.8;
+// Rows of dots in the height of the page.
+const ROWS: f32 = 96.0;
+// The share of a dot's threshold its edge is soft over.
+const SOFT: f32 = 0.13;
+// The blueprint's sheet, and its lines.
+const BLUE: vec3f = vec3f(0.015, 0.075, 0.34);
+const CHALK: vec3f = vec3f(1.15, 1.4, 1.75);
+// The neon's darkness and its two tubes.
+const NIGHT: vec3f = vec3f(0.004, 0.004, 0.012);
+const CYAN: vec3f = vec3f(0.03, 0.9, 1.5);
+const MAGENTA: vec3f = vec3f(1.5, 0.05, 0.95);
+// The risograph's stock and its three inks, each as what it lets through.
+const STOCK: vec3f = vec3f(1.0, 0.95, 0.85);
+const FLUO_PINK: vec3f = vec3f(1.0, 0.13, 0.3);
+const TEAL: vec3f = vec3f(0.01, 0.35, 0.55);
+const YELLOW: vec3f = vec3f(1.0, 0.75, 0.07);
+
+// How much ink reaches a point of the `page` through a screen of dots turned
+// by `angle`: it is inked where the tone is above this, 0 on a dot and 1
+// between four.
+fn dots(page: vec2f, angle: f32) -> f32 {
+    let c = cos(angle);
+    let s = sin(angle);
+    let turn = mat2x2f(c, -s, s, c);
+    let wave = cos(6.2831853 * ROWS * (turn * page));
+    return 0.5 - 0.25 * (wave.x + wave.y);
+}
+
+fn inked(tone: f32, dot: f32) -> f32 {
+    // Bare paper and a full tone have no dots at all.
+    let reach = tone * (1.0 + 2.0 * SOFT) - SOFT;
+    return smoothstep(-SOFT, SOFT, reach - dot);
+}
+
+// White lines, `ink` of them, over a sheet that `lightness` pales a little.
+fn blueprint_draw(ink: f32, lightness: f32) -> vec3f {
+    return mix(BLUE, CHALK, saturate(0.42 * ink + 0.15 * lightness * lightness));
+}
+
+// A dark surface edged with light: `edge`, 0 to 1, in a hue that turns with
+// `side`, and a trace of the surface's own colour in the light.
+fn neon_draw(color: vec3f, level: f32, edge: f32, side: f32) -> vec3f {
+    let tube = mix(CYAN, MAGENTA, smoothstep(-0.5, 0.5, side));
+    return NIGHT + color * (0.12 * level / (1.0 + level)) + tube * edge;
+}
+
+// A light no surface has, such as the sky's, in the neon's night.
+fn neon_light(light: vec3f) -> vec3f {
+    let level = luminance(light);
+    return NIGHT + light * (0.06 / (0.3 + level));
+}
+
+// Flat colours, a shadow of dots, then a solid one.
+fn comic_draw(color: vec3f, level: f32, dot: f32) -> vec3f {
+    let dark = shade_of(level);
+    let value = max(max(color.r, max(color.g, color.b)), 1e-4);
+    // A few values of a purer hue.
+    let steps = sqrt(saturate(value)) * 4.0;
+    let share = (floor(steps) + smoothstep(0.4, 0.6, fract(steps)) + 0.2) / 4.2;
+    // Not the darkest, where a step would draw every stain of a texture.
+    let flat_value = mix(1.3 * value, pow(share, 1.5), smoothstep(1.2, 2.2, steps));
+    // Greys stay grey.
+    let full = saturate(color / value);
+    let purity = smoothstep(0.35, 0.65, 1.0 - min(full.r, min(full.g, full.b)));
+    let hue = mix(vec3f(1.0), pow(full, vec3f(1.35)), purity);
+    let lit = hue * flat_value;
+    let shadow = lit * vec3f(0.3, 0.27, 0.5);
+    let toned = mix(lit, shadow, inked(smoothstep(0.3, 0.72, dark), dot));
+    return PAPER * mix(toned, toned * 0.12, smoothstep(0.86, 0.9, dark));
+}
+
+// Black on white: a tone is dots, and the darkest is solid.
+fn manga_draw(lightness: f32, level: f32, dot: f32) -> vec3f {
+    let light = (1.0 - 0.85 * shade_of(level)) * (0.45 + 0.55 * lightness);
+    let tone = smoothstep(0.14, 0.86, 1.0 - light);
+    return vec3f(PAPER * mix(1.0, 0.004, inked(tone, dot)));
+}
+
+// Three inks over each other, two of them in dots.
+fn riso_draw(color: vec3f, level: f32, screens: vec2f) -> vec3f {
+    let light = 1.0 - 0.65 * shade_of(level);
+    let seen = sqrt(saturate(color)) * light;
+    // Ink the way a loud print does: past what the colour asks.
+    let tone = saturate((vec3f(1.0) - seen) * 1.15 - vec3f(0.22));
+    let teal = mix(vec3f(1.0), TEAL, inked(tone.r, screens.x));
+    let pink = mix(vec3f(1.0), FLUO_PINK, inked(tone.g, screens.y));
+    // Under both others it would turn the shade green.
+    let yellow = mix(vec3f(1.0), YELLOW, tone.b * (1.0 - 0.9 * min(tone.r, tone.g)));
+    return PAPER * STOCK * teal * pink * yellow;
+}

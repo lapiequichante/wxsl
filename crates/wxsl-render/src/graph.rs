@@ -144,6 +144,90 @@ impl Default for ResourcePool {
 }
 
 impl ResourcePool {
+    /// The layout of a pass group of this shape, created on first use.
+    pub(crate) fn bind_layout(
+        &mut self,
+        device: &wgpu::Device,
+        kinds: &[PassBinding],
+    ) -> wgpu::BindGroupLayout {
+        if let Some(layout) = self.bind_layouts.get(kinds) {
+            return layout.clone();
+        }
+        self.bind_layouts
+            .entry(kinds.to_vec())
+            .or_insert_with(|| {
+                let entries: Vec<wgpu::BindGroupLayoutEntry> = kinds
+                    .iter()
+                    .enumerate()
+                    .map(|(binding, kind)| {
+                        // Reads are visible to everything a pass can run;
+                        // writes are compute-only, because a render pass
+                        // writing storage mid-draw is not expressible.
+                        let (visibility, ty) = match *kind {
+                            PassBinding::Texture {
+                                sample_type,
+                                view_dimension,
+                            } => (
+                                wgpu::ShaderStages::VERTEX_FRAGMENT | wgpu::ShaderStages::COMPUTE,
+                                wgpu::BindingType::Texture {
+                                    sample_type,
+                                    view_dimension,
+                                    multisampled: false,
+                                },
+                            ),
+                            PassBinding::StorageTexture {
+                                format,
+                                view_dimension,
+                            } => (
+                                wgpu::ShaderStages::COMPUTE,
+                                wgpu::BindingType::StorageTexture {
+                                    access: wgpu::StorageTextureAccess::WriteOnly,
+                                    format,
+                                    view_dimension,
+                                },
+                            ),
+                            PassBinding::Buffer { read_only, size } => (
+                                if read_only {
+                                    wgpu::ShaderStages::VERTEX_FRAGMENT
+                                        | wgpu::ShaderStages::COMPUTE
+                                } else {
+                                    wgpu::ShaderStages::COMPUTE
+                                },
+                                wgpu::BindingType::Buffer {
+                                    ty: wgpu::BufferBindingType::Storage { read_only },
+                                    has_dynamic_offset: false,
+                                    min_binding_size: wgpu::BufferSize::new(size),
+                                },
+                            ),
+                            // The effect parameters: written by the host
+                            // between frames, read by whatever stage the
+                            // effect runs — so visible to both, unlike a
+                            // storage write which only compute may do.
+                            PassBinding::Uniform { size } => (
+                                wgpu::ShaderStages::VERTEX_FRAGMENT | wgpu::ShaderStages::COMPUTE,
+                                wgpu::BindingType::Buffer {
+                                    ty: wgpu::BufferBindingType::Uniform,
+                                    has_dynamic_offset: false,
+                                    min_binding_size: wgpu::BufferSize::new(u64::from(size)),
+                                },
+                            ),
+                        };
+                        wgpu::BindGroupLayoutEntry {
+                            binding: binding as u32,
+                            visibility,
+                            ty,
+                            count: None,
+                        }
+                    })
+                    .collect();
+                device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                    label: Some("wxsl pass"),
+                    entries: &entries,
+                })
+            })
+            .clone()
+    }
+
     /// An empty pool.
     pub fn new() -> Self {
         ResourcePool {
@@ -402,28 +486,7 @@ impl RenderGraph {
             let (pass_bindings, pass_layout, pass_bind_group) =
                 self.pass_group(device, pool, schedule, pass, params(pass), imports)?;
 
-            let color_formats: Vec<Option<wgpu::ColorTargetState>> = pass
-                .color
-                .iter()
-                .map(|attachment| {
-                    let format = match self.resources()[attachment.resource.index()].shape {
-                        ResourceShape::Texture { format, .. } => format,
-                        ResourceShape::Buffer { .. } => {
-                            return Err(RenderError::Graph(ScheduleError::AttachmentNotATexture {
-                                pass: pass.label.clone(),
-                                resource: self.resources()[attachment.resource.index()]
-                                    .label
-                                    .clone(),
-                            }));
-                        }
-                    };
-                    Ok(Some(wgpu::ColorTargetState {
-                        format: format.to_wgpu(),
-                        blend: attachment.blend.or(pass.state.blend).map(WgpuType::to_wgpu),
-                        write_mask: wgpu::ColorWrites::ALL,
-                    }))
-                })
-                .collect::<Result<Vec<_>, _>>()?;
+            let color_formats = self.pass_targets(pass)?;
             let indirect_buffer = pass
                 .indirect_buffer()
                 .map(|id| {
@@ -638,6 +701,32 @@ impl RenderGraph {
         kinds
     }
 
+    /// The colour targets `pass`'s pipelines write.
+    pub(crate) fn pass_targets(
+        &self,
+        pass: &PassDesc,
+    ) -> Result<Vec<Option<wgpu::ColorTargetState>>, RenderError> {
+        pass.color
+            .iter()
+            .map(|attachment| {
+                let format = match self.resources()[attachment.resource.index()].shape {
+                    ResourceShape::Texture { format, .. } => format,
+                    ResourceShape::Buffer { .. } => {
+                        return Err(RenderError::Graph(ScheduleError::AttachmentNotATexture {
+                            pass: pass.label.clone(),
+                            resource: self.resources()[attachment.resource.index()].label.clone(),
+                        }));
+                    }
+                };
+                Ok(Some(wgpu::ColorTargetState {
+                    format: format.to_wgpu(),
+                    blend: attachment.blend.or(pass.state.blend).map(WgpuType::to_wgpu),
+                    write_mask: wgpu::ColorWrites::ALL,
+                }))
+            })
+            .collect()
+    }
+
     /// Build (or reuse) the pass group's layout and bind group.
     ///
     /// The group is the pass's declared contract in binding order: every
@@ -670,80 +759,7 @@ impl RenderGraph {
         }
         let kinds = self.pass_binding_kinds(pass, params.map(|(_, size)| size));
 
-        let layout = pool
-            .bind_layouts
-            .entry(kinds.clone())
-            .or_insert_with(|| {
-                let entries: Vec<wgpu::BindGroupLayoutEntry> = kinds
-                    .iter()
-                    .enumerate()
-                    .map(|(binding, kind)| {
-                        // Reads are visible to everything a pass can run;
-                        // writes are compute-only, because a render pass
-                        // writing storage mid-draw is not expressible.
-                        let (visibility, ty) = match *kind {
-                            PassBinding::Texture {
-                                sample_type,
-                                view_dimension,
-                            } => (
-                                wgpu::ShaderStages::VERTEX_FRAGMENT | wgpu::ShaderStages::COMPUTE,
-                                wgpu::BindingType::Texture {
-                                    sample_type,
-                                    view_dimension,
-                                    multisampled: false,
-                                },
-                            ),
-                            PassBinding::StorageTexture {
-                                format,
-                                view_dimension,
-                            } => (
-                                wgpu::ShaderStages::COMPUTE,
-                                wgpu::BindingType::StorageTexture {
-                                    access: wgpu::StorageTextureAccess::WriteOnly,
-                                    format,
-                                    view_dimension,
-                                },
-                            ),
-                            PassBinding::Buffer { read_only, size } => (
-                                if read_only {
-                                    wgpu::ShaderStages::VERTEX_FRAGMENT
-                                        | wgpu::ShaderStages::COMPUTE
-                                } else {
-                                    wgpu::ShaderStages::COMPUTE
-                                },
-                                wgpu::BindingType::Buffer {
-                                    ty: wgpu::BufferBindingType::Storage { read_only },
-                                    has_dynamic_offset: false,
-                                    min_binding_size: wgpu::BufferSize::new(size),
-                                },
-                            ),
-                            // The effect parameters: written by the host
-                            // between frames, read by whatever stage the
-                            // effect runs — so visible to both, unlike a
-                            // storage write which only compute may do.
-                            PassBinding::Uniform { size } => (
-                                wgpu::ShaderStages::VERTEX_FRAGMENT | wgpu::ShaderStages::COMPUTE,
-                                wgpu::BindingType::Buffer {
-                                    ty: wgpu::BufferBindingType::Uniform,
-                                    has_dynamic_offset: false,
-                                    min_binding_size: wgpu::BufferSize::new(u64::from(size)),
-                                },
-                            ),
-                        };
-                        wgpu::BindGroupLayoutEntry {
-                            binding: binding as u32,
-                            visibility,
-                            ty,
-                            count: None,
-                        }
-                    })
-                    .collect();
-                device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                    label: Some("wxsl pass"),
-                    entries: &entries,
-                })
-            })
-            .clone();
+        let layout = pool.bind_layout(device, &kinds);
 
         // Reads go to their ring slot at their history; writes to this
         // frame's slot of what they write — unless the resource is

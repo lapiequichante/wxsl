@@ -277,11 +277,13 @@ or scene. pipeline: forward, deferred, or document (the pipeline document). debu
 view_get lists, or shaded: a surface channel (albedo, normal, depth, metallic-roughness, emissive, \
 occlusion; uv, mip level, instance id and material id in forward; feature channels in \
 deferred), or a view of the frame (wireframe, overdraw in forward, light count per cluster, \
-cascades, shadow atlas). A view of the frame stays on across a pipeline change.",
+cascades, shadow atlas). A view of the frame stays on across a pipeline change. surface_style: a style view_get lists \
+(toon, low_poly, pixel_art, clay, graphite, shaded_graphite, watercolor, colored_pencil, crayon, blueprint, neon, comic, manga, risograph) for every surface, or photoreal for each its own.",
             json!({"type": "object", "properties": {
                 "mode": {"type": "string", "enum": ["material", "pipeline", "scene"]},
                 "pipeline": {"type": "string"},
                 "debug_view": {"type": "string"},
+                "surface_style": {"type": "string"},
             }, "additionalProperties": false}),
         ),
         tool(
@@ -472,6 +474,8 @@ struct ViewSet {
     pipeline: Option<String>,
     #[serde(default)]
     debug_view: Option<String>,
+    #[serde(default)]
+    surface_style: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -670,11 +674,13 @@ pub(crate) fn plan(name: &str, arguments: Json) -> Result<Action, PlanError> {
                 mode,
                 pipeline,
                 debug_view,
+                surface_style,
             } = parse(arguments)?;
             let mut commands = Vec::new();
             commands.extend(mode.map(|mode| Command::SetCanvasMode { mode }));
             commands.extend(pipeline.map(|pipeline| Command::SetPipeline { pipeline }));
             commands.extend(debug_view.map(|view| Command::SetDebugView { view }));
+            commands.extend(surface_style.map(|style| Command::SetSurfaceStyle { style }));
             let edit = (!commands.is_empty()).then_some(Edit::Command(Command::Batch { commands }));
             run(edit, vec![Query::View])
         }

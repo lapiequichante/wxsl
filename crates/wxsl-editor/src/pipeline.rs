@@ -30,11 +30,11 @@ use wxsl_core::pipeline as doc;
 use wxsl_render::effect::EffectRegistry;
 use wxsl_render::graph::RenderGraph;
 use wxsl_render::pass::{PassKind, Policy};
-use wxsl_render::pipeline::{
-    gbuffer_layout_bytes_per_sample, PipelineConfig, StockPipeline, MAX_GBUFFER_BYTES_PER_SAMPLE,
-};
 use wxsl_render::pipeline_doc::{self, PipelineError};
 use wxsl_render::ui::draw::Rect;
+use wxsl_render::{
+    gbuffer_layout_bytes_per_sample, PipelineConfig, StockPipeline, MAX_GBUFFER_BYTES_PER_SAMPLE,
+};
 
 use crate::app::Requests;
 use crate::canvas::{self, Canvas};
@@ -804,8 +804,8 @@ fn pass_kind_text(kind: &PassKind) -> String {
 mod tests {
     use super::*;
     use wxsl_core::graph::SocketRef;
-    use wxsl_render::pipeline::TargetConfig;
     use wxsl_render::EffectRegistry;
+    use wxsl_render::TargetConfig;
 
     /// The registry, effects and config a document compiles against, the
     /// way the canvas assembles them at compile time.

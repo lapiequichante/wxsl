@@ -46,7 +46,7 @@ fn glass_quality_timing() {
                 .unwrap();
             stage.gpu.wait();
         }
-        let misses = stage.renderer.cache_stats().misses;
+        let misses = stage.renderer.compile_stats().variants;
         let bake_runs = stage.renderer.pass_run_count("gallery sky");
         let started = Instant::now();
         for _ in 0..5 {
@@ -59,7 +59,7 @@ fn glass_quality_timing() {
             "{quality:?}: {:.2} ms/frame",
             started.elapsed().as_secs_f64() * 200.0
         );
-        assert_eq!(misses, stage.renderer.cache_stats().misses);
+        assert_eq!(misses, stage.renderer.compile_stats().variants);
         assert_eq!(bake_runs, stage.renderer.pass_run_count("gallery sky"));
         assert_eq!(bake_runs, Some(1));
         assert_eq!(
@@ -149,10 +149,11 @@ fn gallery_ground_receives_a_visible_shadow_on_both_paths() {
         demo.pipeline = Pipeline::Stock(stock);
         let mut images = Vec::new();
         for receives in [true, false] {
-            stage.shadow_floor.material = wxsl::render::Material::with_config(
+            stage.shadow_floor.material = wxsl::render::Material::new(
                 &ibl_grid_floor_graph(),
                 &registry,
                 &wxsl::render::material::MaterialConfig::default().with_shadows(true, receives),
+                &wxsl::core::lighting::LightingSet::default(),
             )
             .unwrap();
             stage

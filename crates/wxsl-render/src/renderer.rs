@@ -15,7 +15,7 @@
 //! * [`Renderer::request_pipeline`] switches when it is ready: the missing
 //!   variants compile on a worker thread while the current pipeline keeps
 //!   presenting, and the swap lands in one frame.
-//!   [`Renderer::swap_progress`] is what a `compiling 3/7` indicator reads.
+//!   [`Renderer::progress`] is what a `compiling 3/7` indicator reads.
 //!
 //! # What a draw carries
 //!
@@ -35,9 +35,9 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use wxsl_core::abi::{self, MaterialStage};
-use wxsl_core::lighting::LightingSet;
+use wxsl_core::lighting::{ChannelRequest, LightingSet};
 use wxsl_core::node::Value;
-use wxsl_core::resources::BufferLayout;
+use wxsl_core::resources::{BufferLayout, VertexAttributeBinding};
 
 use crate::bindings::{BindingLayouts, MaterialBindings};
 use crate::draw::{DrawItem, DrawList};
@@ -47,12 +47,18 @@ use crate::error::RenderError;
 use crate::graph::{PassBinding, PassEncoder, RecordedPass, RenderGraph, ResourcePool, Schedule};
 use crate::library::ShaderLibrary;
 use crate::material::Material;
+use crate::mesh::Mesh;
 use crate::pass::ResourceId;
-use crate::pass::{DrawSource, LayerFilter, PassKind, PassView, Policy, SortOrder};
-use crate::pipeline::{MaterialGroups, PipelineCache, PipelineConfig, StockPipeline, TargetConfig};
-use crate::swap::{PipelineSwap, Request, SwapProgress};
+use crate::pass::{DrawSource, LayerFilter, Load, PassKind, PassView, Policy, SortOrder};
+use crate::pipeline::{
+    MaterialGroups, PassShape, PipelineCache, PipelineConfig, PipelineId, StockPipeline,
+    TargetConfig,
+};
+use crate::stats::{CompileStats, Stopwatch};
+use crate::swap::{CompileProgress, PipelineSwap, Request};
 use crate::timing::PassTimer;
-use crate::variants::{CacheStats, EffectRequest, MaterialRequest, ShaderVariant, ShaderVariants};
+use crate::variants::{EffectRequest, ShaderVariant, ShaderVariants};
+use wxsl_frame::environment::LightClass;
 use wxsl_frame::shadow_cache::{ShadowCache, ShadowFrame};
 
 /// What to render, for [`Renderer::render`].
@@ -60,6 +66,7 @@ use wxsl_frame::shadow_cache::{ShadowCache, ShadowFrame};
 /// A draw *list*, not one mesh: the renderer is still scene-graph-free —
 /// batching, culling and sorting belong to the application — but "one
 /// object per frame" was never a design decision, only an unfinished one.
+#[non_exhaustive]
 pub struct RenderRequest<'a> {
     /// Where the final colour goes.
     pub view: &'a wgpu::TextureView,
@@ -70,9 +77,40 @@ pub struct RenderRequest<'a> {
     pub draws: &'a DrawList<'a>,
 }
 
+impl<'a> RenderRequest<'a> {
+    /// Draw `draws` under `environment` into `view`.
+    pub fn new(
+        view: &'a wgpu::TextureView,
+        environment: &'a Environment,
+        draws: &'a DrawList<'a>,
+    ) -> Self {
+        RenderRequest {
+            view,
+            environment,
+            draws,
+        }
+    }
+}
+
+/// What [`Renderer::render`] does with a pipeline that is not created yet.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum CompileMode {
+    /// Waits for it: every frame is complete.
+    #[default]
+    Blocking,
+    /// Creates it on worker threads, one per frame where there are none, and
+    /// leaves out the draws that need it. A frame missing one of a fullscreen
+    /// or compute pass only clears its view.
+    Progressive,
+}
+
 /// Owns the pass list, the pipelines and the shader cache, and renders a
 /// frame.
 pub struct Renderer {
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    mode: CompileMode,
     library: ShaderLibrary,
     variants: ShaderVariants,
     bindings: FrameBindings,
@@ -169,17 +207,20 @@ struct PassParamBlock {
 
 impl Renderer {
     /// Create a renderer for `target`, resolving shader imports against
-    /// `library`.
+    /// `library`. It keeps the device and the queue, which are handles.
     ///
     /// The library must contain the shader ABI modules; `check_abi` runs
     /// here so a missing library is reported now rather than as a confusing
     /// import error on the first material compiled.
     pub fn new(
         device: &wgpu::Device,
+        queue: &wgpu::Queue,
         library: ShaderLibrary,
         target: TargetConfig,
     ) -> Result<Self, RenderError> {
         library.check_abi()?;
+        // Its own counters: the caller may hand a clone to another renderer.
+        let library = library.counted_by(Default::default());
         let stock = StockPipeline::default();
         let mut config = PipelineConfig::new(target);
         // What the device can run decides the fallbacks, once.
@@ -190,6 +231,9 @@ impl Renderer {
         pool.configure(device, &schedule, target);
         let pass_count = graph.passes().len();
         let mut renderer = Renderer {
+            device: device.clone(),
+            queue: queue.clone(),
+            mode: CompileMode::default(),
             bindings: FrameBindings::new(device, config.profile),
             brdf_lut: Default::default(),
             baked_brdf_lut: None,
@@ -234,7 +278,7 @@ impl Renderer {
     ///
     /// The set decides the G-buffer's shape, so the deferred pass list is
     /// rebuilt — and every material must have been compiled against the
-    /// same set ([`crate::material::Material::with_lighting`]); a draw
+    /// same set ([`crate::material::Material::new`]); a draw
     /// whose material disagrees is a named error when the frame is
     /// compiled, before a pass is opened. Every model's module must be in
     /// the library, which is checked here rather than left to the first
@@ -244,6 +288,13 @@ impl Renderer {
             if !self.library.contains(model.module) {
                 return Err(RenderError::MissingModule {
                     module: model.module.to_string(),
+                });
+            }
+        }
+        for style in set.styles() {
+            if !self.library.contains(style.module) {
+                return Err(RenderError::MissingModule {
+                    module: style.module.to_string(),
                 });
             }
         }
@@ -265,9 +316,45 @@ impl Renderer {
                 ),
             });
         }
+        let style = self.surface_style().to_string();
         self.config.lighting = set;
+        let id = self.config.lighting.style_id(&style).unwrap_or(0);
+        self.bindings.set_surface_style(id);
         self.rebuild();
         Ok(())
+    }
+
+    /// Render the next frames in the surface style named `name`, whatever
+    /// their materials ask for: one of the lighting set's
+    /// ([`LightingSet::with_styles`]), or `wxsl.photoreal`, which leaves each
+    /// surface to its material's style, if any, or its own model. Nothing is
+    /// compiled, so it may change every frame. A lighting set without the
+    /// style goes back to photoreal.
+    ///
+    /// A style is what surfaces look like; the outlines and the pixels that
+    /// go with some are passes ([`crate::effect::stylize`]).
+    pub fn set_surface_style(&mut self, name: &str) -> Result<(), RenderError> {
+        let id = self
+            .config
+            .lighting
+            .style_id(name)
+            .map_err(|error| RenderError::Lighting {
+                material: String::new(),
+                error: error.to_string(),
+            })?;
+        self.bindings.set_surface_style(id);
+        Ok(())
+    }
+
+    /// The style frames are rendered in, `wxsl.photoreal` unless set.
+    pub fn surface_style(&self) -> &'static str {
+        let id = self.bindings.surface_style();
+        self.config
+            .lighting
+            .styles()
+            .iter()
+            .find(|style| style.id == id)
+            .map_or(wxsl_core::style::PHOTOREAL, |style| style.name)
     }
 
     /// The lighting models currently enabled.
@@ -464,14 +551,9 @@ impl Renderer {
     /// Returns whether timings are on: a device without
     /// `TIMESTAMP_QUERY` has none to give (WebGPU may withhold it; WebGL2
     /// has no equivalent), and reports that rather than zeros.
-    pub fn set_pass_timing(
-        &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        on: bool,
-    ) -> bool {
+    pub fn set_pass_timing(&mut self, on: bool) -> bool {
         self.timer = if on {
-            PassTimer::new(device, queue, self.graph.passes().len())
+            PassTimer::new(&self.device, &self.queue, self.graph.passes().len())
         } else {
             None
         };
@@ -529,7 +611,7 @@ impl Renderer {
 
     /// The pipeline that writes the far plane over one shadow tile.
     fn shadow_clear_pipeline(
-        &self,
+        &mut self,
         device: &wgpu::Device,
     ) -> Result<wgpu::RenderPipeline, RenderError> {
         let extra: [(&str, std::borrow::Cow<'_, str>); 0] = [];
@@ -539,34 +621,35 @@ impl Renderer {
             abi::SHADOW_CLEAR_MODULE,
             &wxsl_core::macros::MacroSet::new(),
         )?;
+        let watch = Stopwatch::start();
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("wxsl shadow clear"),
             source: wgpu::ShaderSource::Wgsl(std::borrow::Cow::Owned(wgsl)),
         });
-        Ok(
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some("wxsl shadow clear"),
-                layout: None,
-                vertex: wgpu::VertexState {
-                    module: &module,
-                    entry_point: Some(abi::SHADOW_CLEAR_VERTEX_ENTRY),
-                    buffers: &[],
-                    compilation_options: Default::default(),
-                },
-                fragment: None,
-                primitive: Default::default(),
-                depth_stencil: Some(wgpu::DepthStencilState {
-                    format: crate::types::WgpuType::to_wgpu(crate::pass::DEPTH_FORMAT),
-                    depth_write_enabled: Some(true),
-                    depth_compare: Some(wgpu::CompareFunction::Always),
-                    stencil: Default::default(),
-                    bias: Default::default(),
-                }),
-                multisample: Default::default(),
-                multiview_mask: None,
-                cache: None,
+        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("wxsl shadow clear"),
+            layout: None,
+            vertex: wgpu::VertexState {
+                module: &module,
+                entry_point: Some(abi::SHADOW_CLEAR_VERTEX_ENTRY),
+                buffers: &[],
+                compilation_options: Default::default(),
+            },
+            fragment: None,
+            primitive: Default::default(),
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: crate::types::WgpuType::to_wgpu(crate::pass::DEPTH_FORMAT),
+                depth_write_enabled: Some(true),
+                depth_compare: Some(wgpu::CompareFunction::Always),
+                stencil: Default::default(),
+                bias: Default::default(),
             }),
-        )
+            multisample: Default::default(),
+            multiview_mask: None,
+            cache: None,
+        });
+        self.pipelines.record_creation(watch.elapsed());
+        Ok(pipeline)
     }
 
     /// One parameter block per pass whose effect declares parameters,
@@ -629,7 +712,7 @@ impl Renderer {
     /// name is the descriptor's.
     ///
     /// A buffer write and nothing else: no variant is recompiled, no
-    /// pipeline is rebuilt, and `cache_stats()` does not move, which is
+    /// pipeline is rebuilt, and `compile_stats()` does not move, which is
     /// the whole point of a parameter being a uniform instead of a
     /// `const`. The GPU sees the new value at the next
     /// [`Renderer::render`].
@@ -779,11 +862,10 @@ impl Renderer {
     /// Switch to `pipeline` once its shaders are ready, without stuttering.
     ///
     /// Compiles whatever `materials` will need and the cache does not have
-    /// on a worker thread; the current pipeline keeps presenting until
-    /// every one has arrived, at which point the swap lands in a single
-    /// frame. Poll it with [`Renderer::render`] (which does it for you) or
-    /// [`Renderer::poll_swap`], and watch it with
-    /// [`Renderer::swap_progress`].
+    /// on worker threads, native pipelines included; the current pipeline
+    /// keeps presenting until all are there, at which point the swap lands in
+    /// a single frame. Poll it with [`Renderer::render`] (which does it for you) or
+    /// [`Renderer::poll`], and watch it with [`Renderer::progress`].
     ///
     /// Requesting a swap replaces any swap already in flight, which is
     /// what a user clicking twice means.
@@ -813,25 +895,17 @@ impl Renderer {
     ) -> Result<(), RenderError> {
         let schedule = graph.schedule()?;
         let requests = self.variant_requests(&graph, materials, true);
-        // Nothing to wait for: adopting it now is not a stutter, it is the
-        // whole swap. This is the second swap between two pipelines, the
-        // one the stage-keyed cache makes free.
-        if requests.is_empty() {
-            self.graph = graph;
-            self.schedule = schedule;
-            self.stock = pipeline;
-            self.swap = None;
-            self.reset_runs();
-            return Ok(());
-        }
         self.swap = Some(PipelineSwap::start(
             graph,
             schedule,
             pipeline,
             &self.library,
             requests,
+            materials,
         ));
-        Ok(())
+        // With nothing to wait for it lands now: a second swap between two
+        // pipelines is free.
+        self.advance_swap()
     }
 
     /// Everything `graph` will ask of `materials`, once each — only what
@@ -861,7 +935,7 @@ impl Renderer {
                 PassKind::Geometry { stage, .. } => {
                     for material in materials {
                         push(
-                            Request::Material(MaterialRequest::new(material, *stage)),
+                            Request::Material(self.variants.material_request(material, *stage)),
                             &mut seen,
                             &mut requests,
                         );
@@ -876,7 +950,7 @@ impl Renderer {
                     if let Some(known) = self.effects.get_on(self.config.profile, effect) {
                         for material in materials {
                             push(
-                                Request::Effect(EffectRequest::new(
+                                Request::Effect(self.variants.effect_as_pinned(
                                     known.clone(),
                                     material.macros(),
                                     &self.config.lighting,
@@ -893,53 +967,157 @@ impl Renderer {
         requests
     }
 
-    /// How far a requested swap has got, or `None` when none is in flight.
-    pub fn swap_progress(&self) -> Option<SwapProgress> {
-        self.swap.as_ref().map(PipelineSwap::progress)
+    /// The device it renders with.
+    pub fn device(&self) -> &wgpu::Device {
+        &self.device
     }
 
-    /// Collect whatever the background compile has finished, and land the
-    /// swap if it is all there.
+    /// The queue it submits to.
+    pub fn queue(&self) -> &wgpu::Queue {
+        &self.queue
+    }
+
+    /// What to do about a pipeline [`Renderer::render`] needs and does not
+    /// have. [`CompileMode::Blocking`] unless set.
+    pub fn set_compile_mode(&mut self, mode: CompileMode) {
+        self.mode = mode;
+    }
+
+    /// How far compiling in the background has got, or `None` when nothing is
+    /// being compiled.
+    pub fn progress(&self) -> Option<CompileProgress> {
+        let shaders = self.swap.as_ref().map(PipelineSwap::progress);
+        shaders
+            .filter(|progress| !progress.is_complete())
+            .or_else(|| {
+                let (done, total) = self.pipelines.progress()?;
+                Some(CompileProgress { done, total })
+            })
+            .or(shaders)
+    }
+
+    /// Whether nothing is being compiled, and no pipeline switch is pending.
+    pub fn is_ready(&self) -> bool {
+        self.progress().is_none()
+    }
+
+    /// Collect whatever the background compiles have finished, start those
+    /// that were waiting, and land a requested pipeline switch if all it
+    /// needs is there. Never waits.
     ///
-    /// [`Renderer::render`] calls this, so an application that renders
-    /// every frame need not. Call it directly to advance a swap while
-    /// nothing is being drawn.
-    pub fn poll_swap(&mut self, device: &wgpu::Device) -> Result<(), RenderError> {
-        let Some(swap) = self.swap.as_mut() else {
-            return Ok(());
-        };
-        for compiled in swap.drain() {
-            match compiled.wgsl {
-                Ok(wgsl) => {
-                    if let Err(error) =
-                        self.variants
-                            .insert(device, compiled.key, compiled.label, wgsl)
-                    {
-                        self.swap = None;
-                        return Err(error);
-                    }
-                }
-                Err(error) => {
-                    // The new pipeline cannot be built. Keep presenting
-                    // the old one and hand the error up, rather than
-                    // swapping to something that will fail every frame.
-                    self.swap = None;
-                    return Err(error);
-                }
+    /// [`Renderer::render`] calls this, so an application that renders every
+    /// frame need not. Call it to advance while nothing is being drawn.
+    pub fn poll(&mut self) -> Result<(), RenderError> {
+        self.pipelines.poll(&self.device);
+        match self.mode {
+            CompileMode::Blocking => self.pipelines.start(&self.device),
+            CompileMode::Progressive => self.pipelines.advance(&self.device),
+        }
+        self.advance_swap()
+    }
+
+    /// Wait until [`Renderer::is_ready`].
+    pub fn wait_ready(&mut self) -> Result<(), RenderError> {
+        loop {
+            self.poll()?;
+            if self.is_ready() {
+                return Ok(());
+            }
+            match self.swap.as_mut() {
+                Some(swap) if !swap.is_complete() => swap.wait(),
+                _ => self.pipelines.finish(&self.device),
             }
         }
+    }
+
+    fn advance_swap(&mut self) -> Result<(), RenderError> {
+        // Taken, so that an error leaves none: the new pipeline cannot be
+        // built, and the old one keeps presenting rather than being replaced
+        // by one that fails every frame.
+        let Some(mut swap) = self.swap.take() else {
+            return Ok(());
+        };
+        let device = &self.device.clone();
+        for compiled in swap.drain() {
+            self.variants
+                .insert(device, compiled.key, compiled.label, compiled.wgsl?)?;
+        }
         if swap.is_stalled() {
-            self.swap = None;
             return Err(RenderError::SwapAbandoned);
         }
-        if swap.is_complete() {
-            let swap = self.swap.take().expect("checked just above");
+        if swap.is_complete() && swap.pipelines.is_none() {
+            let materials: Vec<&Material> = swap.materials.iter().collect();
+            swap.pipelines = Some(self.queue_pipelines(Some(&swap.graph), &materials)?);
+            self.pipelines.start(device);
+        }
+        let landed = swap
+            .pipelines
+            .as_ref()
+            .is_some_and(|ids| ids.iter().all(|&id| self.pipelines.is_built(id)));
+        if landed {
             self.graph = swap.graph;
             self.schedule = swap.schedule;
             self.stock = swap.pipeline;
             self.reset_runs();
+        } else {
+            self.swap = Some(swap);
         }
         Ok(())
+    }
+
+    /// Queue every pipeline that `graph`, or else the pass list being run,
+    /// draws `materials` with.
+    fn queue_pipelines(
+        &mut self,
+        graph: Option<&RenderGraph>,
+        materials: &[&Material],
+    ) -> Result<Vec<PipelineId>, RenderError> {
+        let device = &self.device.clone();
+        let mut plan = FramePlan::default();
+        let list = graph.unwrap_or(&self.graph);
+        let macros = materials
+            .first()
+            .map(|material| material.macros().clone())
+            .unwrap_or_default();
+        for (index, pass) in list.passes().iter().enumerate() {
+            match &pass.kind {
+                PassKind::Geometry { stage, .. } => {
+                    let mut runs = Vec::new();
+                    for (row, material) in (0..).zip(materials) {
+                        if (*stage == MaterialStage::SHADOW && !material.cast_shadow())
+                            || !pass.layers.admits(material.max_layers())
+                        {
+                            continue;
+                        }
+                        check_lighting(&self.config, material)?;
+                        let variant =
+                            self.variants
+                                .material(device, &self.library, material, *stage)?;
+                        runs.push((row..row + 1, variant));
+                    }
+                    plan.geometry.insert(index, runs);
+                }
+                PassKind::Screen { effect } | PassKind::Compute { effect } => {
+                    let known = known_effect(&self.effects, &self.config, effect)?;
+                    let variant = self.variants.effect(
+                        device,
+                        &self.library,
+                        known.clone(),
+                        &macros,
+                        &self.config.lighting,
+                        &self.config.features,
+                    )?;
+                    if known.is_compute() {
+                        plan.compute.insert(index, (known, variant));
+                    } else {
+                        plan.screen.insert(index, variant);
+                    }
+                }
+            }
+        }
+        let run = vec![true; list.passes().len()];
+        self.resolve_pipelines(graph, &|row| materials[row as usize], &run, &mut plan)?;
+        Ok(plan.pipelines().collect())
     }
 
     /// Somewhere to put `material`'s uniform parameters, textures and
@@ -954,11 +1132,8 @@ impl Renderer {
     /// One per *object*, not one per material, whenever two objects
     /// sharing a material want different values — that is the whole
     /// reason these are not owned by the [`Material`].
-    pub fn material_bindings(
-        &mut self,
-        device: &wgpu::Device,
-        material: &Material,
-    ) -> MaterialBindings {
+    pub fn material_bindings(&mut self, material: &Material) -> MaterialBindings {
+        let device = &self.device;
         let interface = material.interface();
         let layouts = self.layouts.layouts(device, interface);
         // A material declaring nothing still gets bindings, with an empty
@@ -981,13 +1156,9 @@ impl Renderer {
     /// this, and hands the group back on the draw
     /// ([`DrawItem::with_user`]). What is in it is never this crate's
     /// business; `wgpu` is what checks the two agree.
-    pub fn user_layout(
-        &mut self,
-        device: &wgpu::Device,
-        material: &Material,
-    ) -> Option<&wgpu::BindGroupLayout> {
+    pub fn user_layout(&mut self, material: &Material) -> Option<&wgpu::BindGroupLayout> {
         self.layouts
-            .layouts(device, material.interface())
+            .layouts(&self.device, material.interface())
             .user
             .as_ref()
     }
@@ -998,7 +1169,7 @@ impl Renderer {
     }
 
     /// Resize the render targets.
-    pub fn resize(&mut self, device: &wgpu::Device, width: u32, height: u32) {
+    pub fn resize(&mut self, width: u32, height: u32) {
         self.config.target = wxsl_frame::pipeline::TargetDesc {
             width: width.max(1),
             height: height.max(1),
@@ -1006,7 +1177,7 @@ impl Renderer {
         };
         self.rebuild();
         self.pool
-            .configure(device, &self.schedule, self.config.target.into());
+            .configure(&self.device, &self.schedule, self.config.target.into());
     }
 
     /// The shader library imports are resolved against.
@@ -1041,17 +1212,29 @@ impl Renderer {
     /// Once bakes run again. Check first with [`Renderer::check_library`].
     pub fn set_library(&mut self, library: ShaderLibrary) -> Result<(), RenderError> {
         library.check_abi()?;
-        self.library = library;
+        self.library = library.counted_by(Arc::clone(self.library.counters()));
         self.variants.clear();
         self.pipelines.clear();
         self.invalidate_bakes();
         Ok(())
     }
 
-    /// Variant cache hit/miss counts — how often a pipeline or macro switch
-    /// actually cost a compile.
-    pub fn cache_stats(&self) -> CacheStats {
-        self.variants.stats()
+    /// What this renderer has spent compiling shaders and creating
+    /// pipelines, and how much of it the calling thread waited for.
+    ///
+    /// The interface layer's own pipelines are not counted.
+    pub fn compile_stats(&self) -> CompileStats {
+        let (pipelines, pipeline_time, waited) = self.pipelines.created();
+        let compiled = self.variants.compiled();
+        CompileStats {
+            module_parses: self.library.counters().parses(),
+            compiled_ahead: self.library.counters().ahead(),
+            wxsl_time: self.library.counters().time(),
+            pipelines,
+            pipeline_time,
+            blocking_time: compiled.blocking_time + waited,
+            ..compiled
+        }
     }
 
     /// Number of shader variants compiled so far.
@@ -1068,8 +1251,8 @@ impl Renderer {
     /// Replace the host-owned spotlight cookie array without recompiling.
     /// Use a filterable RGBA D2Array view; white is open, black masked,
     /// RGB tints the emitted light and alpha attenuates it.
-    pub fn set_light_cookies(&mut self, device: &wgpu::Device, view: Option<&wgpu::TextureView>) {
-        self.bindings.set_light_cookies(device, view);
+    pub fn set_light_cookies(&mut self, view: Option<&wgpu::TextureView>) {
+        self.bindings.set_light_cookies(&self.device, view);
     }
 
     /// The frame group's buffers, for a caller that wants to know what a
@@ -1108,67 +1291,94 @@ impl Renderer {
             .unwrap_or_default()
     }
 
-    /// Compile `material` for every stage the active pass list needs,
-    /// without rendering.
+    /// Compile everything the pass list draws `materials` with, before there
+    /// is anything to draw: the shaders now, the native pipelines on worker
+    /// threads. Fullscreen passes are compiled for the macros of the first
+    /// material, which is the first drawn.
     ///
-    /// Worth calling ahead of a pipeline switch if a mid-frame compile
-    /// hitch matters; [`Renderer::render`] does it lazily otherwise, and
-    /// [`Renderer::request_pipeline`] does it in the background.
-    pub fn prepare(
+    /// Creating pipelines is most of what a first frame takes. Show something
+    /// else until [`Renderer::is_ready`], calling [`Renderer::poll`]; a
+    /// [`Renderer::render`] that comes earlier waits, or not, as its
+    /// [`CompileMode`] says. Where there are no threads (a browser, GL) the
+    /// pipelines are created before this returns, or one per poll in
+    /// [`CompileMode::Progressive`].
+    pub fn prepare(&mut self, materials: &[&Material]) -> Result<(), RenderError> {
+        self.queue_pipelines(None, materials)?;
+        self.poll()
+    }
+
+    /// [`Renderer::prepare`] for exactly what a frame of `draws` under
+    /// `environment` needs. Only the small environment BRDF table is left to
+    /// the first render.
+    pub fn prepare_frame(
         &mut self,
-        device: &wgpu::Device,
-        material: &Material,
+        environment: &Environment,
+        draws: &DrawList<'_>,
     ) -> Result<(), RenderError> {
-        for pass in self.graph.passes() {
-            match &pass.kind {
-                PassKind::Geometry { stage, .. } => {
-                    self.variants
-                        .material(device, &self.library, material, *stage)?;
-                }
-                PassKind::Screen { effect } | PassKind::Compute { effect } => {
-                    let known = self
-                        .effects
-                        .get_on(self.config.profile, effect)
-                        .ok_or_else(|| RenderError::UnknownEffect {
-                            effect: effect.clone(),
-                        })?;
-                    self.variants.effect(
-                        device,
-                        &self.library,
-                        known,
-                        material.macros(),
-                        &self.config.lighting,
-                        &self.config.features,
-                    )?;
-                }
-            }
+        self.widen_light_class(environment);
+        self.poll()?;
+        let passes = self.graph.passes().len();
+        self.drawn = vec![0; passes];
+        self.triangles = vec![0; passes];
+        self.calls = vec![0; passes];
+        let kept = ShadowFrame::default();
+        let mut plan = self.compile_frame(environment, draws, &kept)?;
+        self.resolve_frame(draws, &vec![true; passes], &mut plan)?;
+        self.poll()
+    }
+
+    /// Drop every pipeline, keeping the shaders: the next frame creates those
+    /// it needs again.
+    ///
+    /// For a page that has the browser compile ahead: it calls
+    /// [`Renderer::prepare_frame`] with the browser's own asynchronous calls
+    /// put in place of the blocking ones, and what that made is not usable.
+    pub fn drop_pipelines(&mut self) {
+        self.pipelines.clear();
+        if let Some(swap) = &mut self.swap {
+            swap.pipelines = None;
         }
-        Ok(())
     }
 
     /// The WGSL `material` compiles to on this pipeline's display stage.
     ///
     /// This is the answer to "what did my graph actually become", which is
     /// most of shader-graph debugging.
-    pub fn material_wgsl(
-        &mut self,
-        device: &wgpu::Device,
-        material: &Material,
-    ) -> Result<String, RenderError> {
-        self.material_wgsl_for(device, material, self.display_stage())
+    pub fn material_wgsl(&mut self, material: &Material) -> Result<String, RenderError> {
+        self.material_wgsl_for(material, self.display_stage())
     }
 
     /// The WGSL `material` compiles to for one particular stage.
     pub fn material_wgsl_for(
         &mut self,
-        device: &wgpu::Device,
         material: &Material,
         stage: MaterialStage,
     ) -> Result<String, RenderError> {
         let variant = self
             .variants
-            .material(device, &self.library, material, stage)?;
+            .material(&self.device, &self.library, material, stage)?;
         Ok(variant.wgsl.clone())
+    }
+
+    /// Compile the shaders that shade for frames with only `class`'s lights:
+    /// quicker, and no different to look at. [`LightClass::Full`] unless set.
+    ///
+    /// A frame with a light outside the class widens it, and compiles every
+    /// shading shader again: choose the class of every light the application
+    /// will turn on, not of those it starts with. Nothing narrows it but
+    /// this.
+    pub fn set_light_class(&mut self, class: LightClass) {
+        self.variants.set_light_class(class);
+    }
+
+    /// Which lights the shaders are compiled for.
+    pub fn light_class(&self) -> LightClass {
+        self.variants.light_class()
+    }
+
+    fn widen_light_class(&mut self, environment: &Environment) {
+        let class = self.light_class().max(environment.light_class());
+        self.set_light_class(class);
     }
 
     /// Select the specular environment-BRDF LUT. UE4 is the default.
@@ -1186,18 +1396,20 @@ impl Renderer {
     ///
     /// The table belongs to the renderer and must exist for every pipeline —
     /// including a hand-built one that never heard of it — since every
-    /// material's ambient term reads it.
+    /// material's ambient term reads it. False while its pipeline is being
+    /// created.
     fn bake_environment_lut(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-    ) -> Result<(), RenderError> {
+    ) -> Result<bool, RenderError> {
         if !self.bindings.needs_environment_bake() && self.baked_brdf_lut == Some(self.brdf_lut) {
-            return Ok(());
+            return Ok(true);
         }
         let effect = crate::effect::BRDF_LUT;
         if !self.config.profile.compute {
-            return self.bake_environment_lut_in_fragments(device, queue, &effect);
+            self.bake_environment_lut_in_fragments(device, queue, &effect)?;
+            return Ok(true);
         }
         let EffectKind::Compute { entry, workgroups } = effect.kind else {
             unreachable!("the shipped LUT bake is a compute effect");
@@ -1217,23 +1429,20 @@ impl Renderer {
         // the same `PassBinding` a `pass.compute` would have produced, so
         // the pipeline cache keys it the same way.
         let format = wgpu::TextureFormat::Rgba16Float;
-        let shape = [PassBinding::StorageTexture {
+        let bindings = vec![PassBinding::StorageTexture {
             format,
             view_dimension: wgpu::TextureViewDimension::D2,
         }];
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("wxsl environment bake"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::COMPUTE,
-                ty: wgpu::BindingType::StorageTexture {
-                    access: wgpu::StorageTextureAccess::WriteOnly,
-                    format,
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                },
-                count: None,
-            }],
-        });
+        let layout = self.pool.bind_layout(device, &bindings);
+        let shape = PassShape::new(Vec::new(), bindings, Some(layout.clone()));
+        let pipeline = self.pipelines.compute(device, &shape, &variant, entry);
+        if !self.pipelines.is_built(pipeline) {
+            if self.mode == CompileMode::Progressive {
+                self.pipelines.advance(device);
+                return Ok(false);
+            }
+            self.pipelines.finish(device);
+        }
         let view = self.bindings.environment_lut_view();
         let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("wxsl environment bake"),
@@ -1248,21 +1457,18 @@ impl Renderer {
             label: Some("wxsl environment bake"),
         });
         {
-            let pipeline = self
-                .pipelines
-                .compute(device, Some(&layout), &variant, entry, &shape);
             let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
                 label: Some("wxsl environment bake"),
                 timestamp_writes: None,
             });
-            pass.set_pipeline(pipeline);
+            pass.set_pipeline(self.pipelines.compute_pipeline(pipeline));
             pass.set_bind_group(abi::GROUP_PASS, &group, &[]);
             pass.dispatch_workgroups(workgroups[0], workgroups[1], workgroups[2]);
         }
         queue.submit([encoder.finish()]);
-        self.bindings.mark_environment_baked();
+        self.bindings.mark_environment_baked(queue);
         self.baked_brdf_lut = Some(self.brdf_lut);
-        Ok(())
+        Ok(true)
     }
 
     /// The same bake through the effect's fragment arm, for a device
@@ -1294,6 +1500,7 @@ impl Renderer {
         let variant = self
             .variants
             .effect_request(device, &self.library, request)?;
+        let watch = Stopwatch::start();
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("wxsl environment bake"),
             layout: None,
@@ -1315,6 +1522,7 @@ impl Renderer {
             multiview_mask: None,
             cache: None,
         });
+        self.pipelines.record_creation(watch.elapsed());
         let view = self.bindings.environment_lut_view();
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("wxsl environment bake"),
@@ -1340,7 +1548,7 @@ impl Renderer {
             pass.draw(0..3, 0..1);
         }
         queue.submit([encoder.finish()]);
-        self.bindings.mark_environment_baked();
+        self.bindings.mark_environment_baked(queue);
         self.baked_brdf_lut = Some(self.brdf_lut);
         Ok(())
     }
@@ -1365,13 +1573,10 @@ impl Renderer {
     /// transform in one go, then lets the graph order and record the
     /// passes. Which pipeline ran is invisible from here — that is the
     /// point.
-    pub fn render(
-        &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        request: &RenderRequest<'_>,
-    ) -> Result<(), RenderError> {
-        self.poll_swap(device)?;
+    pub fn render(&mut self, request: &RenderRequest<'_>) -> Result<(), RenderError> {
+        let (device, queue) = (&self.device.clone(), &self.queue.clone());
+        self.widen_light_class(request.environment);
+        self.poll()?;
         if let Some(pipeline) = self.shadow_atlas_size() {
             if pipeline != request.environment.shadow_atlas_size {
                 return Err(RenderError::ShadowAtlasSize {
@@ -1380,7 +1585,10 @@ impl Renderer {
                 });
             }
         }
-        self.bake_environment_lut(device, queue)?;
+        if !self.bake_environment_lut(device, queue)? {
+            self.clear_view(request.view);
+            return Ok(());
+        }
         // A pass list that outgrew the query set gets a bigger one.
         let passes = self.graph.passes().len();
         if self
@@ -1416,7 +1624,7 @@ impl Renderer {
         if kept.keeps_any() && self.shadow_clear.is_none() {
             self.shadow_clear = Some(self.shadow_clear_pipeline(device)?);
         }
-        let plan = self.compile_frame(device, request.environment, request.draws, &kept)?;
+        let mut plan = self.compile_frame(request.environment, request.draws, &kept)?;
 
         // One row per draw, in every shape the frame's materials asked
         // for — and the place a draw that forgot a declared per-instance
@@ -1427,6 +1635,22 @@ impl Renderer {
                 .environment_maps()
                 .map(|_| self.graph.environment_scale()),
         );
+        // Before the upload: the scene uniform carries these maps' mip count.
+        if let Some(maps) = self.graph.environment_maps() {
+            let slots = maps.map(|map| {
+                self.schedule
+                    .slot(map, self.pool.frame(), 0)
+                    .expect("scheduled environment")
+            });
+            let views = slots.map(|slot| self.pool.slot_view(slot).expect("allocated environment"));
+            self.bindings.set_environment_maps(
+                device,
+                Some((self.pool.generation(), slots)),
+                Some(views),
+            );
+        } else {
+            self.bindings.set_environment_maps(device, None, None);
+        }
         self.bindings.keep_shadow_tiles(kept.clone());
         self.bindings.update(
             device,
@@ -1455,21 +1679,6 @@ impl Renderer {
                 queue.write_buffer(buffer, 0, &block.data);
                 block.dirty = false;
             }
-        }
-        if let Some(maps) = self.graph.environment_maps() {
-            let slots = maps.map(|map| {
-                self.schedule
-                    .slot(map, self.pool.frame(), 0)
-                    .expect("scheduled environment")
-            });
-            let views = slots.map(|slot| self.pool.slot_view(slot).expect("allocated environment"));
-            self.bindings.set_environment_maps(
-                device,
-                Some((self.pool.generation(), slots)),
-                Some(views),
-            );
-        } else {
-            self.bindings.set_environment_maps(device, None, None);
         }
         // The cubes some passes bind in place of those.
         let mut overrides: Vec<[crate::pass::ResourceId; 2]> = Vec::new();
@@ -1527,11 +1736,25 @@ impl Renderer {
         // bakes again; `size_changed` is what `on resize` adds.
         let generation = self.pool.generation();
         let size = (self.config.target.width, self.config.target.height);
+        // What a frame that turns out incomplete puts back, so that what ran
+        // once, or on demand, runs again.
+        let policies = (self.mode == CompileMode::Progressive).then(|| {
+            (
+                self.last_run.clone(),
+                self.demanded.clone(),
+                self.runs.clone(),
+            )
+        });
         let mut run = vec![false; self.graph.passes().len()];
+        let claimed = request.environment.shadow_tiles().len();
         for (index, pass) in self.graph.passes().iter().enumerate() {
-            // A kept tile's pass is left out, its last drawing kept.
+            // A kept tile's pass is left out, its last drawing kept; so is
+            // that of a tile no light claimed, which nothing samples, unless
+            // it clears the atlas for the others. A tiler would load and
+            // store the whole atlas for each.
             if let PassView::Shadow { tile } = pass.view {
-                if kept.keeps(tile as usize) {
+                let clears = pass.depth.is_some_and(|depth| depth.clear.is_some());
+                if kept.keeps(tile as usize) || (tile as usize >= claimed && !clears) {
                     continue;
                 }
             }
@@ -1548,6 +1771,39 @@ impl Renderer {
                 run[index] = true;
                 self.runs[index] += 1;
                 self.last_run[index] = (generation, size);
+                // One that selected no draw and clears nothing has nothing to
+                // record; it did run, as far as its policy goes.
+                let empty = matches!(
+                    pass.kind,
+                    PassKind::Geometry {
+                        source: DrawSource::Scene(_),
+                        ..
+                    }
+                ) && plan.geometry.get(&index).is_none_or(Vec::is_empty);
+                let clears = pass.depth.is_some_and(|depth| depth.clear.is_some())
+                    || pass.color.iter().any(|color| color.load != Load::Load);
+                run[index] = !empty || clears;
+            }
+        }
+
+        self.resolve_frame(request.draws, &run, &mut plan)?;
+        if !plan.pipelines().all(|id| self.pipelines.is_built(id)) {
+            if let Some((last_run, demanded, runs)) = policies {
+                self.pipelines.advance(device);
+                self.last_run = last_run;
+                self.demanded = demanded;
+                self.shadow_cache.clear();
+                let built = |id: &PipelineId| self.pipelines.is_built(*id);
+                if !plan.pipelines.values().all(built) {
+                    self.runs = runs;
+                    self.clear_view(request.view);
+                    return Ok(());
+                }
+                for calls in plan.calls.values_mut() {
+                    calls.retain(|call| built(&call.pipeline));
+                }
+            } else {
+                self.pipelines.finish(device);
             }
         }
 
@@ -1573,7 +1829,6 @@ impl Renderer {
         // beside them, by label, for the graph's pass groups.
         let Renderer {
             bindings,
-            layouts,
             pipelines,
             pool,
             graph,
@@ -1584,7 +1839,6 @@ impl Renderer {
         } = self;
         let pass_params = &self.pass_params;
         let profile = self.config.profile;
-        let wireframe = self.wireframe;
 
         // A pass drawing *into* the shadow maps must not also have them
         // bound, so which of the two frame groups it gets is decided from
@@ -1595,7 +1849,6 @@ impl Renderer {
         // its clear becomes a load, and each claimed tile drawn clears its
         // own rect first.
         let shadow_clear = self.shadow_clear.as_ref().filter(|_| kept.keeps_any());
-        let claimed = request.environment.shadow_tiles().len();
         let passes = graph.passes();
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("wxsl frame"),
@@ -1646,9 +1899,7 @@ impl Renderer {
                     matches!(pass.desc.view, PassView::Shadow { tile } if (tile as usize) < claimed)
                 });
                 record_pass(
-                    device,
                     bindings,
-                    layouts,
                     pipelines,
                     effects,
                     profile,
@@ -1656,7 +1907,6 @@ impl Renderer {
                     request.draws,
                     pass,
                     shadows,
-                    wireframe,
                     clear_tile,
                     encoder,
                 )
@@ -1670,6 +1920,26 @@ impl Renderer {
             self.probed = Some(probe.read(device));
         }
         Ok(())
+    }
+
+    /// Fill `view` with the clear colour: a frame that cannot be drawn yet.
+    fn clear_view(&self, view: &wgpu::TextureView) {
+        let color = TargetConfig::from(self.config.target).clear_color;
+        let mut encoder = self.device.create_command_encoder(&Default::default());
+        encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("wxsl compiling"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(color),
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            ..Default::default()
+        });
+        self.queue.submit([encoder.finish()]);
     }
 
     /// Probe the next frame at `at`, a fraction of the target (0..1, y
@@ -1714,11 +1984,11 @@ impl Renderer {
     /// between an error and a half-recorded encoder.
     fn compile_frame(
         &mut self,
-        device: &wgpu::Device,
         environment: &Environment,
         draws: &DrawList<'_>,
         kept: &ShadowFrame,
     ) -> Result<FramePlan, RenderError> {
+        let device = &self.device;
         let mut plan = FramePlan::default();
         let views = environment.views();
         let tiles = environment.shadow_tiles();
@@ -1738,11 +2008,9 @@ impl Renderer {
             match &pass.kind {
                 PassKind::Geometry { source, stage } => {
                     // A shadow pass built for a tile no light claimed this
-                    // frame draws nothing at all. Its tile is still
-                    // cleared to the far plane, which reads as "lit" —
-                    // the same answer as an empty shadow map, for the cost
-                    // of a clear rather than of a pass list rebuilt every
-                    // time the application moves a light.
+                    // frame draws nothing at all, and mostly does not run:
+                    // the pass list is not rebuilt every time the
+                    // application moves a light.
                     // A kept static tile draws nothing either,
                     // and is not even cleared.
                     let mut casters = None;
@@ -1859,45 +2127,7 @@ impl Renderer {
                         // naming all three, not a `wgpu` complaint about
                         // vertex buffer 4 and not a frame that draws
                         // whatever was left bound at that slot.
-                        // The material's G-buffer module was generated for
-                        // the layout of the set it was compiled against;
-                        // drawing it under a different set would be a
-                        // `wgpu` complaint about a fragment target count
-                        // with no mention of either set. Caught here, by
-                        // name, before anything is recorded.
-                        if item.material.lighting().set() != &self.config.lighting {
-                            return Err(RenderError::Lighting {
-                                material: item.material.name.clone(),
-                                error: format!(
-                                    "compiled against lighting set {}, but the renderer                                      enables {}",
-                                    item.material.lighting().set().signature(),
-                                    self.config.lighting.signature()
-                                ),
-                            });
-                        }
-                        // The same for feature channels: the material's
-                        // G-buffer struct has a field per channel of the
-                        // plan it was resolved against.
-                        if item.material.lighting().features() != self.config.features.as_slice() {
-                            return Err(RenderError::Lighting {
-                                material: item.material.name.clone(),
-                                error: format!(
-                                    "compiled with feature channels {:?}, but the renderer \
-                                     enables {:?}",
-                                    item.material
-                                        .lighting()
-                                        .features()
-                                        .iter()
-                                        .map(|request| request.source.name())
-                                        .collect::<Vec<_>>(),
-                                    self.config
-                                        .features
-                                        .iter()
-                                        .map(|request| request.source.name())
-                                        .collect::<Vec<_>>()
-                                ),
-                            });
-                        }
+                        check_lighting(&self.config, item.material)?;
                         // The other side of that — a material pinning a
                         // feature's macro while its plan carries no channel
                         // for it — is checked where the material is
@@ -1942,12 +2172,7 @@ impl Renderer {
                     // own (the debug-normal view, the shadow lookup), so
                     // it is compiled under the same set. An effect that
                     // ships its own source is not (see `effect_macros`).
-                    let known = self
-                        .effects
-                        .get_on(self.config.profile, effect)
-                        .ok_or_else(|| RenderError::UnknownEffect {
-                            effect: effect.clone(),
-                        })?;
+                    let known = known_effect(&self.effects, &self.config, effect)?;
                     let macros = draws
                         .items()
                         .first()
@@ -1971,6 +2196,144 @@ impl Renderer {
         }
         Ok(plan)
     }
+
+    /// [`Renderer::resolve_pipelines`] for `draws` and the pass list being
+    /// run.
+    fn resolve_frame(
+        &mut self,
+        draws: &DrawList<'_>,
+        run: &[bool],
+        plan: &mut FramePlan,
+    ) -> Result<(), RenderError> {
+        self.resolve_pipelines(None, &|row| draws.items()[row as usize].material, run, plan)
+    }
+
+    /// Name the pipeline of every call the passes in `run` issue, queueing
+    /// those that do not exist: all of a frame's are known before one is
+    /// created, so they can be created together. The passes are `graph`'s, or
+    /// else those being run; `material` is what a run's first row draws.
+    fn resolve_pipelines<'m>(
+        &mut self,
+        graph: Option<&RenderGraph>,
+        material: &dyn Fn(u32) -> &'m Material,
+        run: &[bool],
+        plan: &mut FramePlan,
+    ) -> Result<(), RenderError> {
+        let device = &self.device;
+        // The blocks are those of the pass list being run.
+        let blocks = graph.is_none().then_some(&self.pass_params);
+        let graph = graph.unwrap_or(&self.graph);
+        for (index, pass) in graph.passes().iter().enumerate() {
+            if !run[index] {
+                continue;
+            }
+            let params = match (blocks, &pass.kind) {
+                (Some(blocks), _) => blocks.get(&pass.label).map(|block| block.layout.size()),
+                (None, PassKind::Screen { effect } | PassKind::Compute { effect }) => self
+                    .effects
+                    .get_on(self.config.profile, effect)
+                    .filter(|effect| !effect.parameters.is_empty())
+                    .map(|effect| effect.param_layout().size()),
+                (None, PassKind::Geometry { .. }) => None,
+            };
+            let kinds = graph.pass_binding_kinds(pass, params);
+            let layout = (!kinds.is_empty()).then(|| self.pool.bind_layout(device, &kinds));
+            let shape = PassShape::new(graph.pass_targets(pass)?, kinds, layout);
+            match &pass.kind {
+                PassKind::Geometry { stage, .. } => {
+                    // Every camera pass alike, so a prepass's depth matches
+                    // the lines the forward pass draws; shadows stay filled.
+                    let lines = self.wireframe && pass.view == PassView::Camera;
+                    let runs = plan.geometry.get(&index).map_or(&[][..], Vec::as_slice);
+                    let mut calls = Vec::with_capacity(runs.len());
+                    for (run, variant) in runs {
+                        let material = material(run.start);
+                        let groups = self.layouts.layouts_keyed(
+                            device,
+                            material.interface(),
+                            material.signature_key(),
+                        );
+                        // Once per side the material draws in this pass, with
+                        // the state for that side: one call for nearly every
+                        // draw, two for a double-sided one that blends.
+                        for state in pass.state.sides(material.double_sided()) {
+                            let pipeline = self.pipelines.geometry(
+                                device,
+                                self.bindings.layout(),
+                                &MaterialGroups {
+                                    vertex: material.vertex_attributes(),
+                                    material: groups.material.as_ref(),
+                                    user: groups.user.as_ref(),
+                                    signature: material.signature(),
+                                },
+                                material.signature_key(),
+                                &shape,
+                                variant,
+                                material.shader(*stage).fragment_entry.as_deref(),
+                                state,
+                                lines,
+                            );
+                            calls.push(Call {
+                                run: run.clone(),
+                                pipeline,
+                                material: groups.material.is_some(),
+                                user: groups.user.is_some(),
+                            });
+                        }
+                    }
+                    plan.calls.insert(index, calls);
+                }
+                PassKind::Screen { effect } => {
+                    // The entry points are the effect's, not the ABI's: the
+                    // pipeline is built from whichever module it mounted.
+                    let unknown = || RenderError::UnknownEffect {
+                        effect: effect.clone(),
+                    };
+                    let known = self
+                        .effects
+                        .get_on(self.config.profile, effect)
+                        .ok_or_else(unknown)?;
+                    let (EffectKind::Screen {
+                        vertex_entry,
+                        fragment_entry,
+                    }
+                    | EffectKind::Sprites {
+                        vertex_entry,
+                        fragment_entry,
+                        ..
+                    }) = known.kind
+                    else {
+                        return Err(unknown());
+                    };
+                    let variant = plan.screen.get(&index).ok_or_else(unknown)?;
+                    let pipeline = self.pipelines.screen(
+                        device,
+                        self.bindings.screen_layout(),
+                        &shape,
+                        variant,
+                        vertex_entry,
+                        fragment_entry,
+                        pass.state,
+                    );
+                    plan.pipelines.insert(index, pipeline);
+                }
+                PassKind::Compute { effect } => {
+                    let unknown = || RenderError::UnknownEffect {
+                        effect: effect.clone(),
+                    };
+                    let (known, variant) = plan.compute.get(&index).ok_or_else(unknown)?;
+                    let EffectKind::Compute { entry, .. } = known.kind else {
+                        return Err(unknown());
+                    };
+                    // No frame group: a compute effect declares only
+                    // `@group(3)`, and the pipeline layout says so.
+                    let pipeline = self.pipelines.compute(device, &shape, variant, entry);
+                    plan.pipelines.insert(index, pipeline);
+                }
+            }
+        }
+        Ok(())
+    }
 }
 
 /// Instance rows drawn by one call, and the variant they are drawn with.
@@ -1987,6 +2350,74 @@ struct FramePlan {
     /// Per compute pass: its effect and shader — the effect carries the
     /// entry point and workgroup count the dispatch needs.
     compute: HashMap<usize, (Effect, Arc<ShaderVariant>)>,
+    /// Per geometry pass that runs: what `geometry` becomes once each run's
+    /// pipelines are known.
+    calls: HashMap<usize, Vec<Call>>,
+    /// Per screen or compute pass that runs: its pipeline.
+    pipelines: HashMap<usize, PipelineId>,
+}
+
+impl FramePlan {
+    /// Every pipeline it needs, once resolved.
+    fn pipelines(&self) -> impl Iterator<Item = PipelineId> + '_ {
+        let calls = self.calls.values().flatten().map(|call| call.pipeline);
+        calls.chain(self.pipelines.values().copied())
+    }
+}
+
+/// `effect` as the device runs it.
+fn known_effect(
+    effects: &EffectRegistry,
+    config: &PipelineConfig,
+    effect: &str,
+) -> Result<Effect, RenderError> {
+    effects
+        .get_on(config.profile, effect)
+        .ok_or_else(|| RenderError::UnknownEffect {
+            effect: effect.to_string(),
+        })
+}
+
+/// Refuse a material whose G-buffer was generated for other lighting models
+/// or feature channels than the pass list's: `wgpu` would only complain
+/// about a fragment target count, naming neither.
+fn check_lighting(config: &PipelineConfig, material: &Material) -> Result<(), RenderError> {
+    let lighting = material.lighting();
+    let error = if lighting.set() != &config.lighting {
+        format!(
+            "compiled against lighting set {}, but the renderer enables {}",
+            lighting.set().signature(),
+            config.lighting.signature()
+        )
+    } else if lighting.features() != config.features.as_slice() {
+        let names = |features: &[ChannelRequest]| {
+            features
+                .iter()
+                .map(|request| request.source.name())
+                .collect::<Vec<_>>()
+        };
+        format!(
+            "compiled with feature channels {:?}, but the renderer enables {:?}",
+            names(lighting.features()),
+            names(&config.features)
+        )
+    } else {
+        return Ok(());
+    };
+    Err(RenderError::Lighting {
+        material: material.name.clone(),
+        error,
+    })
+}
+
+/// One draw call: a run on one of the sides its material draws.
+struct Call {
+    run: Range<u32>,
+    pipeline: PipelineId,
+    /// Whether the material has a group of its own, and one the application
+    /// fills.
+    material: bool,
+    user: bool,
 }
 
 /// Whether `next` can be drawn as one more instance of `first`'s call: the
@@ -2006,149 +2437,153 @@ fn same_draw(first: &DrawItem<'_>, next: &DrawItem<'_>) -> bool {
         && same(first.user, next.user)
 }
 
+/// One draw, with everything bound for it.
+struct Draw<'a> {
+    pipeline: &'a wgpu::RenderPipeline,
+    frame: &'a wgpu::BindGroup,
+    material: Option<&'a wgpu::BindGroup>,
+    user: Option<&'a wgpu::BindGroup>,
+    mesh: &'a Mesh,
+    attributes: &'a [VertexAttributeBinding],
+    instances: Range<u32>,
+}
+
+/// Issue `draws`, binding only what differs from the draw before; `issue`
+/// makes the call itself.
+fn encode(
+    render: &mut wgpu::RenderPass<'_>,
+    view: u32,
+    pass_group: Option<&wgpu::BindGroup>,
+    draws: &[Draw<'_>],
+    issue: impl Fn(&mut wgpu::RenderPass<'_>, &Draw<'_>),
+) {
+    fn changed<T>(last: Option<&T>, next: &T) -> bool {
+        last.is_none_or(|last| !std::ptr::eq(last, next))
+    }
+    if draws.is_empty() {
+        return;
+    }
+    if let Some(group) = pass_group {
+        render.set_bind_group(abi::GROUP_PASS, group, &[]);
+    }
+    let mut last: Option<&Draw<'_>> = None;
+    let (mut material, mut user) = (None, None);
+    for draw in draws {
+        if changed(last.map(|last| last.pipeline), draw.pipeline) {
+            render.set_pipeline(draw.pipeline);
+        }
+        if changed(last.map(|last| last.frame), draw.frame) {
+            render.set_bind_group(abi::GROUP_FRAME, draw.frame, &[view]);
+        }
+        for (slot, group, bound) in [
+            (abi::GROUP_MATERIAL, draw.material, &mut material),
+            (abi::GROUP_USER, draw.user, &mut user),
+        ] {
+            if let Some(group) = group {
+                if changed(*bound, group) {
+                    render.set_bind_group(slot, group, &[]);
+                    *bound = Some(group);
+                }
+            }
+        }
+        if changed(last.map(|last| last.mesh), draw.mesh)
+            || last.is_some_and(|last| !std::ptr::eq(last.attributes, draw.attributes))
+        {
+            draw.mesh.bind(render);
+            draw.mesh.bind_attributes(render, draw.attributes);
+        }
+        issue(render, draw);
+        last = Some(draw);
+    }
+}
+
 /// Issue one pass's work into the encoder the graph opened.
 #[allow(clippy::too_many_arguments)]
 fn record_pass(
-    device: &wgpu::Device,
     bindings: &FrameBindings,
-    layouts: &mut BindingLayouts,
-    pipelines: &mut PipelineCache,
+    pipelines: &PipelineCache,
     effects: &EffectRegistry,
     profile: crate::Profile,
     plan: &FramePlan,
     draws: &DrawList<'_>,
     pass: &RecordedPass<'_>,
     shadows: ShadowMaps,
-    wireframe: bool,
     clear_tile: Option<&wgpu::RenderPipeline>,
     encoder: PassEncoder<'_, '_>,
 ) -> Result<(), RenderError> {
     let index = pass.index;
     match (&pass.desc.kind, encoder) {
-        (PassKind::Geometry { source, stage }, PassEncoder::Render(render)) => {
+        (PassKind::Geometry { source, .. }, PassEncoder::Render(render)) => {
             // The far plane over this tile, before its casters, on a frame
             // whose atlas was loaded rather than cleared.
             if let Some(pipeline) = clear_tile {
                 render.set_pipeline(pipeline);
                 render.draw(0..3, 0..1);
             }
-            let Some(entries) = plan.geometry.get(&index) else {
+            let Some(calls) = plan.calls.get(&index) else {
                 return Ok(());
             };
-            // Every camera pass alike, so a prepass's depth matches the
-            // lines the forward pass draws; shadows stay filled.
-            pipelines.set_lines(wireframe && pass.desc.view == PassView::Camera);
             // Which point of view this pass renders from, as the dynamic
-            // offset of the frame group's camera binding. Zero for
-            // everything but a shadow pass, so the mechanism is invisible
-            // to a pipeline that has none.
-            let view = &[bindings.view_offset(pass.desc.view)];
+            // offset of the frame group's camera binding.
+            let view = bindings.view_offset(pass.desc.view);
             let environment = pass.desc.environment;
-            render.set_bind_group(
-                abi::GROUP_FRAME,
-                bindings.bind_group_in(shadows, environment),
-                view,
-            );
-            if let Some(group) = pass.pass_bind_group.as_ref() {
-                render.set_bind_group(abi::GROUP_PASS, group, &[]);
+            let mut recorded = Vec::with_capacity(calls.len());
+            for call in calls {
+                let item = &draws.items()[call.run.start as usize];
+                let missing = |group| RenderError::MissingDrawBindings {
+                    material: item.material.name.clone(),
+                    group,
+                };
+                // Groups 1 and 2 are the material's — one it fills and one it
+                // only describes — and both are per draw, because the
+                // resources behind them are the application's.
+                recorded.push(Draw {
+                    pipeline: pipelines.render(call.pipeline),
+                    frame: bindings.instance_group_in(
+                        item.material.instance_signature(),
+                        shadows,
+                        environment,
+                    ),
+                    material: match call.material {
+                        true => Some(
+                            item.bindings
+                                .and_then(MaterialBindings::bind_group)
+                                .ok_or_else(|| missing("material"))?,
+                        ),
+                        false => None,
+                    },
+                    user: match call.user {
+                        true => Some(item.user.ok_or_else(|| missing("user"))?),
+                        false => None,
+                    },
+                    mesh: item.mesh,
+                    attributes: item.material.vertex_attributes(),
+                    instances: call.run.clone(),
+                });
             }
-            // Group 0 is bound once above and rebound only when the
-            // instance row *shape* changes, which for a frame whose
-            // materials declare the same per-instance attributes — the
-            // usual frame, and every frame with none — is never.
-            let mut bound_shape: Option<&str> = None;
-            for (run, variant) in entries {
-                let item = &draws.items()[run.start as usize];
-                let shape = item.material.instance_signature();
-                if bound_shape != Some(shape) {
-                    render.set_bind_group(
-                        abi::GROUP_FRAME,
-                        bindings.instance_group_in(shape, shadows, environment),
-                        view,
-                    );
-                    bound_shape = Some(shape);
-                }
-                let groups = layouts.layouts(device, item.material.interface());
-                // Once per side the material draws in this pass, with the
-                // state for that side: one call for nearly
-                // every draw, two for a double-sided one that blends.
-                for state in pass.desc.state.sides(item.material.double_sided()) {
-                    let pipeline = pipelines.geometry(
-                        device,
-                        bindings.layout(),
-                        &MaterialGroups {
-                            vertex: item.material.vertex_attributes(),
-                            material: groups.material.as_ref(),
-                            user: groups.user.as_ref(),
-                            signature: item.material.signature(),
-                        },
-                        pass.pass_layout.as_ref(),
-                        variant,
-                        item.material.shader(*stage).fragment_entry.as_deref(),
-                        state,
-                        &pass.color_formats,
-                        &pass.pass_bindings,
-                    );
-                    render.set_pipeline(pipeline);
-                    // Groups 1 and 2 are the material's — one it fills and one
-                    // it only describes — and both are per draw, because the
-                    // resources behind them are the application's.
-                    if groups.material.is_some() {
-                        let group = item
-                            .bindings
-                            .and_then(MaterialBindings::bind_group)
-                            .ok_or_else(|| RenderError::MissingDrawBindings {
-                                material: item.material.name.clone(),
-                                group: "material",
-                            })?;
-                        render.set_bind_group(abi::GROUP_MATERIAL, group, &[]);
-                    }
-                    if groups.user.is_some() {
-                        let group = item.user.ok_or_else(|| RenderError::MissingDrawBindings {
-                            material: item.material.name.clone(),
-                            group: "user",
-                        })?;
-                        render.set_bind_group(abi::GROUP_USER, group, &[]);
-                    }
-                    item.mesh
-                        .bind_attributes(render, item.material.vertex_attributes());
-                    match source {
-                        DrawSource::Scene(_) => {
-                            item.mesh.draw_instances(render, run.clone());
+            let group = pass.pass_bind_group.as_ref();
+            match source {
+                DrawSource::Scene(_) => encode(render, view, group, &recorded, |render, draw| {
+                    render.draw_indexed(0..draw.mesh.index_count(), 0, draw.instances.clone());
+                }),
+                DrawSource::Indirect { offset, count, .. } => {
+                    let buffer = pass
+                        .indirect_buffer
+                        .as_ref()
+                        .expect("record resolved the indirect buffer");
+                    encode(render, view, group, &recorded, |render, _| {
+                        // One call per record rather than
+                        // `multi_draw_indexed_indirect`, which is a native
+                        // extension: the point here is that the draw path is
+                        // the same, not that it is already optimal.
+                        for record in 0..u64::from(*count) {
+                            render.draw_indexed_indirect(buffer, offset + record * 20);
                         }
-                        DrawSource::Indirect {
-                            buffer: _,
-                            offset,
-                            count,
-                            ..
-                        } => {
-                            // One call per record rather than
-                            // `multi_draw_indexed_indirect`, which is a native
-                            // extension: the point here is that the draw path
-                            // is the same, not that it is already optimal.
-                            item.mesh.bind(render);
-                            for record in 0..u64::from(*count) {
-                                render.draw_indexed_indirect(
-                                    pass.indirect_buffer
-                                        .as_ref()
-                                        .expect("record resolved the indirect buffer"),
-                                    offset + record * 20,
-                                );
-                            }
-                        }
-                    }
+                    });
                 }
             }
         }
         (PassKind::Screen { effect }, PassEncoder::Render(render)) => {
-            let variant = plan
-                .screen
-                .get(&index)
-                .ok_or_else(|| RenderError::UnknownEffect {
-                    effect: effect.clone(),
-                })?;
-            // The entry points are the effect's, not the ABI's: the
-            // pipeline is built from whichever module the effect mounted.
             let known =
                 effects
                     .get_on(profile, effect)
@@ -2157,38 +2592,18 @@ fn record_pass(
                     })?;
             // A fullscreen triangle, from the vertex index, or the
             // sprites' budget.
-            let (vertex_entry, fragment_entry, vertices, instances) = match known.kind {
-                EffectKind::Screen {
-                    vertex_entry,
-                    fragment_entry,
-                } => (vertex_entry, fragment_entry, 3, 1),
+            let (vertices, instances) = match known.kind {
                 EffectKind::Sprites {
-                    vertex_entry,
-                    fragment_entry,
                     vertices,
                     instances,
-                } => (vertex_entry, fragment_entry, vertices, instances),
-                EffectKind::Compute { .. } => {
-                    return Err(RenderError::UnknownEffect {
-                        effect: effect.clone(),
-                    })
-                }
+                    ..
+                } => (vertices, instances),
+                _ => (3, 1),
             };
-            let pipeline = pipelines.screen(
-                device,
-                bindings.layout(),
-                pass.pass_layout.as_ref(),
-                variant,
-                vertex_entry,
-                fragment_entry,
-                pass.desc.state,
-                &pass.color_formats,
-                &pass.pass_bindings,
-            );
-            render.set_pipeline(pipeline);
+            render.set_pipeline(pipelines.render(plan.pipelines[&index]));
             render.set_bind_group(
                 abi::GROUP_FRAME,
-                bindings.bind_group_in(shadows, pass.desc.environment),
+                bindings.screen_group(shadows, pass.desc.environment),
                 &[bindings.view_offset(pass.desc.view)],
             );
             if let Some(group) = pass.pass_bind_group.as_ref() {
@@ -2197,27 +2612,14 @@ fn record_pass(
             render.draw(0..vertices, 0..instances);
         }
         (PassKind::Compute { effect }, PassEncoder::Compute(compute)) => {
-            let (known, variant) =
-                plan.compute
-                    .get(&index)
-                    .ok_or_else(|| RenderError::UnknownEffect {
-                        effect: effect.clone(),
-                    })?;
-            let EffectKind::Compute { entry, workgroups } = known.kind else {
-                return Err(RenderError::UnknownEffect {
-                    effect: effect.clone(),
-                });
+            let unknown = || RenderError::UnknownEffect {
+                effect: effect.clone(),
             };
-            // No frame group: a compute effect declares only `@group(3)`,
-            // and the pipeline layout was built to say so.
-            let pipeline = pipelines.compute(
-                device,
-                pass.pass_layout.as_ref(),
-                variant,
-                entry,
-                &pass.pass_bindings,
-            );
-            compute.set_pipeline(pipeline);
+            let (known, _) = plan.compute.get(&index).ok_or_else(unknown)?;
+            let EffectKind::Compute { workgroups, .. } = known.kind else {
+                return Err(unknown());
+            };
+            compute.set_pipeline(pipelines.compute_pipeline(plan.pipelines[&index]));
             if let Some(group) = pass.pass_bind_group.as_ref() {
                 compute.set_bind_group(abi::GROUP_PASS, group, &[]);
             }

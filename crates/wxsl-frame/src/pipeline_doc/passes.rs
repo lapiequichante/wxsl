@@ -533,11 +533,13 @@ impl Compiler<'_> {
             })
             .collect();
         let reads = self.screen_reads(node, &effect, &sockets)?;
-        for (socket, wired) in [("gbuffer", "a G-buffer"), ("image", "an image")] {
-            if effect.declares(socket) {
-                continue;
-            }
-            if self.fed(node, socket).is_some() {
+        for (kind, socket, wired) in [
+            (EffectInputKind::GBuffer, "gbuffer", "a G-buffer"),
+            (EffectInputKind::Image, "image", "an image"),
+            (EffectInputKind::Buffer, "buffer", "a storage buffer"),
+        ] {
+            let takes = effect.inputs.iter().any(|input| input.kind == kind);
+            if !takes && self.fed(node, socket).is_some() {
                 return Err(PipelineError::EffectInputMismatch {
                     node: name.clone(),
                     effect: effect.id.to_string(),
@@ -547,21 +549,6 @@ impl Compiler<'_> {
                     ),
                 });
             }
-        }
-        if !effect
-            .inputs
-            .iter()
-            .any(|input| input.kind == EffectInputKind::Buffer)
-            && self.fed(node, "buffer").is_some()
-        {
-            return Err(PipelineError::EffectInputMismatch {
-                node: name.clone(),
-                effect: effect.id.to_string(),
-                reason: format!(
-                    "a storage buffer is wired into it, which `{}` does not take",
-                    effect.id
-                ),
-            });
         }
         self.screen_pass_tail(node, &effect, reads)
     }

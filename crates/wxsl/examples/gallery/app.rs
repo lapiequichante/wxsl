@@ -55,7 +55,7 @@ impl OrbitCamera {
         let forward = (camera.target - camera.eye).normalize();
         let right = forward.cross(camera.up).normalize();
         let up = right.cross(forward);
-        let scale = 2.0 * self.radius * (camera.fov_y * 0.5).tan() / height.max(1.0);
+        let scale = 2.0 * camera.projection.half_height(self.radius) / height.max(1.0);
         self.camera.target += (-right * dx + up * dy) * scale;
     }
 }
@@ -242,10 +242,7 @@ pub(crate) fn configure_surface(state: &mut State, width: u32, height: u32) {
             view_formats: vec![],
         },
     );
-    state
-        .stage
-        .renderer
-        .resize(&state.stage.gpu.device, width, height);
+    state.stage.renderer.resize(width, height);
 }
 
 impl ApplicationHandler for App {

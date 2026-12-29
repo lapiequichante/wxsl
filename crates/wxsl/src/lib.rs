@@ -31,15 +31,16 @@
 //!
 //! let registry = wxsl::stdlib::registry();
 //! let graph = wxsl::core::graph::Graph::new("empty");
-//! # let device: wgpu::Device = unimplemented!();
+//! # let (device, queue): (wgpu::Device, wgpu::Queue) = unimplemented!();
 //!
 //! let mut renderer = Renderer::new(
 //!     &device,
+//!     &queue,
 //!     wxsl::stdlib_library(),
 //!     TargetConfig::new(1280, 720, wgpu::TextureFormat::Rgba8Unorm),
 //! )?;
 //! let material = wxsl::render::Material::from_graph(&graph, &registry)?;
-//! renderer.prepare(&device, &material)?;
+//! renderer.prepare(&[&material])?;
 //! # Ok(())
 //! # }
 //! ```
@@ -57,11 +58,7 @@
 //! let cube = Mesh::from_kind(&device, MeshKind::Cube);
 //! let environment = Environment::default();
 //! let draws = single_draw(DrawItem::new(&cube, &material));
-//! renderer.render(
-//!     &device,
-//!     &queue,
-//!     &RenderRequest { view: &view, environment: &environment, draws: &draws },
-//! )?;
+//! renderer.render(&RenderRequest::new(&view, &environment, &draws))?;
 //! # Ok(())
 //! # }
 //! ```
@@ -72,10 +69,9 @@
 //!
 //! # Stability
 //!
-//! The workspace is pre-`0.1`. The stable surface it is converging on
-//!
-//! is what each crate exports at its root, plus the document formats and the
-//! C ABI. Anything reached only through a module path, such as
+//! The stable surface is what each crate exports at its root, plus the
+//! document formats and the C ABI. Anything reached only through a module
+//! path, such as
 //! `wxsl::core::codegen::generate`, is unstable: documented and usable, but
 //! free to change in any minor version.
 
@@ -116,6 +112,10 @@ pub fn stdlib_library() -> wxsl_render::ShaderLibrary {
     library.insert_all(wxsl_stdlib::MODULES.iter().copied());
     library
 }
+
+#[cfg(all(doctest, feature = "render", feature = "stdlib"))]
+#[doc = include_str!("../../../docs/migration-0.2.md")]
+struct MigrationGuide;
 
 #[cfg(all(test, feature = "render", feature = "stdlib"))]
 mod tests {

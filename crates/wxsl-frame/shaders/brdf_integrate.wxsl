@@ -28,7 +28,7 @@ fn brdf_geometry(nv: f32, nl: f32, alpha: f32) -> f32 {
 }
 
 /// Side of one LUT quadrant, in texels: the frame's LUT is two by two of
-/// them, 16 × 16 workgroups of 8 × 8 invocations.
+/// them, and the bake 8 × 8 workgroups of 8 × 8 invocations.
 const LUT_SIZE: u32 = 64u;
 /// Samples per texel. Once-only work, so it can afford to be thorough.
 const SAMPLE_COUNT: u32 = 1024u;
@@ -95,32 +95,11 @@ fn lut_texel(uv: vec2f) -> vec4f {
     return vec4f(integrate(n, v, uv.y), 0.0, 1.0);
 }
 
-/// Read a row-major entry from the blocks in ltc_table.wxsl.
-fn ltc_at(index: u32) -> vec4f {
-    let offset = index % LTC_BLOCK_SIZE;
-    switch index / LTC_BLOCK_SIZE {
-        case 0u: { return LTC_TABLE_0[offset]; }
-        case 1u: { return LTC_TABLE_1[offset]; }
-        case 2u: { return LTC_TABLE_2[offset]; }
-        default: { return LTC_TABLE_3[offset]; }
-    }
-}
-
-/// The texel at `texel` of the quadrant layout: the top left
-/// quadrant holds the split-sum pair and the LTC inverse's (00, 02)
-/// entries, the top right its (20, 22) entries, both at the same
-/// (N·V, roughness); the bottom half is empty. `ltc_table.wxsl` is
-/// prepended with this file.
+/// The texel at `texel`: the split-sum pair in the first quadrant, nothing
+/// in the others, where the frame's LUT takes the host's LTC table.
 fn lut_quadrant_texel(texel: vec2u) -> vec4f {
-    let quadrant = texel / LUT_SIZE;
-    let local = texel % LUT_SIZE;
-    if quadrant.y > 0u {
+    if texel.x >= LUT_SIZE || texel.y >= LUT_SIZE {
         return vec4f(0.0, 0.0, 0.0, 1.0);
     }
-    let ltc = ltc_at(local.y * LTC_SIZE + local.x);
-    if quadrant.x > 0u {
-        return vec4f(ltc.zw, 0.0, 1.0);
-    }
-    let uv = (vec2f(local) + vec2f(0.5, 0.5)) / f32(LUT_SIZE);
-    return vec4f(lut_texel(uv).xy, ltc.xy);
+    return lut_texel((vec2f(texel) + vec2f(0.5, 0.5)) / f32(LUT_SIZE));
 }

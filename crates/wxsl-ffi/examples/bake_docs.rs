@@ -35,16 +35,13 @@ use wxsl_frame::{
     types::{Color, TextureFormat},
 };
 use wxsl_render::{
-    bindings::MaterialBindings,
-    draw::{DrawItem, InstanceAttributes},
     gpu::{GpuContext, OffscreenTarget},
     graph::{PassBinding, RenderGraph},
-    library::ShaderLibrary,
     material::Material,
     mesh::{self, Mesh, MeshData},
     types::WgpuType,
-    variants::EffectRequest,
-    wgpu, RenderRequest, Renderer,
+    wgpu, DrawItem, EffectRequest, InstanceAttributes, MaterialBindings, RenderRequest, Renderer,
+    ShaderLibrary,
 };
 
 fn save(root: &Path, name: &str, data: impl AsRef<[u8]>) -> Result<String, Box<dyn Error>> {
@@ -190,30 +187,25 @@ fn compile_effect(
     )
 }
 
-const INDIRECT: Effect = Effect {
-    id: "test.indirect_arguments",
-    label: "Indirect arguments",
-    description: "One indexed draw record",
-    inputs: &[],
-    outputs: &[EffectOutput {
-        name: "arguments",
-        shape: EffectOutputShape::Buffer,
-        description: "Indexed draw record",
-    }],
-    parameters: &[EffectParameter {
-        name: "index_count",
-        default: Value::U32(36),
-    }],
-    kind: EffectKind::Compute {
+const INDIRECT: Effect = Effect::new(
+    "test.indirect_arguments",
+    EffectKind::Compute {
         entry: "fill_arguments",
         workgroups: [1, 1, 1],
     },
-    shader: EffectShader::Source {
+    EffectShader::Source {
         path: "package::test::indirect_arguments",
         wxsl: include_str!("../../wxsl/tests/probe/indirect.wxsl"),
     },
-    downlevel: wxsl_frame::effect::Downlevel::NativeOnly,
-};
+)
+.label("Indirect arguments")
+.description("One indexed draw record")
+.outputs(&[EffectOutput::new(
+    "arguments",
+    EffectOutputShape::Buffer,
+    "Indexed draw record",
+)])
+.parameters(&[EffectParameter::new("index_count", Value::U32(36))]);
 
 fn device_probes(format: TextureFormat) -> Vec<(String, wxsl_frame::graph::FrameGraph)> {
     use wxsl_frame::graph::FrameGraph as Plan;
@@ -380,6 +372,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut sample = None;
     let mut pipeline_path = None;
     let mut hdri_path = None;
+    let mut style: Option<String> = None;
     let mut width = 800;
     let mut height = 600;
     let mut profile = Profile::FULL;
@@ -399,6 +392,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                     args.next().ok_or("--hdri needs a Radiance HDR path")?,
                 ))
             }
+            "--style" => style = Some(args.next().ok_or("--style needs a name")?),
             "--probes" => probes = true,
             "--shadow-atlas" => shadow_atlas = true,
             "--refraction" => refraction = true,
@@ -574,8 +568,13 @@ fn main() -> Result<(), Box<dyn Error>> {
             })
             .collect::<Result<Vec<_>, _>>()?,
     )?;
+    if let Some(name) = &style {
+        let row = wxsl_core::style::shipped(name).ok_or("unknown surface style")?;
+        config.lighting = config.lighting.with_styles([row])?;
+    }
     let wire_config = json!({"target": config.target, "features": features,
-        "lighting_models": model_names, "profile": profile});
+        "lighting_models": model_names, "surface_styles": style.iter().collect::<Vec<_>>(),
+        "profile": profile});
     let registry = wxsl_stdlib::registry();
     let mut library = ShaderLibrary::new();
     library.insert_all(wxsl_stdlib::MODULES.iter().copied());
@@ -632,15 +631,20 @@ fn main() -> Result<(), Box<dyn Error>> {
     let checker = checker();
     // The clustered lights, binned here once for the bundle.
     let grid = env.light_grid();
+    let mut uniform = env.uniform();
+    if let Some(name) = &style {
+        uniform.surface_style = config.lighting.style_id(name)?;
+    }
     let mut manifest = json!({"version": 1, "abi": abi::REVISION, "host_layout": wxsl_core::host::schema_id().to_string(),
         "width": width, "height": height, "name": scene.name,
         "frame": {"views": save(&root, "views.bin", bytemuck::cast_slice(&env.views()))?,
-            "scene": save(&root, "scene.bin", bytemuck::bytes_of(&env.uniform()))?,
+            "scene": save(&root, "scene.bin", bytemuck::bytes_of(&uniform))?,
             "instances": save(&root, "instances.bin", bytemuck::cast_slice(&transforms))?,
             "local_lights": save(&root, "local_lights.bin", bytemuck::cast_slice(&grid.lights))?,
             "light_grid": save(&root, "light_grid.bin", bytemuck::cast_slice(&grid.words))?,
             "profile": profile,
             "light_count": abi::MAX_LIGHTS, "lut_size": abi::ENVIRONMENT_LUT_SIZE},
+        "ltc": save(&root, "ltc.rgba16f", wxsl_frame::effect::ibl::LTC_TABLE)?,
         "checker": save(&root, "checker.bin", &checker)?, "checker_size": [64, 64],
         "draws": scene.instances.iter().map(|i| json!({"mesh": i.mesh, "material": i.material})).collect::<Vec<_>>(),
     });
@@ -697,7 +701,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut native_materials = Vec::new();
     let mut attributes = Vec::new();
     for (index, entry) in scene.materials.iter().enumerate() {
-        let material = Material::with_lighting(
+        let material = Material::new(
             &entry.graph,
             &registry,
             &entry.config.clone().with_features(config.features.clone()),
@@ -984,6 +988,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             &effects,
             library,
             hdri.as_ref(),
+            style.as_deref(),
         )?;
     }
     println!(
@@ -1048,6 +1053,7 @@ fn render_reference(
     effects: &EffectRegistry,
     library: ShaderLibrary,
     hdri: Option<&(u32, u32, Vec<[f32; 3]>)>,
+    style: Option<&str>,
 ) -> Result<(), Box<dyn Error>> {
     // A WebGL2 bundle's reference comes from a WebGL2-equivalent device, so
     // the wgpu half ran the same fallbacks the bundle asks Dawn for.
@@ -1060,10 +1066,14 @@ fn render_reference(
     let target = OffscreenTarget::new(&gpu.device, config.target.width, config.target.height);
     let mut renderer = Renderer::new(
         &gpu.device,
+        &gpu.queue,
         library,
         wxsl_render::TargetConfig::new(config.target.width, config.target.height, target.format()),
     )?;
     renderer.set_lighting(config.lighting.clone())?;
+    if let Some(name) = style {
+        renderer.set_surface_style(name)?;
+    }
     renderer.set_features(
         &config
             .features
@@ -1115,7 +1125,7 @@ fn render_reference(
     let bindings = materials
         .iter()
         .map(|material| -> Result<MaterialBindings, Box<dyn Error>> {
-            let mut bindings = renderer.material_bindings(&gpu.device, material);
+            let mut bindings = renderer.material_bindings(material);
             for resource in &material.interface().resources {
                 match resource.ty {
                     ValueType::Sampler => bindings.set_sampler(resource.name.as_str(), &sampler)?,
@@ -1142,7 +1152,7 @@ fn render_reference(
                 .with_tags(scene.instance_tags(instance))
         })
         .collect::<Vec<_>>();
-    let mut draw_list = wxsl_render::draw::DrawList::new();
+    let mut draw_list = wxsl_render::DrawList::new();
     for draw in draws {
         draw_list.push(draw);
     }
@@ -1164,15 +1174,7 @@ fn render_reference(
         }
         renderer.set_graph(graph)?;
         for _ in 0..if name.ends_with("_probe") { 3 } else { 1 } {
-            renderer.render(
-                &gpu.device,
-                &gpu.queue,
-                &RenderRequest {
-                    view: target.view(),
-                    environment: env,
-                    draws: &draw_list,
-                },
-            )?;
+            renderer.render(&RenderRequest::new(target.view(), env, &draw_list))?;
         }
         gpu.wait();
         image::save_buffer(

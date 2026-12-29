@@ -126,6 +126,7 @@ optional:
 | `target` | 800×600 `rgba8unorm` | `{"width":1280,"height":720,"format":"rgba16float"}` |
 | `profile` | full | `{"compute":false,"storage_buffers":false}` for WebGL2 |
 | `lighting_models` | `["wxsl.pbr"]` | `["pbr","clearcoat"]` |
+| `surface_styles` | none | `["toon"]` |
 | `features` | none | `["subsurface"]` |
 | `macros` | none | `{"NAME":{"int":3}}` |
 
@@ -215,6 +216,11 @@ bytes are already padded to the layout.
 
 Camera, light and vertex structs never cross this ABI; they are the fixed
 layouts in `wxsl_host.h`.
+
+The BRDF table of a frame is `wxsl.brdf_lut`'s output in the first quadrant of
+a 128 x 128 `rgba16float` texture. For area lights, also copy
+`crates/wxsl-frame/assets/ltc.rgba16f`, 64 x 64 texels, into the quadrant to
+its right.
 
 **A glTF import's `data`**:
 

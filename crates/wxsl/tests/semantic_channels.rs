@@ -37,6 +37,7 @@ fn a_feature_pinning_material_is_matched_or_named() {
     let target = OffscreenTarget::new(&gpu.device, SIZE, SIZE);
     let mut renderer = wxsl::render::Renderer::new(
         &gpu.device,
+        &gpu.queue,
         wxsl::stdlib_library(),
         TargetConfig::new(SIZE, SIZE, target.format()),
     )
@@ -58,8 +59,12 @@ fn a_feature_pinning_material_is_matched_or_named() {
     // the material is resolved rather than silently shaded without the
     // feature.
     {
-        let error = match Material::from_graph_with_macros(&graph, &registry, &subsurface_macros())
-        {
+        let error = match Material::new(
+            &graph,
+            &registry,
+            &wxsl::core::material::MaterialConfig::with_macros(subsurface_macros()),
+            &wxsl::core::lighting::LightingSet::default(),
+        ) {
             Err(RenderError::Lighting { error, .. }) => error,
             other => panic!("expected the demand to be named, got {other:?}"),
         };
@@ -79,7 +84,7 @@ fn a_feature_pinning_material_is_matched_or_named() {
         .set_features(&["subsurface"])
         .expect("the feature fits the budget");
     {
-        let mut bindings = renderer.material_bindings(&gpu.device, &stranger);
+        let mut bindings = renderer.material_bindings(&stranger);
         bindings
             .upload(&gpu.device, &gpu.queue)
             .expect("the parameters upload");
@@ -101,7 +106,7 @@ fn a_feature_pinning_material_is_matched_or_named() {
     // is drawn under. The G-buffer grows the channel, the pack fills it,
     // and the frame renders.
     let features = wxsl::core::lighting::feature_requests(&["subsurface"]).unwrap();
-    let material = Material::with_lighting(
+    let material = Material::new(
         &graph,
         &registry,
         &MaterialConfig {
@@ -112,7 +117,7 @@ fn a_feature_pinning_material_is_matched_or_named() {
         renderer.lighting(),
     )
     .expect("compiles against the widened plan");
-    let mut bindings = renderer.material_bindings(&gpu.device, &material);
+    let mut bindings = renderer.material_bindings(&material);
     bindings
         .upload(&gpu.device, &gpu.queue)
         .expect("the parameters upload");

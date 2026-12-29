@@ -38,6 +38,8 @@
 //! ([`mod@crate::mono`]) on the flat module, then dead-code elimination.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, OnceLock};
 
 use crate::ast::*;
 use crate::cond::{self, Bindings};
@@ -49,9 +51,31 @@ use crate::parse::parse;
 ///
 /// The application fills this — the compiler reads nothing from disk, which
 /// is the same arrangement `wxsl-render`'s `ShaderLibrary` already had.
-#[derive(Clone, Debug, Default)]
+///
+/// A source is parsed once, by the first compilation that reaches it, and
+/// clones share the tree: keep one set and clone it to mount what a single
+/// compilation adds, rather than filling a new one.
+#[derive(Debug, Default)]
 pub struct Modules {
-    sources: BTreeMap<String, String>,
+    sources: BTreeMap<String, Arc<Source>>,
+    /// How many times a compilation parsed one of `sources`.
+    parses: AtomicU64,
+}
+
+#[derive(Debug)]
+struct Source {
+    text: String,
+    parsed: OnceLock<Result<Module, Diagnostics>>,
+}
+
+impl Clone for Modules {
+    /// The same sources and their trees; the copy counts its own parses.
+    fn clone(&self) -> Self {
+        Modules {
+            sources: self.sources.clone(),
+            parses: AtomicU64::new(0),
+        }
+    }
 }
 
 impl Modules {
@@ -63,7 +87,11 @@ impl Modules {
     /// Add or replace one module's source. A later insert wins, which is how
     /// an application substitutes a library module.
     pub fn insert(&mut self, path: impl Into<String>, source: impl Into<String>) {
-        self.sources.insert(path.into(), source.into());
+        let source = Source {
+            text: source.into(),
+            parsed: OnceLock::new(),
+        };
+        self.sources.insert(path.into(), Arc::new(source));
     }
 
     /// Add several.
@@ -78,7 +106,7 @@ impl Modules {
 
     /// One module's source.
     pub fn get(&self, path: &str) -> Option<&str> {
-        self.sources.get(path).map(String::as_str)
+        self.sources.get(path).map(|source| source.text.as_str())
     }
 
     /// Whether `path` is present.
@@ -94,6 +122,23 @@ impl Modules {
     /// Whether nothing is present.
     pub fn is_empty(&self) -> bool {
         self.sources.is_empty()
+    }
+
+    /// How many module parses the compilations against this set have cost.
+    ///
+    /// A count and not a time, so a test without a device can hold a budget
+    /// on it.
+    pub fn parse_count(&self) -> u64 {
+        self.parses.load(Ordering::Relaxed)
+    }
+
+    /// The tree of the module at `path`, before conditional translation.
+    fn parsed(&self, path: &str) -> Option<&Result<Module, Diagnostics>> {
+        let source = self.sources.get(path)?;
+        Some(source.parsed.get_or_init(|| {
+            self.parses.fetch_add(1, Ordering::Relaxed);
+            parse(&source.text)
+        }))
     }
 
     /// Every module path, in order.
@@ -145,10 +190,24 @@ pub fn resolve(modules: &Modules, root: &str, bindings: &Bindings) -> Result<Mod
     // at the right source.
     let mut origins = Origins::new();
 
-    for path in resolver.order.clone() {
-        let module = resolver.parsed.get(&path).expect("loaded").clone();
-        let is_root = path == root;
-        let renamed = resolver.rewrite(&module, &path, is_root);
+    // Everything the root does not reach is dead weight in the output and,
+    // worse, can fail to compile for reasons the author never sees: these
+    // are what is kept, with all they reach.
+    let roots: Vec<String> = resolver.parsed[root]
+        .declarations
+        .iter()
+        .filter_map(|declaration| declaration.name().map(str::to_string))
+        .collect();
+    let order = std::mem::take(&mut resolver.order);
+    // Every module's names before any is moved out to be rewritten.
+    let names: Vec<_> = order
+        .iter()
+        .map(|path| resolver.names(path, path == root))
+        .collect();
+
+    for (path, names) in order.into_iter().zip(names) {
+        let module = resolver.parsed.remove(&path).expect("loaded");
+        let renamed = rewrite(module, &names);
 
         for declaration in &renamed.declarations {
             if let Some(name) = declaration.name() {
@@ -175,16 +234,6 @@ pub fn resolve(modules: &Modules, root: &str, bindings: &Bindings) -> Result<Mod
     // all of them are visible.
     mono::apply(&mut out, &origins)?;
 
-    // Everything the root does not reach is dead weight in the output and,
-    // worse, can fail to compile for reasons the author never sees. Drop it.
-    let roots: Vec<String> = resolver
-        .parsed
-        .get(root)
-        .expect("loaded")
-        .declarations
-        .iter()
-        .filter_map(|declaration| declaration.name().map(str::to_string))
-        .collect();
     retain_reachable(&mut out, &roots);
     Ok(out)
 }
@@ -224,7 +273,7 @@ impl Resolver<'_> {
             return;
         }
 
-        let Some(source) = self.modules.get(path) else {
+        let Some(parsed) = self.modules.parsed(path) else {
             let mut diagnostic = Diagnostic::error(
                 format!("no module `{path}`"),
                 imported_from.map(|(_, span)| span).unwrap_or_default(),
@@ -237,10 +286,10 @@ impl Resolver<'_> {
             return;
         };
 
-        let mut module = match parse(source) {
-            Ok(module) => module,
+        let mut module = match parsed {
+            Ok(module) => module.clone(),
             Err(diagnostics) => {
-                for diagnostic in diagnostics.into_vec() {
+                for diagnostic in diagnostics.clone().into_vec() {
                     self.diagnostics.push(diagnostic.or_module(path));
                 }
                 return;
@@ -265,9 +314,10 @@ impl Resolver<'_> {
         self.order.push(path.to_string());
     }
 
-    /// Rename `module`'s declarations and rewrite its references.
-    fn rewrite(&mut self, module: &Module, path: &str, is_root: bool) -> Module {
-        // local name -> final name
+    /// What each name of the module at `path` becomes in the output: its own
+    /// declarations' and its imports'.
+    fn names(&mut self, path: &str, is_root: bool) -> HashMap<String, String> {
+        let module = &self.parsed[path];
         let mut names: HashMap<String, String> = HashMap::new();
 
         for declaration in &module.declarations {
@@ -305,17 +355,21 @@ impl Resolver<'_> {
             }
         }
 
-        let mut rewriter = Rewriter {
-            names: &names,
-            scopes: Vec::new(),
-        };
-        let mut out = module.clone();
-        out.imports.clear();
-        for declaration in &mut out.declarations {
-            rewriter.declaration(declaration);
-        }
-        out
+        names
     }
+}
+
+/// Rename `module`'s declarations and rewrite its references.
+fn rewrite(mut module: Module, names: &HashMap<String, String>) -> Module {
+    let mut rewriter = Rewriter {
+        names,
+        scopes: Vec::new(),
+    };
+    module.imports.clear();
+    for declaration in &mut module.declarations {
+        rewriter.declaration(declaration);
+    }
+    module
 }
 
 /// Rewrites references, respecting shadowing.
@@ -529,27 +583,24 @@ impl Rewriter<'_> {
 /// Drop declarations nothing in `roots` reaches, transitively.
 fn retain_reachable(module: &mut Module, roots: &[String]) {
     let mut wanted: HashSet<String> = roots.iter().cloned().collect();
-    // Repeat until nothing new is pulled in: a kept declaration's references
-    // become wanted too.
-    loop {
-        let mut added = false;
-        for declaration in &module.declarations {
-            let Some(name) = declaration.name() else {
-                continue;
-            };
-            if !wanted.contains(name) {
-                continue;
-            }
+    let mut declared: HashMap<&str, Vec<&Declaration>> = HashMap::new();
+    for declaration in &module.declarations {
+        if let Some(name) = declaration.name() {
+            declared.entry(name).or_default().push(declaration);
+        }
+    }
+    // A kept declaration's references become wanted too.
+    let mut pending = roots.to_vec();
+    while let Some(name) = pending.pop() {
+        for declaration in declared.get(name.as_str()).into_iter().flatten() {
             let mut referenced = Vec::new();
             collect_references(declaration, &mut referenced);
             for reference in referenced {
-                if wanted.insert(reference) {
-                    added = true;
+                if !wanted.contains(&reference) {
+                    wanted.insert(reference.clone());
+                    pending.push(reference);
                 }
             }
-        }
-        if !added {
-            break;
         }
     }
     module

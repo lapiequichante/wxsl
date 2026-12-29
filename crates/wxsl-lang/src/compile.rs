@@ -239,6 +239,18 @@ mod tests {
     }
 
     #[test]
+    fn a_compilation_counts_each_reachable_module_once() {
+        // `main` reaches `fbm` alone; `remap` is in the set and never read.
+        let modules = root(
+            "import package::noise::fbm::fbm;\n\n\
+             @fragment\nfn fs() -> @location(0) vec4f { return vec4f(fbm(0.5)); }\n",
+        );
+        compile(&modules, "package::main", &Bindings::new()).expect("compiles");
+        assert_eq!(modules.parse_count(), 2);
+        assert_eq!(modules.clone().parse_count(), 0);
+    }
+
+    #[test]
     fn a_missing_module_names_the_importer_and_the_path() {
         let mut modules = Modules::new();
         modules.insert(

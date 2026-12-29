@@ -63,6 +63,15 @@ pub struct MaterialConfig {
         serde(default, alias = "lighting", skip_serializing_if = "Option::is_none")
     )]
     pub model: Option<String>,
+    /// Which surface style this material is in, by name, or `None` for its
+    /// graph's output node to say ([`crate::style`]). A frame drawn in a
+    /// style of its own overrides it. Like [`MaterialConfig::model`], a name
+    /// the set does not enable is an error.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub style: Option<String>,
     /// Whether the shadow passes draw this material.
     ///
     /// Off for anything a shadow would only get in the way of: a ground
@@ -89,6 +98,14 @@ pub struct MaterialConfig {
         serde(default, skip_serializing_if = "std::ops::Not::not")
     )]
     pub double_sided: bool,
+    /// Whether this material is blended over the frame as a light or a
+    /// factor, such as a glow or a baked shadow, rather than as a colour. A
+    /// surface style then leaves it alone when it is not lit.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "std::ops::Not::not")
+    )]
+    pub overlay: bool,
     /// What this material *is*, for a pass's tag expression to select on.
     #[cfg_attr(feature = "serde", serde(default))]
     pub tags: Tags,
@@ -160,9 +177,11 @@ impl Default for MaterialConfig {
         MaterialConfig {
             macros: MacroSet::new(),
             model: None,
+            style: None,
             cast_shadow: true,
             receive_shadow: true,
             double_sided: false,
+            overlay: false,
             tags: Tags::new(),
             render_order: 0,
             forward_shaded: false,
@@ -188,6 +207,12 @@ impl MaterialConfig {
         self
     }
 
+    /// Draw this material in the named surface style.
+    pub fn with_style(mut self, style: impl Into<String>) -> Self {
+        self.style = Some(style.into());
+        self
+    }
+
     /// Set both shadow flags.
     pub fn with_shadows(mut self, cast: bool, receive: bool) -> Self {
         self.cast_shadow = cast;
@@ -198,6 +223,12 @@ impl MaterialConfig {
     /// Draw both faces.
     pub fn with_double_sided(mut self, double_sided: bool) -> Self {
         self.double_sided = double_sided;
+        self
+    }
+
+    /// Mark this material as a light or a factor over the frame.
+    pub fn with_overlay(mut self, overlay: bool) -> Self {
+        self.overlay = overlay;
         self
     }
 
@@ -243,8 +274,13 @@ impl MaterialConfig {
     /// [`ResolvedMaterialConfig::check_feature_demands`] is that half, run
     /// by the caller that has the generated macro set.
     pub fn resolve(&self, set: &LightingSet) -> Result<ResolvedMaterialConfig, LightingError> {
-        let lighting = MaterialLighting::resolve(set, self.model.as_deref())?
+        let mut lighting = MaterialLighting::resolve(set, self.model.as_deref())?
             .with_features(self.features.clone());
+        lighting.style = self
+            .style
+            .as_deref()
+            .map(|style| set.style_id(style))
+            .transpose()?;
         // The forward-shading demands are checked here, at the
         // one resolution point, so a scene document that cannot be
         // honoured is refused before anything is built.
@@ -271,6 +307,7 @@ impl MaterialConfig {
             lighting,
             cast_shadow: self.cast_shadow,
             double_sided: self.double_sided,
+            overlay: self.overlay,
             tags: self.tags.clone(),
             render_order: self.render_order,
             forward_shaded: self.forward_shaded,
@@ -299,6 +336,8 @@ pub struct ResolvedMaterialConfig {
     /// Whether both faces are drawn: codegen flips a back
     /// face's frame, and the renderer draws with `PassState::sides`.
     pub double_sided: bool,
+    /// Whether a surface style leaves its unlit colour alone.
+    pub overlay: bool,
     /// Which group of a pass draws this material, ascending.
     pub render_order: i32,
     /// How many peel layers this transparent may consume: zero

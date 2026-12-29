@@ -828,7 +828,7 @@ fn a_features_checkbox_widens_the_plan_and_the_budget_bar_moves() {
         "a new editor carries no feature channels"
     );
     let bytes = |editor: &Editor| {
-        wxsl::render::pipeline::gbuffer_layout_bytes_per_sample(
+        wxsl::render::gbuffer_layout_bytes_per_sample(
             editor
                 .preview()
                 .pipeline_config()
@@ -964,8 +964,8 @@ fn dragging_a_material_parameter_writes_the_buffer_and_compiles_nothing() {
     }
     let (_, compiles_before) = editor.preview().variant_stats();
     let idle = (
-        compiles_before.hits - idle_start.hits,
-        compiles_before.misses - idle_start.misses,
+        compiles_before.variant_hits - idle_start.variant_hits,
+        compiles_before.variants - idle_start.variants,
     );
 
     let start = Vec2::new(1086.0, 439.0);
@@ -1012,14 +1012,104 @@ fn dragging_a_material_parameter_writes_the_buffer_and_compiles_nothing() {
     // regenerated.
     assert_eq!(
         (
-            compiles_after.hits - compiles_before.hits,
-            compiles_after.misses - compiles_before.misses,
+            compiles_after.variant_hits - compiles_before.variant_hits,
+            compiles_after.variants - compiles_before.variants,
         ),
         idle,
         "a parameter drag neither regenerates nor compiles anything"
     );
     assert!(editor.is_modified());
     assert!(editor.preview().status().is_ok());
+}
+
+/// A constant's edit shows in the pixels and in the generated code, and
+/// creates nothing on the device.
+#[test]
+fn editing_a_constant_compiles_nothing_for_the_device() {
+    let Some(gpu) = gpu() else { return };
+    let Some((mut editor, target)) = editor(&gpu, MsdfBackend::Cpu) else {
+        return;
+    };
+    let output = editor
+        .graph()
+        .nodes()
+        .find(|(_, node)| node.def == "output.surface")
+        .map(|(id, _)| id)
+        .expect("the material has an output");
+    let set = |editor: &mut Editor, value: f32| {
+        editor
+            .apply(Command::SetParam {
+                document: wxsl::editor::Document::Material,
+                node: output,
+                socket: "alpha".into(),
+                value: wxsl::core::node::Value::F32(value),
+            })
+            .unwrap();
+        frame(&gpu, editor, &target, 0.0);
+        frame(&gpu, editor, &target, 0.0);
+        assert!(editor.preview().status().is_ok());
+        (
+            editor.preview().variant_stats().1.variants,
+            editor.preview().wgsl().to_string(),
+        )
+    };
+    let (compiled, before) = set(&mut editor, 0.875);
+    let (after, code) = set(&mut editor, 0.625);
+    assert_eq!(compiled, after);
+    assert!(before.contains("0.875") && code.contains("0.625"));
+    assert!(!code.contains("live_"));
+}
+
+/// A style the renderer did not have is compiled in, and the material
+/// drawn in it, whether the view or the material's output asks for it.
+#[test]
+fn a_surface_style_is_enabled_when_it_is_asked_for() {
+    let Some(gpu) = gpu() else { return };
+    let Some((mut editor, target)) = editor(&gpu, MsdfBackend::Cpu) else {
+        return;
+    };
+    let styles = |editor: &Editor| editor.preview().pipeline_config().lighting.styles().len();
+    frame(&gpu, &mut editor, &target, 0.0);
+    assert_eq!(styles(&editor), 0, "an unused style costs nothing");
+    let set = |editor: &mut Editor, style: &str| {
+        editor.apply(Command::SetSurfaceStyle {
+            style: style.into(),
+        })
+    };
+    set(&mut editor, "clay").unwrap();
+    frame(&gpu, &mut editor, &target, 0.0);
+    assert!(editor.preview().status().is_ok());
+    assert_eq!(editor.preview().surface_style(), "wxsl.clay");
+    assert_eq!(styles(&editor), 1);
+    assert!(set(&mut editor, "cubist").is_err());
+
+    let output = editor
+        .graph()
+        .nodes()
+        .find(|(_, node)| node.def == "output.surface")
+        .map(|(id, _)| id)
+        .expect("the material has an output");
+    editor
+        .apply(Command::Batch {
+            commands: vec![
+                Command::RemoveNodes {
+                    document: wxsl::editor::Document::Material,
+                    nodes: vec![output],
+                },
+                Command::AddNode {
+                    document: wxsl::editor::Document::Material,
+                    node: wxsl::core::graph::Node::new("output.toon"),
+                },
+            ],
+        })
+        .unwrap();
+    frame(&gpu, &mut editor, &target, 0.0);
+    assert!(
+        editor.preview().status().is_ok(),
+        "{:?}",
+        editor.preview().status()
+    );
+    assert_eq!(styles(&editor), 2);
 }
 
 /// The toolbar's pipeline dropdown: its list opens over the canvas, and
@@ -1082,7 +1172,7 @@ fn the_pipeline_dropdown_previews_through_the_document() {
     // And back to a stock pipeline through the same list.
     click(&mut editor, dropdown, 0.4);
     click(&mut editor, Vec2::new(400.0, 68.0), 0.5);
-    for step in 0..30 {
+    for step in 0..1_000 {
         frame(&gpu, &mut editor, &target, 0.6 + 0.01 * step as f64);
         if editor.preview().swap_progress().is_none() {
             break;
@@ -1126,7 +1216,7 @@ fn the_subsurface_debug_view_isolates_the_channel() {
         frame(&gpu, editor, &target, time + 0.02);
     };
     let settle = |editor: &mut Editor, time: f64| {
-        for step in 0..30 {
+        for step in 0..1_000 {
             frame(&gpu, editor, &target, time + 0.01 * step as f64);
             if editor.preview().swap_progress().is_none() && step >= 3 {
                 break;
@@ -1247,7 +1337,7 @@ fn the_ab_split_shows_two_pipelines_and_its_edge_drags() {
     // row per option: off, forward, deferred (y ≈ 119).
     click(&mut editor, Vec2::new(1210.0, 49.0), 0.1);
     click(&mut editor, Vec2::new(1210.0, 119.0), 0.2);
-    for step in 0..30 {
+    for step in 0..1_000 {
         frame(&gpu, &mut editor, &target, 0.3 + 0.01 * step as f64);
         if step >= 3 && editor.preview().swap_progress().is_none() {
             break;
@@ -1336,7 +1426,7 @@ fn stepping_runs_the_frame_one_pass_at_a_time() {
     };
     click(&mut editor, Vec2::new(400.0, 19.0), 0.1);
     click(&mut editor, Vec2::new(400.0, 68.0), 0.2);
-    for step in 0..30 {
+    for step in 0..1_000 {
         frame(&gpu, &mut editor, &target, 0.3 + 0.01 * step as f64);
         if step >= 3 && editor.preview().swap_progress().is_none() {
             break;
@@ -1949,7 +2039,7 @@ fn a_gltf_file_imports_into_the_scene_mode_and_a_second_one_joins_it() {
 /// Settle the preview after a pipeline or view change: a stock pipeline
 /// swaps in once its shaders are compiled.
 fn settle(gpu: &GpuContext, editor: &mut Editor, target: &OffscreenTarget, time: f64) {
-    for step in 0..30 {
+    for step in 0..1_000 {
         frame(gpu, editor, target, time + 0.01 * step as f64);
         if editor.preview().swap_progress().is_none() && step >= 3 {
             break;

@@ -15,7 +15,7 @@
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use wxsl_render::library::ShaderLibrary;
+use wxsl_render::ShaderLibrary;
 
 /// One watched file.
 struct Watched {

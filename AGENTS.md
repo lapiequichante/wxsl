@@ -112,6 +112,10 @@ Each test file's header says what it covers.
 | fixed host layouts, Dawn recording | `cargo test -p wxsl-frame --test host_header`, then `bash dawn/tests/run_renderer_smoke.sh` |
 | Dawn runtime or parity | `cargo test -p wxsl-ffi --example bake_docs`, then `bash dawn/tests/run_parity.sh` |
 | wgpu adapters, shader variants, renderer UI | `cargo test -p wxsl-render` |
+| what compiling a scene costs | `cargo test -p wxsl --features gltf --test compile_budget`, then `cargo run --release -p wxsl --features gltf --example compile_bench` |
+| preparing a frame, shaders compiled ahead | `cargo test -p wxsl --test compile_ahead` |
+| a surface style, the outline or the pixels | `cargo test -p wxsl-stdlib --test lighting_models`, then `cargo test -p wxsl --test surface_styles` |
+| a document format, or what a saved one means | `cargo test -p wxsl --test documents_0_1_0` (its fixtures are frozen) |
 | a material or pipeline feature on a device | the matching `cargo test -p wxsl --test <name>` |
 | `wxsl_core::resources` (uniform or instance layout) | `material_resources` and `material_geometry` (they share `tests/probe`) |
 | editor commands, undo, transcripts, scene picking (no device) | `cargo test -p wxsl-editor` |
@@ -173,6 +177,9 @@ These conventions capture the implementation invariants.
 - **Policies.** A non-default policy writes only stable storage.
 - **Material stages** are rows in `abi::MATERIAL_STAGES`. The
   exceptions are `velocity` and the peel stages.
+- **Surface styles** are a `wxsl_core::style::STYLES` row plus a module under
+  `shaders/lighting/styles/`. Without styles the generated shading must not
+  change.
 - **Lighting models** are a `.wxsl` file under `shaders/lighting/models/`
   plus a `DEFAULT_MODELS` entry.
 - **Material features** are a `FEATURES` row plus a module under
@@ -231,7 +238,8 @@ These conventions capture the implementation invariants.
     per concern under `examples/gallery/`);
   - `viewer` opens a glTF file under an HDR (`--features gltf`);
   - `scene_check` runs the capability check;
-  - `cinema` runs the post chain.
+  - `cinema` runs the post chain;
+  - `compile_bench` times a scene's shader compilation (`--features gltf`).
   - `editor --features mcp -- --mcp <PORT>` (or `--mcp-stdio --headless`)
     lets an agent drive the editor. `crates/wxsl/tests/transcripts/`
     holds recorded agent sessions, replayed by `--test mcp`.

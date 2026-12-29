@@ -194,6 +194,24 @@ pub fn generate(
         _ => return Err(CodegenError::MultipleOutputNodes(found)),
     };
 
+    // The output node names a style, unless the configuration did.
+    let lighting = &options.material.lighting;
+    let named = crate::style::of_graph(graph, registry).filter(|_| lighting.style.is_none());
+    let styled;
+    let options = match named {
+        Some(name) => {
+            let id = lighting
+                .set()
+                .style_id(name)
+                .map_err(CodegenError::Lighting)?;
+            let mut adjusted = options.clone();
+            adjusted.material.lighting.style = Some(id);
+            styled = adjusted;
+            &styled
+        }
+        None => options,
+    };
+
     // A fragment chain makes the G-buffer stage shade forward:
     // the same route a `forward_shaded` material takes, with the
     // shadow lookup compiled out of that stage.

@@ -190,6 +190,13 @@ impl Host for Editor {
                     .ok_or_else(|| CommandError::NoSuchDebugView(view.clone()))?;
                 self.show_debug_view(choice).map_err(CommandError::Render)?;
             }
+            Command::SetSurfaceStyle { style } => {
+                let named = surface_styles()
+                    .find(|name| name.ends_with(&format!(".{style}")) || name == style)
+                    .ok_or_else(|| CommandError::NoSuchSurfaceStyle(style.clone()))?;
+                self.show_surface_style(named)
+                    .map_err(CommandError::Render)?;
+            }
             Command::ProbePixel { x, y } => {
                 if !(0.0..=1.0).contains(x) || !(0.0..=1.0).contains(y) {
                     return Err(CommandError::OutsideViewport { x: *x, y: *y });

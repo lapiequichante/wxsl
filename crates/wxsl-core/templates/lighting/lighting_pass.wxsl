@@ -70,7 +70,7 @@ fn ${FRAGMENT_ENTRY}(@builtin(position) position: vec4f) -> @location(0) vec4f {
     ctx.world_normal = unpacked.surface.normal;
     ctx.world_tangent = basis[0];
     ctx.world_bitangent = basis[1];
-    ctx.view_direction = normalize(eye_position() - ctx.world_position);
+    ctx.view_direction = view_direction(ctx.world_position);
     ctx.uv = uv;
     ctx.time = scene.time;
 

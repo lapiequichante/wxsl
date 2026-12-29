@@ -166,6 +166,25 @@ pub(super) fn toolbar_panel(
         {
             requests.debug_view = Some(views[selected].0);
         }
+
+        // The style every surface is drawn in.
+        let styles: Vec<&'static str> = surface_styles().collect();
+        let labels: Vec<String> = styles
+            .iter()
+            .map(|name| format!("style: {}", style_label(name)))
+            .collect();
+        let options: Vec<(&str, bool)> = labels.iter().map(|l| (l.as_str(), true)).collect();
+        let mut selected = styles
+            .iter()
+            .position(|name| *name == preview.surface_style())
+            .unwrap_or(0);
+        let rect = dropdown_rect(ui, &mut cursor, &labels);
+        if ui
+            .dropdown(Id::new("toolbar.style"), rect, &options, &mut selected)
+            .changed
+        {
+            requests.surface_style = Some(styles[selected]);
+        }
     }
     let labels: Vec<String> = MeshKind::ALL
         .iter()
@@ -378,8 +397,8 @@ pub(super) fn status_bar(
     let left = format!(
         "{} · {variants} variants ({} hits, {} compiles) · {} glyphs · msdf {} · atlas {:.0}%",
         document.text,
-        cache.hits,
-        cache.misses,
+        cache.variant_hits,
+        cache.variants,
         glyphs.fields,
         backend.name(),
         ui.state.atlas.occupancy() * 100.0,

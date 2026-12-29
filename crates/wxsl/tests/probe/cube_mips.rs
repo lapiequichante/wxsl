@@ -1,7 +1,7 @@
 //! Shared recording proof: all six faces at four mip levels, then native
 //! cube sampling of those levels. This is a backend fixture, not an IBL.
 use wxsl_render::{
-    effect::{Effect, EffectInput, EffectInputKind, EffectKind, EffectShader},
+    effect::{Effect, EffectInput, EffectKind, EffectShader},
     graph::RenderGraph,
     pass::{
         Attachment, DepthAttachment, Dimension, DrawSource, Extent, PassDesc, PassState, Policy,
@@ -10,28 +10,20 @@ use wxsl_render::{
     types::{Color, TextureFormat},
 };
 
-pub const VIEW: Effect = Effect {
-    id: "test.cube_mips",
-    label: "Cube face/mip probe",
-    description: "Native cube sampling of each independently recorded face and mip",
-    inputs: &[EffectInput {
-        name: "image",
-        kind: EffectInputKind::Image,
-        description: "Cube",
-        history: 0,
-    }],
-    outputs: &[],
-    parameters: &[],
-    kind: EffectKind::Screen {
+pub const VIEW: Effect = Effect::new(
+    "test.cube_mips",
+    EffectKind::Screen {
         vertex_entry: "vertex",
         fragment_entry: "fragment",
     },
-    shader: EffectShader::Source {
+    EffectShader::Source {
         path: "package::test::cube_mips",
         wxsl: include_str!("cube_mips.wxsl"),
     },
-    downlevel: wxsl_render::effect::Downlevel::Portable,
-};
+)
+.label("Cube face/mip probe")
+.description("Native cube sampling of each independently recorded face and mip")
+.inputs(&[EffectInput::image("image", "Cube")]);
 
 pub fn color(face: u32, mip: u32) -> Color {
     Color {

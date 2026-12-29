@@ -1,13 +1,14 @@
 [package]
 name = "wxsl-prt"
 description = "Offline precomputed radiance transfer for wxsl: per-vertex SH visibility baked on the CPU, applied to imported materials."
-version = "0.1.0"
+version = "0.2.0"
 edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 repository.workspace = true
-homepage.workspace = true
 license.workspace = true
+keywords = ["prt", "lighting", "baking", "spherical-harmonics", "gltf"]
+categories = ["graphics", "rendering", "command-line-utilities"]
 
 [dependencies]
 wxsl-core = { workspace = true }

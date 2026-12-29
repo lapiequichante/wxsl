@@ -520,10 +520,13 @@ pub(crate) fn ray(camera: &Camera, ndc: glam::Vec2) -> (Vec3, Vec3) {
     let forward = (camera.target - camera.eye).normalize_or(Vec3::NEG_Z);
     let right = forward.cross(camera.up).normalize_or(Vec3::X);
     let up = right.cross(forward);
-    let half = (camera.fov_y * 0.5).tan();
-    let direction =
-        (forward + right * ndc.x * half * camera.aspect + up * ndc.y * half).normalize();
-    (camera.eye, direction)
+    let half = camera.projection.half_height(1.0);
+    let across = right * ndc.x * half * camera.aspect + up * ndc.y * half;
+    if camera.projection.is_orthographic() {
+        (camera.eye + across, forward)
+    } else {
+        (camera.eye, (forward + across).normalize())
+    }
 }
 
 /// The nearest instance a ray hits, and how far along it. `meshes[i]` is

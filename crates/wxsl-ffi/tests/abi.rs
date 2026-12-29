@@ -13,9 +13,9 @@ use wxsl_ffi::ffi::*;
 use wxsl_frame::effect::{EffectRegistry, BLOOM};
 use wxsl_frame::pipeline::{PipelineConfig, StockPipeline, TargetDesc};
 use wxsl_frame::types::TextureFormat;
-use wxsl_render::library::ShaderLibrary;
 use wxsl_render::material::Material;
-use wxsl_render::variants::{self, EffectRequest};
+use wxsl_render::EffectRequest;
+use wxsl_render::ShaderLibrary;
 
 type Operation = unsafe extern "C" fn(u32, WxslBytes) -> *mut WxslResult;
 
@@ -151,7 +151,13 @@ fn demo_wgsl_is_byte_identical_for_every_stage_and_macro_binding() {
         macros.set(abi::FEATURE_DEBUG_NORMALS, MacroValue::Flag(enabled));
         macros.set("WXSL_FBM_OCTAVES", MacroValue::Int(3));
         let config = MaterialConfig::with_macros(macros);
-        let material = Material::with_config(&graph, &registry, &config).unwrap();
+        let material = Material::new(
+            &graph,
+            &registry,
+            &config,
+            &wxsl_core::lighting::LightingSet::default(),
+        )
+        .unwrap();
         for stage in MaterialStage::ALL {
             let output = ResultOwner::call(
                 wxsl_compile_material,
@@ -161,7 +167,7 @@ fn demo_wgsl_is_byte_identical_for_every_stage_and_macro_binding() {
             );
             output.success();
             let shader = material.shader(*stage);
-            let expected = variants::compile(
+            let expected = wxsl_render::compile(
                 &library(),
                 &[(codegen::MATERIAL_MODULE, Cow::Borrowed(&shader.source))],
                 codegen::MATERIAL_MODULE,
@@ -201,7 +207,7 @@ fn raw_shader_bindings_and_diagnostics_match_variants() {
     );
     output.success();
     let expected =
-        variants::compile(&library(), &[(root, Cow::Borrowed(source))], root, &macros).unwrap();
+        wxsl_render::compile(&library(), &[(root, Cow::Borrowed(source))], root, &macros).unwrap();
     assert_eq!(output.wgsl(), expected);
     assert!(expected.contains("LEVEL: i32 = 7"));
     assert!(expected.contains("0.375"));
@@ -363,6 +369,23 @@ fn capability_refusal_and_enabled_feature_match_the_shared_check() {
             .map(ToString::to_string)
             .collect::<Vec<_>>();
         assert_eq!(result.json()["data"]["incompatibilities"], json!(expected));
+    }
+}
+
+#[test]
+fn a_style_named_in_the_config_is_compiled_in() {
+    let mut graph = Graph::new("styled");
+    graph.add(Node::new("output.toon"));
+    for (styles, status) in [
+        (json!(["toon"]), WxslStatus::Success),
+        (json!([]), WxslStatus::CompileError),
+        (json!(["cubist"]), WxslStatus::InvalidDocument),
+    ] {
+        let result = ResultOwner::call(
+            wxsl_compile_material,
+            json!({"graph": graph, "stage": "forward_lit", "config": {"surface_styles": styles}}),
+        );
+        assert_eq!(result.status(), status, "{}", result.json());
     }
 }
 

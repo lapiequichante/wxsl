@@ -744,8 +744,8 @@ struct Renderer::Impl {
     value = resource({{"texture",
                        {{"format", "rgba16float"},
                         {"dimension", "d2"},
-                        {"usage", lut_by_fragment ? "RENDER_ATTACHMENT | TEXTURE_BINDING"
-                                                  : "STORAGE_BINDING | TEXTURE_BINDING"},
+                        {"usage", lut_by_fragment ? "RENDER_ATTACHMENT | TEXTURE_BINDING | COPY_DST"
+                                                  : "STORAGE_BINDING | TEXTURE_BINDING | COPY_DST"},
                         {"size", {lut_size, lut_size, 1}}}}});
     lut = value.texture;
     lut_view = value.view;
@@ -823,6 +823,7 @@ struct Renderer::Impl {
       bake_lut_by_fragment(encoder, bake);
       auto command = encoder.Finish();
       queue.Submit(1, &command);
+      write_ltc();
       return;
     }
     auto bake_layout = layout({layout_entry(
@@ -851,6 +852,22 @@ struct Renderer::Impl {
     compute.End();
     auto command = encoder.Finish();
     queue.Submit(1, &command);
+    write_ltc();
+  }
+  // The LTC table, beside what the bake has written.
+  void write_ltc() {
+    const auto bytes = read(root, data.at("ltc"));
+    const uint32_t side = lut.GetWidth() / 2;
+    if (bytes.size() != size_t(side) * side * 8)
+      throw std::runtime_error("LTC table size mismatch");
+    gpu::TexelCopyTextureInfo to;
+    to.texture = lut;
+    to.origin = {side, 0, 0};
+    gpu::TexelCopyBufferLayout layout;
+    layout.bytesPerRow = side * 8;
+    layout.rowsPerImage = side;
+    const gpu::Extent3D extent{side, side, 1};
+    queue.WriteTexture(&to, bytes.data(), bytes.size(), &layout, &extent);
   }
   gpu::TextureView texels_zero() {
     Resource value = resource({{"texture", {{"format", "rgba32uint"}, {"dimension", "d2"},
@@ -993,14 +1010,78 @@ struct Renderer::Impl {
     }
     return group(frame_layout, entries);
   }
-  // `cull` is the call's cull mode, which a double-sided material changes
-  // from the pass's; the bundle exports it per draw.
+  // Ask for every render pipeline of the plan at once, so the driver compiles
+  // them side by side, and wait for all. One that fails is left out: the pass
+  // that needs it creates it again and reports why.
+  void prepare_pipelines() {
+    std::vector<std::pair<std::string, std::shared_ptr<gpu::RenderPipeline>>> pending;
+    std::vector<gpu::Future> futures;
+    for (const auto &index : current.at("schedule").at("order")) {
+      const auto i = index.get<size_t>();
+      const auto &pass = current.at("graph").at("passes").at(i);
+      const auto &extra = current.at("pass_data").at(i);
+      if (pass.at("kind").contains("compute") || pass.at("policy") == "on_demand")
+        continue;
+      const auto pass_layout = pass_group_layout(extra);
+      const auto ask = [&](size_t material, const Json &cull) {
+        const auto key = pipeline_key(pass, material, cull);
+        if (render_pipelines.contains(key) ||
+            std::any_of(pending.begin(), pending.end(),
+                        [&](const auto &entry) { return entry.first == key; }))
+          return;
+        auto slot = std::make_shared<gpu::RenderPipeline>();
+        pending.emplace_back(key, slot);
+        create_render_pipeline(pass, pass_layout, material, cull, [&](const auto &descriptor) {
+          futures.push_back(device.CreateRenderPipelineAsync(
+              &descriptor, gpu::CallbackMode::WaitAnyOnly,
+              [slot](gpu::CreatePipelineAsyncStatus, gpu::RenderPipeline made, gpu::StringView) {
+                *slot = std::move(made);
+              }));
+        });
+      };
+      if (!pass.at("kind").contains("geometry")) {
+        ask(0, pass.at("state").at("cull_mode"));
+        continue;
+      }
+      const auto &draws = extra.at("draws");
+      for (size_t d = 0; d < draws.size(); ++d)
+        for (const auto &cull : extra.at("sides").at(d))
+          ask(data.at("draws").at(draws.at(d).get<size_t>()).at("material"), cull);
+    }
+    for (const auto future : futures)
+      wait(future);
+    for (auto &[key, slot] : pending)
+      if (*slot)
+        render_pipelines.emplace(key, std::move(*slot));
+  }
+  gpu::BindGroupLayout pass_group_layout(const Json &extra) {
+    std::vector<gpu::BindGroupLayoutEntry> layouts;
+    for (size_t binding = 0; binding < extra.at("bindings").size(); ++binding)
+      layouts.push_back(
+          layout_entry(static_cast<uint32_t>(binding), extra.at("bindings").at(binding)));
+    return layout(layouts);
+  }
+  std::string pipeline_key(const Json &pass, size_t material, const Json &cull) const {
+    return current.at("graph").dump() + pass.dump() + std::to_string(material) + cull.dump();
+  }
   gpu::RenderPipeline render_pipeline(const Json &pass, gpu::BindGroupLayout pass_layout,
                                       size_t material, const Json &cull) {
-    const auto key = current.at("graph").dump() + pass.dump() + std::to_string(material) +
-                     cull.dump();
+    const auto key = pipeline_key(pass, material, cull);
     if (const auto found = render_pipelines.find(key); found != render_pipelines.end())
       return found->second;
+    gpu::RenderPipeline pipeline;
+    create_render_pipeline(pass, pass_layout, material, cull, [&](const auto &descriptor) {
+      pipeline = device.CreateRenderPipeline(&descriptor);
+    });
+    render_pipelines.emplace(key, pipeline);
+    return pipeline;
+  }
+  // `cull` is the call's cull mode, which a double-sided material changes
+  // from the pass's; the bundle exports it per draw. `create` takes the
+  // descriptor, which points into this call.
+  template <typename Create>
+  void create_render_pipeline(const Json &pass, gpu::BindGroupLayout pass_layout, size_t material,
+                              const Json &cull, Create create) {
     const bool geometry = pass.at("kind").contains("geometry");
     std::array<gpu::BindGroupLayout, WXSL_GROUP_PASS + 1> groups;
     groups.fill(empty_layout);
@@ -1096,9 +1177,7 @@ struct Renderer::Impl {
         cull.is_null() ? gpu::CullMode::None
                        : named<gpu::CullMode>(cull, {{"back", gpu::CullMode::Back},
                                                      {"front", gpu::CullMode::Front}});
-    auto pipeline = device.CreateRenderPipeline(&descriptor);
-    render_pipelines.emplace(key, pipeline);
-    return pipeline;
+    create(descriptor);
   }
   std::vector<uint8_t> render(const std::string &name, uint32_t count) {
     if (count == 0)
@@ -1127,6 +1206,7 @@ struct Renderer::Impl {
                            {"usage", "COPY_SRC | RENDER_ATTACHMENT"},
                            {"size", {width(), height(), 1}}}}});
       write_scene();
+      prepare_pipelines();
     }
     for (uint32_t n = 0; n < count; ++n) {
       auto encoder = device.CreateCommandEncoder();
@@ -1143,11 +1223,7 @@ struct Renderer::Impl {
         if (policy != "per_frame" && policy != "once" && policy != "on_resize" &&
             policy != "on_demand")
           throw std::runtime_error("unsupported policy " + policy);
-        std::vector<gpu::BindGroupLayoutEntry> layouts;
         std::vector<gpu::BindGroupEntry> entries;
-        for (size_t binding = 0; binding < extra.at("bindings").size(); ++binding)
-          layouts.push_back(
-              layout_entry(static_cast<uint32_t>(binding), extra.at("bindings").at(binding)));
         for (const auto &read : pass.at("reads")) {
           auto &value = resolve(read.at("resource"), read.at("history"));
           gpu::BindGroupEntry entry;
@@ -1189,7 +1265,7 @@ struct Renderer::Impl {
             entries.push_back(entry);
           }
         }
-        auto pass_layout = layout(layouts);
+        auto pass_layout = pass_group_layout(extra);
         auto pass_group = group(pass_layout, entries);
         if (pass.at("kind").contains("compute")) {
           const auto &effect = data.at("effects").at(effect_id);

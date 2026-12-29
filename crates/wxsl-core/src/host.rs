@@ -83,10 +83,12 @@ pub fn structures() -> Vec<Structure> {
                 field("view_proj", "view_proj", Matrix),
                 field("inverse_view_proj", "inverse_view_proj", Matrix),
                 field("position", "position", Vector(3)),
-                field("_padding", "_pad0", F32),
+                // 0 for a perspective view, 1 for an orthographic one: a host
+                // that leaves it zero keeps the view it had.
+                field("orthographic", "orthographic", F32),
                 field("previous_view_proj", "previous_view_proj", Matrix),
                 field("previous_position", "previous_position", Vector(3)),
-                field("_padding1", "_pad1", F32),
+                field("previous_orthographic", "previous_orthographic", F32),
             ],
         },
         Structure {
@@ -182,7 +184,12 @@ pub fn structures() -> Vec<Structure> {
                 // slicing as (near, slices / ln(far / near)).
                 field("light_grid_view_proj", "light_grid_view_proj", Matrix),
                 field("light_grid", "light_grid", UVector(4)),
-                field("light_grid_depth", "light_grid_depth", Vector(4)),
+                field("light_grid_depth", "light_grid_depth", Vector(2)),
+                // The frame's `style::SurfaceStyle`, by id; 0 shades each
+                // surface with its own lighting model. In what was padding,
+                // so an older host's zeros still mean that.
+                field("surface_style", "surface_style", U32),
+                field("_padding", "_pad0", U32),
             ],
         },
         Structure {

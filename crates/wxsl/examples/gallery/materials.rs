@@ -118,7 +118,7 @@ pub(crate) fn demo_bindings(
     texture: &wgpu::TextureView,
     sampler: &wgpu::Sampler,
 ) -> Result<wxsl::render::MaterialBindings, Box<dyn Error>> {
-    let mut bindings = renderer.material_bindings(device, material);
+    let mut bindings = renderer.material_bindings(material);
     for resource in &material.interface().resources {
         let name = resource.name.as_str();
         if resource.ty == wxsl::core::node::ValueType::Sampler {
@@ -143,13 +143,13 @@ impl BakeStage {
         let decl = graph
             .bake("roughness_bake")
             .expect("the demo material declares its table");
-        let material = wxsl::render::Material::with_lighting(
+        let material = wxsl::render::Material::new(
             &graph,
             &wxsl::stdlib::registry(),
             &wxsl::render::material::MaterialConfig::default(),
             renderer.lighting(),
         )?;
-        let format = wxsl::render::pipeline::gbuffer_format(decl.precision);
+        let format = wxsl::render::gbuffer_format(decl.precision);
         let [width, height] = decl.size;
         let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("roughness bake table"),
@@ -180,7 +180,7 @@ impl BakeStage {
             min_filter: wgpu::FilterMode::Linear,
             ..Default::default()
         });
-        let mut bindings = renderer.material_bindings(&gpu.device, &material);
+        let mut bindings = renderer.material_bindings(&material);
         for resource in &material.interface().resources {
             let name = resource.name.as_str();
             if resource.bake.is_some() && resource.ty == wxsl::core::node::ValueType::Sampler {

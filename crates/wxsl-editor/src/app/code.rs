@@ -25,7 +25,7 @@ pub(super) fn frame_summary(preview: &Preview, warnings: &[String]) -> FrameSumm
             }
         })
         .collect();
-    let cache = renderer.cache_stats();
+    let cache = renderer.compile_stats();
     let (local_lights, dropped_lights) = renderer.frame_bindings().light_grid_counts();
     FrameSummary {
         draws: passes.iter().map(|pass| pass.draws).sum(),
@@ -35,8 +35,8 @@ pub(super) fn frame_summary(preview: &Preview, warnings: &[String]) -> FrameSumm
         gpu_ms: renderer.frame_time(),
         pipelines: renderer.pipeline_count(),
         variants: renderer.variant_count(),
-        cache_hits: cache.hits,
-        cache_misses: cache.misses,
+        cache_hits: cache.variant_hits,
+        cache_misses: cache.variants,
         local_lights,
         dropped_lights,
         warnings: warnings.to_vec(),
@@ -485,8 +485,8 @@ fn features_panel(ui: &mut Ui<'_>, body: Rect, preview: &Preview, requests: &mut
     let enabled = preview.features();
     let (bytes, max) = match preview.pipeline_config().plan() {
         Ok(plan) => (
-            wxsl_render::pipeline::gbuffer_layout_bytes_per_sample(plan.layout()),
-            wxsl_render::pipeline::MAX_GBUFFER_BYTES_PER_SAMPLE,
+            wxsl_render::gbuffer_layout_bytes_per_sample(plan.layout()),
+            wxsl_render::MAX_GBUFFER_BYTES_PER_SAMPLE,
         ),
         // The renderer's config is validated when its features are set,
         // so this arm is honesty rather than expectation.

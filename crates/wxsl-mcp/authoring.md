@@ -21,6 +21,12 @@ the end of the frame is the only display transform.
 To change the lit colour itself (fog, a grade), wire `output.surface`'s
 `color` output through those nodes into an `output.fragment` node.
 
+`output.surface` is photoreal. `output.toon`, `output.low_poly`,
+`output.pixel_art`, `output.clay`, `output.graphite`, `output.shaded_graphite`,
+`output.watercolor`, `output.colored_pencil`, `output.crayon`, `output.blueprint`,
+`output.neon`, `output.comic`, `output.manga` and `output.risograph` take the same inputs and shade in that style. To see every material in one, use `view_set` with
+`surface_style`.
+
 Look before editing: `graph_get` gives every node with its `id` and `def`,
 and the edges. In the starting graph, the `output.surface` node is `15`.
 `nodes_search` finds a node by words in its id or label, and the
@@ -240,7 +246,7 @@ fn glow(
 ```
 
 ```text
-does not match the declared return type
+expected `f32`, found `vec3<f32>`
 ```
 
 The return type is `f32` and `color * 2.0` is a `vec3f`. Other validator

@@ -46,6 +46,20 @@ impl BrdfLut {
     }
 }
 
+/// The linearly transformed cosines that approximate GGX under an area
+/// light: [`LTC_SIZE`] squared `rgba16float` texels, little-endian and
+/// row-major, x = N·V and y = perceptual roughness at texel centres. A texel
+/// is the inverse transform's (00, 02, 20, 22) entries, in the shading frame
+/// whose x axis is the view projected onto the surface, scaled so that its 11
+/// entry is 1.
+///
+/// The host writes it into the environment LUT's top right quadrant, after
+/// the bake of [`super::BRDF_LUT`]. `examples/fit_ltc.rs` generates it.
+pub const LTC_TABLE: &[u8] = include_bytes!("../../assets/ltc.rgba16f");
+/// Side of [`LTC_TABLE`] in texels.
+pub const LTC_SIZE: u32 = 64;
+const _: () = assert!(LTC_TABLE.len() == (LTC_SIZE * LTC_SIZE * 8) as usize);
+
 const FACE: EffectParameter = EffectParameter {
     name: "face",
     default: Value::U32(0),

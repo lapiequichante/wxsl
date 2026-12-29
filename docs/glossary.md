@@ -147,6 +147,10 @@ deferred pipeline enables a **set** of them, which decides whether the
 G-buffer carries the shared model target and the dispatch the generated
 lighting pass performs.
 
+**Surface style** — a look the same PBR surfaces are shaded in, such as toon
+or clay (`wxsl_core::style`): for the whole frame, or for one material. Not a
+lighting model, which is how one material answers light.
+
 **Surface** — what a material graph produces: base colour, metallic,
 roughness, normal, emissive, occlusion and alpha at one point. A graph
 describes a surface, not a whole shader — the entry points, light loop,

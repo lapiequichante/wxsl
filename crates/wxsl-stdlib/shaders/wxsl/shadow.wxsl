@@ -13,7 +13,7 @@
 // light) and this module picks the run member that owns the fragment. A
 // light with a zero count is skipped before anything is sampled.
 
-import package::wxsl::bindings::{scene, camera, world_origin, LIGHT_KIND_DIRECTIONAL, LIGHT_KIND_RECTANGLE, light_sample_position};
+import package::wxsl::bindings::{scene, camera, world_origin, view_depth, LIGHT_KIND_DIRECTIONAL, LIGHT_KIND_RECTANGLE, light_sample_position};
 
 // How many texels either side of the centre the PCF kernel reaches. 1 is a
 // 3x3 kernel of hardware-filtered comparisons, which is nine fetches and
@@ -123,9 +123,8 @@ fn shadow_factor_at(
             let offset = shadow_normal_offset(world_normal, light.shadow_normal_bias, n_dot_l);
             tile_index = tile_index + sample * 6u + cube_face(absolute + offset - light_sample_position(index, sample));
         } else {
-            // Perspective clip.w is camera view depth, exactly the metric
-            // used to fit the slices (also independent of TAA jitter).
-            let reach = (camera.view_proj * vec4f(absolute, 1.0)).w;
+            // The metric the slices are fitted by, whatever the TAA jitter.
+            let reach = view_depth(absolute);
             tile_index = light.tile_first + light.tile_count - 1u;
             var previous_split = 0.0;
             for (var t = 0u; t < light.tile_count - 1u; t = t + 1u) {
@@ -221,7 +220,10 @@ fn sample_shadow_tile(
         // the eye and a grazing surface stretches it; a gradient noise
         // shows its own stripes without a temporal filter to average it.
         let screen = camera.view_proj * vec4f(absolute, 1.0);
-        let cell = vec2i(floor(screen.xy / screen.w * vec2f(960.0, 540.0)) + vec2f(4096.0));
+        // The 1/32 keeps pixel centres off the cells' edges, where rounding
+        // would pick the cell and the two render paths could disagree: in a
+        // frame 64 or 960 pixels wide every centre lies on one.
+        let cell = vec2i(floor(screen.xy / screen.w * vec2f(960.0, 540.0) + 1.0 / 32.0) + vec2f(4096.0));
         let phase = 6.2831853 * blue_noise(bitcast<vec2u>(cell));
         return soft_shadow(tile_index, uv, clip, ndc, depth_gradient, texel, source_radius, outside, phase, taps);
     }
@@ -288,13 +290,19 @@ fn blue_noise(cell: vec2u) -> f32 {
     return (f32(rank) + 0.5) / 256.0;
 }
 
-// One of `count` points of a Vogel disk of radius one, turned by `phase`:
-// evenly spread for any count, and a different turn per pixel trades
-// banding for grain.
-fn vogel_disk(index: i32, count: i32, phase: f32) -> vec2f {
-    let radius = sqrt((f32(index) + 0.5) / f32(count));
-    let angle = f32(index) * 2.3999632 + phase;
-    return radius * vec2f(cos(angle), sin(angle));
+// The points of a Vogel disk of radius one, `count` of them, turned by a
+// phase: evenly spread for any count, and a different turn per pixel trades
+// banding for grain. The `index`-th lies along `turn`, which starts at the
+// phase's direction and which `vogel_turn` takes to the next: a sine and a
+// cosine a pixel rather than a tap.
+fn vogel_disk(index: i32, count: i32, turn: vec2f) -> vec2f {
+    return sqrt((f32(index) + 0.5) / f32(count)) * turn;
+}
+
+// `turn` by the golden angle, 2.3999632.
+fn vogel_turn(turn: vec2f) -> vec2f {
+    let golden = vec2f(-0.7373688, 0.6754903);
+    return vec2f(turn.x * golden.x - turn.y * golden.y, turn.x * golden.y + turn.y * golden.x);
 }
 
 // Percentage-closer soft shadows (Fernando 2005) over the comparison
@@ -350,19 +358,22 @@ fn soft_shadow(
     // parallel one. Nearer blockers' penumbrae are underestimated; a wider
     // search would spread the taps too thin to find an edge.
     let search = clamp(spread * select(receiver, 1.0, perspective), 1.0, WXSL_SHADOW_SOFT_MAX_TEXELS);
-    // Each tap's blocker as its penumbra in texels: -1 for none, 0 for
-    // contact.
     let search_taps = WXSL_SHADOW_SEARCH_TAPS * taps;
     let soft_taps = WXSL_SHADOW_SOFT_TAPS * taps;
-    var penumbra_of: array<f32, WXSL_SHADOW_SEARCH_TAPS * WXSL_SHADOW_MAX_TAP_SCALE>;
+    // How many taps found each penumbra the bisection can tell, eight bits a
+    // count, the narrowest interval first.
+    var tally = vec4u(0u);
+    let interval = WXSL_SHADOW_SOFT_MAX_TEXELS / f32(1u << u32(WXSL_SHADOW_BISECTIONS));
+    let start = vec2f(cos(phase), sin(phase));
+    var turn = start;
     var penumbrae = 0.0;
     var counted = 0.0;
     var found = false;
     var narrowest = WXSL_SHADOW_SOFT_MAX_TEXELS;
     var widest = 0.0;
     for (var i = 0; i < search_taps; i = i + 1) {
-        penumbra_of[i] = -1.0;
-        let tap = clamp(uv + vogel_disk(i, search_taps, phase) * search * texel, low, high);
+        let tap = clamp(uv + vogel_disk(i, search_taps, turn) * search * texel, low, high);
+        turn = vogel_turn(turn);
         let reference = min(ndc.z + dot(gradient, tap - uv), 1.0);
         if textureSampleCompareLevel(shadow_maps, shadow_sampler, tap, reference) < 0.5 {
             var narrower = 0.0;
@@ -390,7 +401,8 @@ fn soft_shadow(
                 penumbrae = penumbrae + penumbra;
                 counted = counted + 1.0;
             }
-            penumbra_of[i] = penumbra;
+            let bin = u32(narrower / interval);
+            tally += select(vec4u(0u), vec4u(1u << (8u * (bin % 4u))), vec4u(0u, 1u, 2u, 3u) == vec4u(bin / 4u));
             narrowest = min(narrowest, max(penumbra, 1.0));
             widest = max(widest, penumbra);
         }
@@ -399,57 +411,63 @@ fn soft_shadow(
         return 1.0;
     }
     let scale = select(1.0, WXSL_SHADOW_OUTSIDE_SCALE, outside);
-    if !outside || widest <= narrowest * WXSL_SHADOW_MIXED {
-        let width = max(penumbrae / max(counted, 1.0), 1.0) * scale;
-        var lit = 0.0;
-        for (var i = 0; i < soft_taps; i = i + 1) {
-            let tap = clamp(uv + vogel_disk(i, soft_taps, phase) * width * texel, low, high);
-            let reference = min(ndc.z + dot(gradient, tap - uv), 1.0);
-            lit = lit + textureSampleCompareLevel(shadow_maps, shadow_sampler, tap, reference);
-        }
-        let centred = lit / f32(soft_taps);
-        return select(centred, outward(centred), outside);
-    }
-
     // Two kinds of blockers, told apart at the geometric mean of the
     // narrowest and widest penumbrae: the depth a blocker casting that
     // penumbra has. A stored depth in front of it is a far blocker's.
-    let split = sqrt(narrowest * widest);
-    let split_depth = blocker_depth(split, receiver, spread, perspective, depth_scale, a, b);
-    var near_sum = 0.0;
-    var near_count = 0.0;
-    var far_sum = 0.0;
-    var far_count = 0.0;
-    for (var i = 0; i < search_taps; i = i + 1) {
-        let penumbra = penumbra_of[i];
-        if penumbra >= split {
-            far_sum = far_sum + penumbra;
-            far_count = far_count + 1.0;
-        } else if penumbra > 0.0 {
-            near_sum = near_sum + penumbra;
-            near_count = near_count + 1.0;
+    let mixed = outside && widest > narrowest * WXSL_SHADOW_MIXED;
+    var far_width = max(penumbrae / max(counted, 1.0), 1.0) * scale;
+    var far_depth = ndc.z;
+    var near_width = 0.0;
+    if mixed {
+        let split = sqrt(narrowest * widest);
+        far_depth = blocker_depth(split, receiver, spread, perspective, depth_scale, a, b);
+        var near_sum = 0.0;
+        var near_count = 0.0;
+        var far_sum = 0.0;
+        var far_count = 0.0;
+        // Past the first interval, which is contact.
+        for (var bin = 1u; bin < (1u << u32(WXSL_SHADOW_BISECTIONS)); bin = bin + 1u) {
+            let count = f32((tally[bin / 4u] >> (8u * (bin % 4u))) & 0xffu);
+            let penumbra = (f32(bin) + 0.5) * interval;
+            if penumbra >= split {
+                far_sum = far_sum + penumbra * count;
+                far_count = far_count + count;
+            } else {
+                near_sum = near_sum + penumbra * count;
+                near_count = near_count + count;
+            }
         }
+        near_width = max(near_sum / max(near_count, 1.0), 1.0) * scale;
+        far_width = far_sum / max(far_count, 1.0) * scale;
     }
-    let near_width = max(near_sum / max(near_count, 1.0), 1.0) * scale;
-    let far_width = far_sum / max(far_count, 1.0) * scale;
-    // The far blockers over their own width; the near ones over theirs,
-    // as what is shadowed at the receiver but not by a far blocker.
+    // The far blockers, or all of them, over their own width; the near ones
+    // over theirs, as what is shadowed at the receiver but not by a far
+    // blocker. One loop for both: Metal's compiler gave pixels that changed
+    // from frame to frame when each case had its own.
     var far_lit = 0.0;
     var near_shadowed = 0.0;
+    turn = start;
     for (var i = 0; i < soft_taps; i = i + 1) {
-        let disk = vogel_disk(i, soft_taps, phase);
+        let disk = vogel_disk(i, soft_taps, turn);
+        turn = vogel_turn(turn);
         let far_tap = clamp(uv + disk * far_width * texel, low, high);
         far_lit = far_lit + textureSampleCompareLevel(shadow_maps, shadow_sampler, far_tap,
-            min(split_depth + dot(gradient, far_tap - uv), 1.0));
-        let near_tap = clamp(uv + disk * near_width * texel, low, high);
-        let past_far = textureSampleCompareLevel(shadow_maps, shadow_sampler, near_tap,
-            min(split_depth + dot(gradient, near_tap - uv), 1.0));
-        let at_receiver = textureSampleCompareLevel(shadow_maps, shadow_sampler, near_tap,
-            min(ndc.z + dot(gradient, near_tap - uv), 1.0));
-        near_shadowed = near_shadowed + max(past_far - at_receiver, 0.0);
+            min(far_depth + dot(gradient, far_tap - uv), 1.0));
+        if mixed {
+            let near_tap = clamp(uv + disk * near_width * texel, low, high);
+            let past_far = textureSampleCompareLevel(shadow_maps, shadow_sampler, near_tap,
+                min(far_depth + dot(gradient, near_tap - uv), 1.0));
+            let at_receiver = textureSampleCompareLevel(shadow_maps, shadow_sampler, near_tap,
+                min(ndc.z + dot(gradient, near_tap - uv), 1.0));
+            near_shadowed = near_shadowed + max(past_far - at_receiver, 0.0);
+        }
     }
     let count = f32(soft_taps);
-    return min(outward(far_lit / count), outward(1.0 - near_shadowed / count));
+    let far = far_lit / count;
+    if !mixed {
+        return select(far, outward(far), outside);
+    }
+    return min(outward(far), outward(1.0 - near_shadowed / count));
 }
 
 // A centred filter's light, `lit`, as a penumbra outside the edge: none at

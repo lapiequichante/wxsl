@@ -90,7 +90,7 @@ fn changing_a_parameter_costs_a_buffer_write_and_not_a_variant() {
         .expect("nothing is unbound");
     let before = harness.shade(&material, Some(&bindings), None);
 
-    let stats = harness.renderer.cache_stats();
+    let stats = harness.renderer.compile_stats();
     let pipelines = harness.renderer.pipeline_count();
 
     for step in 1..=8u32 {
@@ -108,12 +108,12 @@ fn changing_a_parameter_costs_a_buffer_write_and_not_a_variant() {
         );
     }
 
-    let after = harness.renderer.cache_stats();
+    let after = harness.renderer.compile_stats();
     assert_eq!(
-        after.misses,
-        stats.misses,
+        after.variants,
+        stats.variants,
         "dragging a parameter compiled {} new shader variants",
-        after.misses - stats.misses
+        after.variants - stats.variants
     );
     assert_eq!(
         harness.renderer.pipeline_count(),
@@ -407,7 +407,7 @@ fn an_application_uniform_reaches_a_node_without_the_renderer_knowing_what_is_in
     harness.gpu.queue.write_buffer(&buffer, 0, &bytes);
     let layout = harness
         .renderer
-        .user_layout(&harness.gpu.device, &material)
+        .user_layout(&material)
         .expect("the material declares a block")
         .clone();
     let group = harness
@@ -440,7 +440,6 @@ fn a_draw_that_forgets_the_groups_its_material_declares_is_told_so() {
     let mut harness = Harness::new(gpu);
     let material = harness.material(&tint_graph());
     let Harness {
-        gpu,
         target,
         renderer,
         mesh,
@@ -448,15 +447,7 @@ fn a_draw_that_forgets_the_groups_its_material_declares_is_told_so() {
     } = &mut harness;
     let draws = wxsl::render::single_draw(DrawItem::new(mesh, &material));
     let error = renderer
-        .render(
-            &gpu.device,
-            &gpu.queue,
-            &RenderRequest {
-                view: target.view(),
-                environment: &unlit(),
-                draws: &draws,
-            },
-        )
+        .render(&RenderRequest::new(target.view(), &unlit(), &draws))
         .expect_err("the material declares a parameter buffer");
     assert!(error.to_string().contains("material"), "{error}");
 }

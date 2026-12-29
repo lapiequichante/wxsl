@@ -1,0 +1,45 @@
+//! The march of the half-resolution reflections (`effect::ssr`): what
+//! `ssr.wxsl` finds along the ray of every other pixel, for
+//! `ssr_resolve.wxsl` to weigh and add at the frame's resolution.
+//!
+//! Writes the reflected radiance times how much it is trusted, and that
+//! trust in alpha: 0 where nothing reflects or the ray found nothing.
+
+import package::wxsl::bindings::{point_sampler, camera, sight};
+import package::wxsl::gbuffer::gbuffer_decode_normal;
+import package::wxsl::ssr_trace::{ssr_trace, ssr_reflected, ssr_fade};
+
+@group(3) @binding(0) var color_image: texture_2d<f32>;
+@group(3) @binding(1) var depth_image: texture_2d<f32>;
+@group(3) @binding(2) var normal_image: texture_2d<f32>;
+
+@vertex
+fn vertex(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
+    // A fullscreen triangle: (-1,-1), (3,-1), (-1,3).
+    let x = f32(i32(index & 1u) * 4 - 1);
+    let y = f32(i32(index >> 1u) * 4 - 1);
+    return vec4f(x, y, 0.0, 1.0);
+}
+
+@fragment
+fn fragment(@builtin(position) position: vec4f) -> @location(0) vec4f {
+    let pixel = vec2i(position.xy) * 2;
+    let uv = (vec2f(pixel) + 0.5) / vec2f(textureDimensions(depth_image));
+    let depth = textureSampleLevel(depth_image, point_sampler, uv, 0.0).x;
+    let packed = textureLoad(normal_image, pixel, 0);
+    if depth >= 1.0 || packed.z >= params.max_roughness {
+        return vec4f(0.0);
+    }
+    let ndc = vec4f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, depth, 1.0);
+    let unprojected = camera.inverse_view_proj * ndc;
+    let world = unprojected.xyz / unprojected.w;
+    let normal = gbuffer_decode_normal(packed.xy);
+    let ray = reflect(sight(world), normal);
+    let origin = world + normal * 0.02;
+    let hit = ssr_trace(depth_image, origin, ray, params.distance, vec3f(params.steps, params.stride, params.growth));
+    if hit.w <= 0.0 {
+        return vec4f(0.0);
+    }
+    let fade = ssr_fade(hit.xy, hit.z, params.distance);
+    return vec4f(ssr_reflected(color_image, hit, origin, ray, packed.z) * fade, fade);
+}

@@ -8,7 +8,8 @@
 //! in that reflection, faded at the frame's edge and towards
 //! `params.distance`. Glass is a mirror: nothing is blurred.
 
-import package::wxsl::bindings::{point_sampler, camera, scene, environment_lut_sampler};
+import package::lighting::styles::paper::within_paper;
+import package::wxsl::bindings::{point_sampler, camera, scene, environment_lut_sampler, sight};
 import package::wxsl::ssr_trace::{ssr_trace, ssr_fade};
 
 @group(3) @binding(0) var color_image: texture_2d<f32>;
@@ -55,7 +56,7 @@ fn fragment(@builtin(position) position: vec4f) -> @location(0) vec4f {
     let ndc = vec4f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, front.w, 1.0);
     let unprojected = camera.inverse_view_proj * ndc;
     let world = unprojected.xyz / unprojected.w;
-    let view = normalize(world - camera.position);
+    let view = sight(world);
     var normal = normalize(front.xyz);
     // A thin sheet's normal is turned toward the viewer, as the
     // composition turns it; its coverage weighs its reflection.
@@ -72,7 +73,7 @@ fn fragment(@builtin(position) position: vec4f) -> @location(0) vec4f {
         return color;
     }
     let reflected = textureLoad(opaque_image, vec2i(clamp(hit.xy * size, vec2f(0.0), size - 1.0)), 0).rgb;
-    let sky = textureSampleLevel(environment, environment_lut_sampler, ray, 0.0).rgb * scene.environment_scale * scene.exposure;
+    let sky = within_paper(textureSampleLevel(environment, environment_lut_sampler, ray, 0.0).rgb * scene.environment_scale * scene.exposure);
     let f = fresnel(1.0, abs(material.w), -dot(view, normal));
     let fade = ssr_fade(hit.xy, hit.z, params.distance) * coverage;
     let shaded = color.rgb + f * (fade * params.strength) * (reflected - sky);

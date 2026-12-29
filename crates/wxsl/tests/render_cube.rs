@@ -61,11 +61,17 @@ fn render(
     pipelines: &[StockPipeline],
 ) -> (Vec<Vec<u8>>, Renderer) {
     let registry = wxsl::stdlib::registry();
-    let material =
-        Material::from_graph_with_macros(&demo_graph(), &registry, macros).expect("compiles");
+    let material = Material::new(
+        &demo_graph(),
+        &registry,
+        &wxsl::core::material::MaterialConfig::with_macros(macros.clone()),
+        &wxsl::core::lighting::LightingSet::default(),
+    )
+    .expect("compiles");
     let target = OffscreenTarget::new(&gpu.device, SIZE, SIZE);
     let mut renderer = Renderer::new(
         &gpu.device,
+        &gpu.queue,
         wxsl::stdlib_library(),
         TargetConfig::new(SIZE, SIZE, target.format()),
     )
@@ -85,15 +91,7 @@ fn render(
     for pipeline in pipelines {
         renderer.set_pipeline(*pipeline);
         renderer
-            .render(
-                &gpu.device,
-                &gpu.queue,
-                &RenderRequest {
-                    view: target.view(),
-                    environment: &environment,
-                    draws: &draws,
-                },
-            )
+            .render(&RenderRequest::new(target.view(), &environment, &draws))
             .unwrap_or_else(|error| panic!("cannot render the {pipeline} pipeline: {error}"));
         gpu.wait();
         images.push(target.read_rgba8(&gpu.device, &gpu.queue));
@@ -126,7 +124,7 @@ fn demo_bindings(
     renderer: &mut Renderer,
     material: &Material,
 ) -> MaterialBindings {
-    let mut bindings = renderer.material_bindings(&gpu.device, material);
+    let mut bindings = renderer.material_bindings(material);
     let extent = wgpu::Extent3d {
         width: 1,
         height: 1,
@@ -250,9 +248,16 @@ fn a_double_sided_cube_is_seen_and_lit_from_inside() {
         let config = wxsl::core::material::MaterialConfig::default()
             .with_shadows(false, false)
             .with_double_sided(double_sided);
-        let material = Material::with_config(&demo_graph(), &registry, &config).expect("compiles");
+        let material = Material::new(
+            &demo_graph(),
+            &registry,
+            &config,
+            &wxsl::core::lighting::LightingSet::default(),
+        )
+        .expect("compiles");
         let mut renderer = Renderer::new(
             &gpu.device,
+            &gpu.queue,
             wxsl::stdlib_library(),
             TargetConfig::new(SIZE, SIZE, target.format()),
         )
@@ -266,15 +271,7 @@ fn a_double_sided_cube_is_seen_and_lit_from_inside() {
         for pipeline in StockPipeline::ALL {
             renderer.set_pipeline(*pipeline);
             renderer
-                .render(
-                    &gpu.device,
-                    &gpu.queue,
-                    &RenderRequest {
-                        view: target.view(),
-                        environment: &environment,
-                        draws: &draws,
-                    },
-                )
+                .render(&RenderRequest::new(target.view(), &environment, &draws))
                 .unwrap_or_else(|error| panic!("cannot render the {pipeline} pipeline: {error}"));
             gpu.wait();
             let image = target.read_rgba8(&gpu.device, &gpu.queue);
@@ -338,15 +335,15 @@ fn switching_pipeline_reuses_cached_shaders() {
             StockPipeline::Deferred,
         ],
     );
-    let stats = renderer.cache_stats();
+    let stats = renderer.compile_stats();
     // Four frames over two pipelines: six compiles (three material stages,
     // the lighting pass, the tonemap effect and the one-time
     // environment-BRDF bake), and the rest served from the cache. The key
     // holds the *stage*, so the second visit to a pipeline costs nothing —
     // and the tonemap, which both pipelines end in, is compiled once for
     // the two of them.
-    assert_eq!(stats.misses, 6, "{stats:?}");
-    assert!(stats.hits >= 4, "{stats:?}");
+    assert_eq!(stats.variants, 6, "{stats:?}");
+    assert!(stats.variant_hits >= 4, "{stats:?}");
     assert_eq!(renderer.variant_count(), 6);
 }
 
@@ -402,6 +399,7 @@ fn a_macro_change_compiles_a_new_variant() {
     let target = OffscreenTarget::new(&gpu.device, SIZE, SIZE);
     let mut renderer = Renderer::new(
         &gpu.device,
+        &gpu.queue,
         wxsl::stdlib_library(),
         TargetConfig::new(SIZE, SIZE, target.format()),
     )
@@ -414,7 +412,13 @@ fn a_macro_change_compiles_a_new_variant() {
     for octaves in [1, 6] {
         let mut macros = MacroSet::new();
         macros.set("WXSL_FBM_OCTAVES", MacroValue::Int(octaves));
-        let material = Material::from_graph_with_macros(&graph, &registry, &macros).unwrap();
+        let material = Material::new(
+            &graph,
+            &registry,
+            &wxsl::core::material::MaterialConfig::with_macros(macros.clone()),
+            &wxsl::core::lighting::LightingSet::default(),
+        )
+        .unwrap();
         let bindings = demo_bindings(&gpu, &mut renderer, &material);
         let attributes = demo_attributes();
         let draws = wxsl::render::single_draw(
@@ -424,15 +428,7 @@ fn a_macro_change_compiles_a_new_variant() {
                 .with_attributes(&attributes),
         );
         renderer
-            .render(
-                &gpu.device,
-                &gpu.queue,
-                &RenderRequest {
-                    view: target.view(),
-                    environment: &environment,
-                    draws: &draws,
-                },
-            )
+            .render(&RenderRequest::new(target.view(), &environment, &draws))
             .expect("renders");
         gpu.wait();
         images.push(target.read_rgba8(&gpu.device, &gpu.queue));
@@ -464,11 +460,17 @@ fn a_requested_pipeline_swap_never_shows_a_frame_of_the_new_one_early() {
     // is a frame that is neither one pipeline nor the other.
     let Some(gpu) = gpu() else { return };
     let registry = wxsl::stdlib::registry();
-    let material = Material::from_graph_with_macros(&demo_graph(), &registry, &MacroSet::new())
-        .expect("compiles");
+    let material = Material::new(
+        &demo_graph(),
+        &registry,
+        &wxsl::core::material::MaterialConfig::with_macros(MacroSet::new()),
+        &wxsl::core::lighting::LightingSet::default(),
+    )
+    .expect("compiles");
     let target = OffscreenTarget::new(&gpu.device, SIZE, SIZE);
     let mut renderer = Renderer::new(
         &gpu.device,
+        &gpu.queue,
         wxsl::stdlib_library(),
         TargetConfig::new(SIZE, SIZE, target.format()),
     )
@@ -485,15 +487,7 @@ fn a_requested_pipeline_swap_never_shows_a_frame_of_the_new_one_early() {
     );
     let frame = |renderer: &mut Renderer| {
         renderer
-            .render(
-                &gpu.device,
-                &gpu.queue,
-                &RenderRequest {
-                    view: target.view(),
-                    environment: &environment,
-                    draws: &draws,
-                },
-            )
+            .render(&RenderRequest::new(target.view(), &environment, &draws))
             .expect("renders");
         gpu.wait();
         target.read_rgba8(&gpu.device, &gpu.queue)
@@ -506,7 +500,7 @@ fn a_requested_pipeline_swap_never_shows_a_frame_of_the_new_one_early() {
         .request_pipeline(StockPipeline::Deferred, &[&material])
         .expect("the deferred pass list schedules");
     let progress = renderer
-        .swap_progress()
+        .progress()
         .expect("the deferred stages are not compiled yet");
     assert!(progress.total > 0 && !progress.is_complete(), "{progress}");
 
@@ -515,7 +509,7 @@ fn a_requested_pipeline_swap_never_shows_a_frame_of_the_new_one_early() {
     // appear is a frame that is neither — a black one, or the old
     // pipeline missing a pass.
     let mut frames = 0;
-    while renderer.swap_progress().is_some() {
+    while renderer.progress().is_some() {
         let during = frame(&mut renderer);
         frames += 1;
         assert!(frames < 10_000, "the swap never completed");
@@ -539,10 +533,10 @@ fn a_requested_pipeline_swap_never_shows_a_frame_of_the_new_one_early() {
     // It landed, and the first frame of the new pipeline compiles nothing:
     // the worker already did it.
     assert_eq!(renderer.pipeline(), Some(StockPipeline::Deferred));
-    let before = renderer.cache_stats().misses;
+    let before = renderer.compile_stats().variants;
     let deferred = frame(&mut renderer);
     assert_eq!(
-        renderer.cache_stats().misses,
+        renderer.compile_stats().variants,
         before,
         "the swap landed with a stage still to compile, which is the hitch it exists to avoid"
     );
@@ -552,16 +546,16 @@ fn a_requested_pipeline_swap_never_shows_a_frame_of_the_new_one_early() {
     );
 
     // And swapping back is free, because the cache is keyed on the stage.
-    let before = renderer.cache_stats().misses;
+    let before = renderer.compile_stats().variants;
     renderer
         .request_pipeline(StockPipeline::Forward, &[&material])
         .expect("the forward pass list schedules");
     assert!(
-        renderer.swap_progress().is_none(),
+        renderer.progress().is_none(),
         "swapping back should need no compile at all"
     );
     assert_eq!(renderer.pipeline(), Some(StockPipeline::Forward));
-    assert_eq!(renderer.cache_stats().misses, before);
+    assert_eq!(renderer.compile_stats().variants, before);
 }
 
 #[test]
@@ -620,11 +614,17 @@ fn every_instance_lands_where_its_own_transform_puts_it() {
     // looks like — both cubes would land in the same place.
     let Some(gpu) = gpu() else { return };
     let registry = wxsl::stdlib::registry();
-    let material = Material::from_graph_with_macros(&demo_graph(), &registry, &MacroSet::new())
-        .expect("compiles");
+    let material = Material::new(
+        &demo_graph(),
+        &registry,
+        &wxsl::core::material::MaterialConfig::with_macros(MacroSet::new()),
+        &wxsl::core::lighting::LightingSet::default(),
+    )
+    .expect("compiles");
     let target = OffscreenTarget::new(&gpu.device, SIZE, SIZE);
     let mut renderer = Renderer::new(
         &gpu.device,
+        &gpu.queue,
         wxsl::stdlib_library(),
         TargetConfig::new(SIZE, SIZE, target.format()),
     )
@@ -655,15 +655,7 @@ fn every_instance_lands_where_its_own_transform_puts_it() {
     .collect();
 
     renderer
-        .render(
-            &gpu.device,
-            &gpu.queue,
-            &RenderRequest {
-                view: target.view(),
-                environment: &environment,
-                draws: &draws,
-            },
-        )
+        .render(&RenderRequest::new(target.view(), &environment, &draws))
         .expect("renders two instances");
     gpu.wait();
     let image = target.read_rgba8(&gpu.device, &gpu.queue);

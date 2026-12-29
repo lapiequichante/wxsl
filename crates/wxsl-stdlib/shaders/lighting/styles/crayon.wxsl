@@ -1,0 +1,75 @@
+// The colored pencil and crayon styles
+//
+// The material's colour filled in by hand on white paper. The pencil lays it
+// in faint slanted strokes over the whole page, pressed harder where a surface
+// bends or turns away. The crayon rubs wax over the paper's tooth: the light
+// only catches its peaks, the shade fills it.
+//
+// Strokes and tooth are laid in the uv, as the graphite's are. Colours are
+// densities, as in the watercolor.
+
+import package::lighting::styles::graphite::{drawing_noise, graphite_rates, graphite_strokes};
+
+// The exposed radiance of the paper.
+const PAPER: f32 = 1.8;
+// The density of the dark crayon that shades.
+const SHADE: vec3f = vec3f(1.7, 1.6, 1.1);
+// What the pencil leaves of a white material.
+const BARE: vec3f = vec3f(0.5, 0.42, 0.3);
+// A stroke's size, in the graphite's, and the tooth's in pixels.
+const PENCIL: f32 = 1.5;
+const CRAYON: f32 = 3.4;
+const TOOTH: f32 = 2.4;
+
+// The strokes that fill a surface along `x` turned by `angle`: how near the
+// middle of one is, 0 to 1.
+fn filling(at: vec2f, dx: vec2f, dy: vec2f, angle: f32, size: f32) -> f32 {
+    let c = cos(angle);
+    let s = sin(angle);
+    let turn = mat2x2f(c, -s, s, c);
+    let stroke = graphite_strokes(turn * at, graphite_rates(turn * dx, turn * dy).xy * size);
+    return stroke.x * (1.0 - smoothstep(0.85, 0.95, stroke.y));
+}
+
+fn pencil_strokes(at: vec2f, dx: vec2f, dy: vec2f) -> f32 {
+    return filling(at, dx, dy, 0.7, PENCIL);
+}
+
+// The shade on a surface whose exposed radiance would be `level` in white.
+fn shade_of(level: f32) -> f32 {
+    return saturate((0.8 - log2(max(level, 1e-6))) / 6.0);
+}
+
+fn density_of(color: vec3f) -> vec3f {
+    return -log(clamp(color, vec3f(0.04), vec3f(0.97)));
+}
+
+// How much pressure the wax needs to reach the paper, 0 to 1.
+fn crayon_tooth(at: vec2f, dx: vec2f, dy: vec2f) -> f32 {
+    let rate = graphite_rates(dx, dy);
+    let tooth = drawing_noise(at, vec2f(rate.w, rate.y) * TOOTH);
+    return saturate(0.7 * tooth + 0.35 * (1.0 - filling(at, dx, dy, 0.6, CRAYON)));
+}
+
+// The exposed radiance of `color` filled in where a white surface's is
+// `level`, with `pencil_strokes`'s `stroke`. The strokes are only a texture of
+// the colour; the hand presses where a shape ends, `gathered`, 0 to 1.
+fn colored_pencil_draw(color: vec3f, level: f32, stroke: f32, gathered: f32) -> vec3f {
+    let dark = shade_of(level);
+    let laid = smoothstep(0.1, 0.75, stroke) - 0.5;
+    let pressed = 0.48 + 0.2 * dark + 0.16 * laid + gathered * (0.9 + 0.2 * laid);
+    let shaded = dark * (0.65 + 0.12 * laid) + 0.15 * gathered;
+    // No paper is left bare, under white either.
+    let white = saturate(min(color.r, min(color.g, color.b)));
+    let density = density_of(color) + BARE * white;
+    return PAPER * exp(-density * pressed - SHADE * shaded);
+}
+
+// The same in wax, over `crayon_tooth`'s `tooth`.
+fn crayon_draw(color: vec3f, level: f32, tooth: f32) -> vec3f {
+    let dark = shade_of(level);
+    let wax = smoothstep(-0.12, 0.12, 0.58 + 0.42 * dark - tooth);
+    let density = density_of(color) * (0.24 + wax * (0.55 + 0.35 * dark))
+        + SHADE * dark * (0.35 + 0.65 * wax);
+    return PAPER * exp(-density);
+}

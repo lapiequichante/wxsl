@@ -2,6 +2,6 @@
 // `w` 1; `w` 0 when the model has none, and the light loop samples the
 // light instead.
 fn area_dispatch(surface: ${SURFACE}, ctx: ${CONTEXT}, area: AreaLight, extra: vec4f) -> vec4f {
-${BODY}
+${STYLES}${BODY}
 }
 

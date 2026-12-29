@@ -50,7 +50,6 @@ use wxsl::core::node::{NodeRegistry, Value};
 use wxsl::render::gpu::{GpuContext, OffscreenTarget};
 use wxsl::render::material::Material;
 use wxsl::render::material::MaterialConfig;
-use wxsl::render::variants;
 use wxsl::render::{
     compile_pipeline, Camera, DrawItem, DrawList, Environment, InstanceAttributes, Light, Mesh,
     PipelineConfig, RenderRequest, Renderer, StockPipeline, TargetConfig,
@@ -126,8 +125,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
 
     let lighting = options.lighting_set()?;
-    let material =
-        Material::with_lighting(&graph, &registry, &options.material_config(), &lighting)?;
+    let material = Material::new(&graph, &registry, &options.material_config(), &lighting)?;
 
     if options.list_macros {
         list_macros(&graph, &registry, &material);
@@ -417,7 +415,7 @@ fn dump_wgsl(material: &Material, stage: MaterialStage) -> Result<String, Box<dy
         codegen::MATERIAL_MODULE,
         Cow::Borrowed(shader.source.as_str()),
     )];
-    Ok(variants::compile(
+    Ok(wxsl::render::compile(
         &library,
         &extra,
         codegen::MATERIAL_MODULE,
@@ -618,7 +616,7 @@ fn demo_bindings(
     texture: &wgpu::TextureView,
     sampler: &wgpu::Sampler,
 ) -> Result<wxsl::render::MaterialBindings, Box<dyn Error>> {
-    let mut bindings = renderer.material_bindings(device, material);
+    let mut bindings = renderer.material_bindings(material);
     for resource in &material.interface().resources {
         let name = resource.name.as_str();
         if resource.ty == wxsl::core::node::ValueType::Sampler {
@@ -753,6 +751,7 @@ fn run_headless(
     let target = OffscreenTarget::new(&gpu.device, width, height);
     let mut renderer = Renderer::new(
         &gpu.device,
+        &gpu.queue,
         wxsl::stdlib_library(),
         TargetConfig::new(width, height, target.format()),
     )?;
@@ -776,15 +775,7 @@ fn run_headless(
     let mut images = Vec::new();
     for pipeline in StockPipeline::ALL {
         renderer.set_pipeline(*pipeline);
-        renderer.render(
-            &gpu.device,
-            &gpu.queue,
-            &RenderRequest {
-                view: target.view(),
-                environment: &environment,
-                draws: &draws,
-            },
-        )?;
+        renderer.render(&RenderRequest::new(target.view(), &environment, &draws))?;
         gpu.wait();
 
         let pixels = target.read_rgba8(&gpu.device, &gpu.queue);
@@ -813,7 +804,7 @@ fn run_headless(
         "\nmean |forward - deferred| = {difference:.4} (0 = identical, 1 = opposite)\n\
          shader variants compiled: {} ({:?})",
         renderer.variant_count(),
-        renderer.cache_stats()
+        renderer.compile_stats()
     );
     Ok(())
 }
@@ -919,7 +910,7 @@ impl App {
 
     /// Recompile the material after a macro change and report what happened.
     fn rebuild_material(&mut self) {
-        match Material::with_lighting(
+        match Material::new(
             &self.graph,
             &self.registry,
             &self.options.material_config(),
@@ -995,11 +986,11 @@ impl App {
             eprintln!("cannot upload `{name}`: {error}");
             return;
         }
-        let stats = state.renderer.cache_stats();
+        let stats = state.renderer.compile_stats();
         println!(
             "{name} = {scaled:?}  |  {} variants, {} compiles (unchanged: a parameter is a buffer write)",
             state.renderer.variant_count(),
-            stats.misses
+            stats.variants
         );
     }
 
@@ -1008,12 +999,12 @@ impl App {
             .state
             .as_ref()
             .map(|state| {
-                let stats = state.renderer.cache_stats();
+                let stats = state.renderer.compile_stats();
                 format!(
                     "{} variants, {} hits, {} compiles",
                     state.renderer.variant_count(),
-                    stats.hits,
-                    stats.misses
+                    stats.variant_hits,
+                    stats.variants
                 )
             })
             .unwrap_or_default();
@@ -1128,15 +1119,10 @@ impl App {
             time,
         );
 
-        if let Err(error) = state.renderer.render(
-            &state.gpu.device,
-            &state.gpu.queue,
-            &RenderRequest {
-                view: &view,
-                environment: &environment,
-                draws: &draws,
-            },
-        ) {
+        if let Err(error) = state
+            .renderer
+            .render(&RenderRequest::new(&view, &environment, &draws))
+        {
             eprintln!("cannot render: {error}");
         }
         state.gpu.queue.present(frame);
@@ -1160,7 +1146,7 @@ fn configure_surface(state: &mut State, width: u32, height: u32) {
             view_formats: vec![],
         },
     );
-    state.renderer.resize(&state.gpu.device, width, height);
+    state.renderer.resize(width, height);
 }
 
 impl ApplicationHandler for App {
@@ -1248,6 +1234,7 @@ impl App {
         let size = window.inner_size();
         let mut renderer = Renderer::new(
             &gpu.device,
+            &gpu.queue,
             wxsl::stdlib_library(),
             TargetConfig::new(size.width, size.height, format),
         )?;

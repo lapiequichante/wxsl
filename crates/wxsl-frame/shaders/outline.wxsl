@@ -1,0 +1,95 @@
+//! outline — ink where the depth breaks (`effect::stylize`).
+//!
+//! The reciprocal of the view depth is linear across the screen on any plane,
+//! so its second difference is zero on a floor seen at any angle and large at
+//! a silhouette or a crease. The difference is measured relative to the
+//! nearest of the points, which makes the threshold a proportion of the depth
+//! rather than a distance. In an orthographic view it is the depth itself that
+//! is linear, and the view's height the threshold is a proportion of.
+//!
+//! In a graphite frame it also traces the textures: a Sobel filter over the
+//! lightness that style leaves in its tint.
+
+import package::lighting::styles::graphite::graphite_lightness;
+import package::wxsl::bindings::{camera, point_sampler};
+
+@group(3) @binding(0) var color_image: texture_2d<f32>;
+@group(3) @binding(1) var depth_image: texture_2d<f32>;
+
+// The relative step a line starts at, and the one it is full at.
+const FAINT: f32 = 0.02;
+const FULL: f32 = 0.05;
+
+@vertex
+fn outline_vs(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
+    // A fullscreen triangle: (-1,-1), (3,-1), (-1,3).
+    let x = f32(i32(index & 1u) * 4 - 1);
+    let y = f32(i32(index >> 1u) * 4 - 1);
+    return vec4f(x, y, 0.0, 1.0);
+}
+
+// One over the view depth at `pixel`: the clip `w` the inverse projection
+// leaves undivided. The depth in heights of the view for an orthographic one.
+fn inverse_depth(pixel: vec2f, size: vec2f) -> f32 {
+    let uv = clamp(pixel, vec2f(0.5), size - vec2f(0.5)) / size;
+    let depth = textureSampleLevel(depth_image, point_sampler, uv, 0.0).x;
+    let ndc = vec4f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, depth, 1.0);
+    if camera.orthographic > 0.5 {
+        return depth * length(camera.inverse_view_proj[2].xyz) / view_height();
+    }
+    return max((camera.inverse_view_proj * ndc).w, 0.0);
+}
+
+fn view_height() -> f32 {
+    return 2.0 * length(camera.inverse_view_proj[1].xyz);
+}
+
+fn bend(pixel: vec2f, step: vec2f, here: f32, size: vec2f) -> f32 {
+    let a = inverse_depth(pixel + step, size);
+    let b = inverse_depth(pixel - step, size);
+    let scale = select(max(max(a, b), max(here, 1e-9)), 1.0, camera.orthographic > 0.5);
+    return abs(a + b - 2.0 * here) / scale;
+}
+
+// How sharply the surfaces' own lightness changes at `pixel`: Sobel's two
+// gradients. None next to a pixel that is not graphite.
+fn texture_edge(pixel: vec2i, last: vec2i) -> f32 {
+    var across = vec2f(0.0);
+    var known = 1.0;
+    for (var y = -1; y <= 1; y = y + 1) {
+        for (var x = -1; x <= 1; x = x + 1) {
+            let at = clamp(pixel + vec2i(x, y), vec2i(0), last);
+            let tone = graphite_lightness(textureLoad(color_image, at, 0).rgb);
+            let weight = vec2f(f32(x * (2 - abs(y))), f32(y * (2 - abs(x))));
+            across += weight * tone.x;
+            known = min(known, tone.y);
+        }
+    }
+    return length(across) * 0.25 * known;
+}
+
+@fragment
+fn outline_fs(@builtin(position) position: vec4f) -> @location(0) vec4f {
+    let color = textureLoad(color_image, vec2i(position.xy), 0);
+    let size = vec2f(textureDimensions(depth_image));
+    let here = inverse_depth(position.xy, size);
+    // Half on each side of the break.
+    let reach = max(params.width * 0.5, 1.0);
+    let across = bend(position.xy, vec2f(reach, 0.0), here, size);
+    let down = bend(position.xy, vec2f(0.0, reach), here, size);
+    var near = max(here, max(
+        max(inverse_depth(position.xy + vec2f(reach, 0.0), size), inverse_depth(position.xy - vec2f(reach, 0.0), size)),
+        max(inverse_depth(position.xy + vec2f(0.0, reach), size), inverse_depth(position.xy - vec2f(0.0, reach), size)),
+    ));
+    if camera.orthographic > 0.5 {
+        near = 1.0 / view_height();
+    }
+    let fade = saturate(near * params.reach - 1.0);
+    var ink = smoothstep(FAINT, FULL, max(across, down)) * fade;
+    if params.texture > 0.0 {
+        let edge = texture_edge(vec2i(position.xy), vec2i(size) - vec2i(1));
+        ink = max(ink, smoothstep(0.05, 0.35, edge) * saturate(params.texture));
+    }
+    ink = ink * saturate(params.strength);
+    return vec4f(mix(color.rgb, params.color.rgb, ink), color.a);
+}

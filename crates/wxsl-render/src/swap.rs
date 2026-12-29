@@ -3,20 +3,19 @@
 //! Swapping a pipeline re-derives everything declarative at once — the
 //! stage set, the target descriptors, the pass order — because all of that
 //! is only data. What is not free is compiling the stages the new pipeline
-//! wants and the old one did not, and `wgpu` exposes no asynchronous
-//! pipeline creation to hide it behind.
+//! wants and the old one did not, and creating its native pipelines.
 //!
 //! So the compile happens on a worker thread while the *previous* pipeline
 //! keeps presenting, and the swap lands in a single frame once every
 //! variant is ready.
-//! [`SwapProgress`] is what a `compiling 3/7` indicator reads.
+//! [`CompileProgress`] is what a `compiling 3/7` indicator reads.
 //!
 //! ```text
 //!   request ──> worker thread: WXSL -> WGSL, no device
 //!      │                              │
 //!   old pipeline keeps drawing        │ results, one by one
 //!      │                              v
-//!      └──────────── poll ──> shader modules ──> swap, in one frame
+//!      └── poll ──> shader modules ──> native pipelines ──> swap, in one frame
 //! ```
 //!
 //! # What is on which thread
@@ -26,7 +25,8 @@
 //! render thread is doing. Turning the WGSL into a `wgpu` module happens
 //! on the render thread as each result arrives, one per poll rather than
 //! all at the end, so the cost is spread over the frames the swap takes
-//! anyway.
+//! anyway. The native pipelines follow, on the pipeline cache's own
+//! threads.
 //!
 //! On a single-threaded target there is no worker: the requests are
 //! compiled where they are made and the swap lands on the next poll. That
@@ -37,7 +37,8 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 use crate::error::RenderError;
 use crate::graph::{RenderGraph, Schedule};
 use crate::library::ShaderLibrary;
-use crate::pipeline::StockPipeline;
+use crate::material::Material;
+use crate::pipeline::{PipelineId, StockPipeline};
 use crate::variants::{EffectRequest, MaterialRequest, VariantKey};
 
 /// One shader a swap is waiting on.
@@ -81,17 +82,18 @@ pub struct Compiled {
     pub wgsl: Result<String, RenderError>,
 }
 
-/// How far along a swap is, for an indicator to show.
+/// How far compiling has got, for an indicator to show: the shaders of a
+/// pipeline being switched to, then the native pipelines.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct SwapProgress {
-    /// Variants compiled so far.
+pub struct CompileProgress {
+    /// How many are ready.
     pub done: usize,
-    /// Variants the swap is waiting on in total.
+    /// How many are waited for in total.
     pub total: usize,
 }
 
-impl SwapProgress {
-    /// Whether every variant is ready.
+impl CompileProgress {
+    /// Whether every one is ready.
     pub fn is_complete(&self) -> bool {
         self.done >= self.total
     }
@@ -106,7 +108,7 @@ impl SwapProgress {
     }
 }
 
-impl core::fmt::Display for SwapProgress {
+impl core::fmt::Display for CompileProgress {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "compiling {}/{}", self.done, self.total)
     }
@@ -120,7 +122,13 @@ pub struct PipelineSwap {
     pub schedule: Schedule,
     /// Which stock pipeline this is, if it is one.
     pub pipeline: Option<StockPipeline>,
+    /// What it will draw, whose pipelines are created before it lands.
+    pub materials: Vec<Material>,
+    /// Those pipelines, once every shader has arrived.
+    pub pipelines: Option<Vec<PipelineId>>,
     results: Receiver<Compiled>,
+    /// Received by [`PipelineSwap::wait`], for the next `drain`.
+    waited: Vec<Compiled>,
     done: usize,
     total: usize,
     /// Whether the worker has dropped its end of the channel. Recorded
@@ -139,6 +147,7 @@ impl PipelineSwap {
         pipeline: Option<StockPipeline>,
         library: &ShaderLibrary,
         requests: Vec<Request>,
+        materials: &[&Material],
     ) -> Self {
         let total = requests.len();
         let results = spawn(library.clone(), requests);
@@ -146,7 +155,13 @@ impl PipelineSwap {
             graph,
             schedule,
             pipeline,
+            materials: materials
+                .iter()
+                .map(|material| (*material).clone())
+                .collect(),
+            pipelines: None,
             results,
+            waited: Vec::new(),
             done: 0,
             total,
             disconnected: false,
@@ -154,8 +169,8 @@ impl PipelineSwap {
     }
 
     /// How far along it is.
-    pub fn progress(&self) -> SwapProgress {
-        SwapProgress {
+    pub fn progress(&self) -> CompileProgress {
+        CompileProgress {
             done: self.done,
             total: self.total,
         }
@@ -166,7 +181,7 @@ impl PipelineSwap {
     /// Never blocks: a swap that is not ready yet simply returns fewer
     /// results, and the caller draws another frame of the old pipeline.
     pub fn drain(&mut self) -> Vec<Compiled> {
-        let mut ready = Vec::new();
+        let mut ready = std::mem::take(&mut self.waited);
         loop {
             match self.results.try_recv() {
                 Ok(compiled) => {
@@ -187,6 +202,14 @@ impl PipelineSwap {
             }
         }
         ready
+    }
+
+    /// Block until the worker has sent one more.
+    pub fn wait(&mut self) {
+        if let Ok(compiled) = self.results.recv() {
+            self.done += 1;
+            self.waited.push(compiled);
+        }
     }
 
     /// Whether every variant has arrived.
@@ -241,7 +264,7 @@ mod tests {
     fn progress_of_a_swap_that_needs_nothing_is_complete() {
         // Swapping to a pipeline whose every stage is already cached must
         // land immediately, not show `compiling 0/0` forever.
-        let progress = SwapProgress { done: 0, total: 0 };
+        let progress = CompileProgress { done: 0, total: 0 };
         assert!(progress.is_complete());
         assert_eq!(progress.fraction(), 1.0);
         assert_eq!(progress.to_string(), "compiling 0/0");
@@ -249,7 +272,7 @@ mod tests {
 
     #[test]
     fn progress_reads_the_way_an_indicator_wants_it() {
-        let progress = SwapProgress { done: 3, total: 7 };
+        let progress = CompileProgress { done: 3, total: 7 };
         assert!(!progress.is_complete());
         assert_eq!(progress.to_string(), "compiling 3/7");
         assert!((progress.fraction() - 3.0 / 7.0).abs() < 1e-6);

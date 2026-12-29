@@ -22,7 +22,7 @@
 //! holds one generated WXSL module per [`wxsl_core::abi::MaterialStage`],
 //! each with the entry point that stage calls for — a final colour, a
 //! G-buffer, or no fragment stage at all.
-//! [`variants::ShaderVariants`] compiles those per (macro set, stage) and
+//! `variants::ShaderVariants` compiles those per (macro set, stage) and
 //! caches the result.
 //!
 //! A *pipeline* is not a Rust struct but a [`graph::RenderGraph`] — a list
@@ -59,7 +59,10 @@
 //! # Stability
 //!
 //! The names re-exported at this root are the stable surface,
-//! what a program needs to build, configure and render a frame. Modules
+//! what a program needs to build, configure and render a frame. A literal of
+//! an open struct ([`Camera`], [`Environment`], [`MaterialConfig`],
+//! [`PipelineConfig`]) should end with `..Default::default()`: a field may be
+//! added in a minor version. Modules
 //! reached only by path are unstable: [`ui`], and the machinery behind the
 //! renderer, such as the resource pool, the pipeline and variant caches and
 //! the shipped effects' ids. [`wgpu`] and [`glam`] are re-exported at the
@@ -67,29 +70,31 @@
 
 #![warn(missing_docs)]
 
-pub mod bindings;
-pub mod draw;
+mod bindings;
+mod compiled;
+mod draw;
 pub mod environment;
-pub mod error;
+mod error;
 #[cfg(feature = "gltf")]
 pub mod gltf;
 pub mod gpu;
 pub mod graph;
-pub mod library;
+mod library;
 pub mod material;
 pub mod mesh;
 pub mod pass;
-pub mod pipeline;
+mod pipeline;
 pub mod pipeline_doc;
 pub mod probe;
-pub mod renderer;
+mod renderer;
 pub mod scene;
 pub mod setup;
-pub mod swap;
+mod stats;
+mod swap;
 mod timing;
 pub mod types;
 pub mod ui;
-pub mod variants;
+mod variants;
 
 /// Shared effect declarations and their owned shader sources.
 pub use wxsl_frame::effect;
@@ -103,26 +108,38 @@ pub use glam;
 pub use wgpu;
 
 pub use bindings::MaterialBindings;
+pub use compiled::CompiledShaders;
 pub use draw::{DrawItem, DrawList, InstanceAttributes};
+pub use effect::ibl::BrdfLut;
 pub use effect::{
-    Downlevel, Effect, EffectInput, EffectInputKind, EffectKind, EffectOutput, EffectOutputShape,
-    EffectRegistry, EffectShader,
+    glare, ibl, particles, planar, refraction, ssr, stylize, sun, Downlevel, Effect, EffectInput,
+    EffectInputKind, EffectKind, EffectOutput, EffectOutputShape, EffectParameter, EffectRegistry,
+    EffectShader,
 };
 pub use environment::{
-    Camera, Environment, FrameBindings, InstanceRowSet, InstanceRows, InstanceTransform, Light,
+    upload_environment_image, Camera, Environment, EnvironmentImage, FrameBindings, IesProfile,
+    InstanceRowSet, InstanceRows, InstanceTransform, Light, LightClass, LightKind, LocalProbe,
+    Penumbra, Projection,
 };
 pub use error::RenderError;
 pub use gpu::{device_profile, DeviceCaps, GpuContext, OffscreenTarget};
 pub use graph::{RenderGraph, Schedule};
 pub use library::ShaderLibrary;
-pub use material::Material;
+pub use material::{Material, MaterialConfig, ResolvedMaterialConfig};
 pub use mesh::{AttributeValues, Mesh, MeshData, MeshKind, Vertex};
 pub use pass::{
     Attachment, DepthAttachment, DepthBias, Dimension, DrawSource, Extent, PassDesc, PassKind,
-    PassState, Persistence, Policy, Read, ResourceDesc, ResourceId,
+    PassState, PassView, Persistence, Policy, Read, ResourceDesc, ResourceId,
 };
-pub use pipeline::{PipelineConfig, StockPipeline, TargetConfig};
+pub use pipeline::{
+    gbuffer_format, gbuffer_layout_bytes_per_sample, PipelineConfig, StockPipeline, TargetConfig,
+    MAX_GBUFFER_BYTES_PER_SAMPLE,
+};
 pub use pipeline_doc::{compile as compile_pipeline, document_registry, PipelineError};
-pub use renderer::{single_draw, RenderRequest, Renderer};
-pub use swap::SwapProgress;
-pub use variants::CacheStats;
+pub use renderer::{single_draw, CompileMode, RenderRequest, Renderer};
+pub use scene::{LoadError, SceneImage, SceneResources};
+pub use setup::{check_scene, Capabilities, Incompatibility, RenderSetup};
+pub use stats::CompileStats;
+pub use swap::CompileProgress;
+pub use types::{BlendState, Color, CompareFunction, TextureFormat};
+pub use variants::{compile, shader_module, EffectRequest, MaterialRequest};

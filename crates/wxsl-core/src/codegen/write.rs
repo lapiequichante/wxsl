@@ -789,7 +789,7 @@ fn {vertex}(input: {vertex_in}{extra_param}) -> {vertex_out} {{
                 material = options.material_fn,
                 pack = abi::PACK_GBUFFER_FN,
                 lit = lit(format!("{}(surface, {})", abi::SHADE_SURFACE_FN, abi::CONTEXT_VAR)),
-                id = if options.material.lighting.set().dispatches() {
+                id = if options.material.lighting.set().stores_id() {
                     format!(", {}u", route.id)
                 } else {
                     String::new()
@@ -803,8 +803,9 @@ fn {vertex}(input: {vertex_in}{extra_param}) -> {vertex_out} {{
             gbuffer = abi::GBUFFER_STRUCT,
             material = options.material_fn,
             pack = abi::PACK_GBUFFER_FN,
-            id = if options.material.lighting.set().dispatches() {
-                format!(", {}u", options.material.lighting.model)
+            id = if options.material.lighting.set().stores_id() {
+                let lighting = &options.material.lighting;
+                format!(", {}u", lighting.stored_id(lighting.model))
             } else {
                 String::new()
             },

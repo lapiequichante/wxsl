@@ -114,12 +114,12 @@ fn the_stage_cut_matches_a_hand_wired_interpolant() {
     // interpolant, and the hand-wired one rides the declared one.
     let placed = harness
         .renderer
-        .material_wgsl(&harness.gpu.device, &compiler_placed)
+        .material_wgsl(&compiler_placed)
         .expect("the material compiled");
     assert!(placed.contains("attrs.auto0"), "{placed}");
     let wired = harness
         .renderer
-        .material_wgsl(&harness.gpu.device, &hand_wired)
+        .material_wgsl(&hand_wired)
         .expect("the material compiled");
     assert!(wired.contains("attrs.local"), "{wired}");
 
