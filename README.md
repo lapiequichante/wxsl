@@ -4,7 +4,9 @@ Shader node graphs, a render pipeline you author as data, and a visual
 editor, for Rust on [`wgpu`](https://wgpu.rs). The same documents also run
 on C++ through [Dawn](dawn/README.md).
 
-![The cinema demo](docs/assets/gallery/cinema.png)
+![One car at sunset, fading from shaded pencil through colored pencil to photoreal](docs/assets/styles.jpg)
+
+*One scene in shaded pencil, colored pencil and photoreal, blended side by side.*
 
 - **WXSL** is WGSL plus imports, conditional compilation, macro constants
   and templates. Graphs, hand-written shaders and the node library all
@@ -17,6 +19,9 @@ on C++ through [Dawn](dawn/README.md).
   resources, which the engine schedules, allocates and records. Forward and
   deferred are two shipped presets, and effects (bloom, TAA, depth of
   field, …) are nodes you wire in.
+- **Surface styles.** The same materials drawn as toon, low poly, pixel art,
+  watercolor, comic and more: 14 styles, for one material or the whole
+  frame. Switching the frame's between those enabled compiles nothing.
 - **A library of shader nodes:** math, colour, noise, SDFs, PBR and
   other lighting models, sky. They are original or audited permissive ports.
 - **Scenes and glTF.** A scene document holds meshes, materials and
@@ -50,17 +55,15 @@ comments explaining the format. Each example's `--help` lists its options.
 
 ## Use it
 
-The following Cargo dependency examples use a published `0.1` release when
-available. Before publication, use a local checkout or a Git revision.
-Select one of the following:
+Needs Rust 1.90 or newer. Select one of the following:
 
 ```toml
 [dependencies]
-wxsl = "0.1"                                              # renderer + node library
-wxsl = { version = "0.1", default-features = false }      # graph model and codegen only, no wgpu
-wxsl = { version = "0.1", features = ["editor"] }         # plus the editor
-wxsl = { version = "0.1", features = ["gltf"] }           # plus glTF/GLB scene import
-wxsl = { version = "0.1", features = ["mcp"] }            # plus the editor's MCP server
+wxsl = "0.2"                                              # renderer + node library
+wxsl = { version = "0.2", default-features = false }      # graph model and codegen only, no wgpu
+wxsl = { version = "0.2", features = ["editor"] }         # plus the editor
+wxsl = { version = "0.2", features = ["gltf"] }           # plus glTF/GLB scene import
+wxsl = { version = "0.2", features = ["mcp"] }            # plus the editor's MCP server
 ```
 
 The `wxsl` crate's documentation (`cargo doc -p wxsl --open`) starts with a
@@ -69,7 +72,8 @@ minimal program.
 **Stability.** What each crate exports at its root, the document formats
 and the C ABI are the stable surface; module paths and all of `wxsl-frame`
 are not.
-Changes are listed in [`CHANGELOG.md`](CHANGELOG.md).
+Changes are listed in [`CHANGELOG.md`](CHANGELOG.md); coming from 0.1, see
+[`docs/migration-0.2.md`](docs/migration-0.2.md).
 
 ## Crates
 

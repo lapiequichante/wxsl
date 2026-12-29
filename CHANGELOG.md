@@ -8,6 +8,12 @@ an entry.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-29
+
+Surface styles, orthographic cameras, and shaders compiled ahead and in
+parallel. The Rust API breaks: [`docs/migration-0.2.md`](docs/migration-0.2.md)
+has the code for each change. Documents saved by 0.1 load unchanged.
+
 ### Added
 
 - **Surface styles.** The same PBR materials rendered as a toon, low poly,
@@ -342,5 +348,6 @@ The first release. The workspace's crates share one version.
   offsets, so its noise repeated along those axes in straight-edged
   blocks.
 
-[Unreleased]: https://github.com/lapiequichante/wxsl/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/lapiequichante/wxsl/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/lapiequichante/wxsl/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/lapiequichante/wxsl/releases/tag/v0.1.0

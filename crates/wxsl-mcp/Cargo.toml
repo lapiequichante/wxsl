@@ -7,6 +7,8 @@ rust-version.workspace = true
 authors.workspace = true
 repository.workspace = true
 license.workspace = true
+keywords = ["mcp", "shader", "agent", "editor", "wxsl"]
+categories = ["graphics", "development-tools"]
 
 [dependencies]
 wxsl-core = { workspace = true }

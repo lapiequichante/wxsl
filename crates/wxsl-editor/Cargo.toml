@@ -7,6 +7,11 @@ rust-version.workspace = true
 authors.workspace = true
 repository.workspace = true
 license.workspace = true
+keywords = ["node-editor", "shader", "material", "wgpu", "wxsl"]
+categories = ["graphics", "gui", "game-development"]
+
+[package.metadata.docs.rs]
+all-features = true
 
 [dependencies]
 wxsl-core = { workspace = true }

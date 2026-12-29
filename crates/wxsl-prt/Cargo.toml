@@ -7,6 +7,8 @@ rust-version.workspace = true
 authors.workspace = true
 repository.workspace = true
 license.workspace = true
+keywords = ["prt", "lighting", "baking", "spherical-harmonics", "gltf"]
+categories = ["graphics", "rendering", "command-line-utilities"]
 
 [dependencies]
 wxsl-core = { workspace = true }
