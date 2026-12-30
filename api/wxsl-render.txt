@@ -590,6 +590,7 @@ pub struct wxsl_render::scene::SceneResources
 impl wxsl_render::scene::SceneResources
 pub fn wxsl_render::scene::SceneResources::bindings_mut(&mut self, usize) -> core::option::Option<&mut wxsl_render::MaterialBindings>
 pub fn wxsl_render::scene::SceneResources::create_bindings(&mut self, &wgpu::api::device::Device, &wgpu::api::queue::Queue, &mut wxsl_render::Renderer) -> core::result::Result<(), wxsl_render::scene::LoadError>
+pub fn wxsl_render::scene::SceneResources::create_texture(&mut self, &wgpu::api::device::Device, &wgpu::api::queue::Queue) -> core::result::Result<bool, wxsl_render::scene::LoadError>
 pub fn wxsl_render::scene::SceneResources::draw_instance(&self, usize) -> core::option::Option<usize>
 pub fn wxsl_render::scene::SceneResources::draw_list(&self) -> wxsl_render::DrawList<'_>
 pub fn wxsl_render::scene::SceneResources::instance_attributes_mut(&mut self, usize) -> core::option::Option<&mut wxsl_render::InstanceAttributes>
@@ -3297,6 +3298,7 @@ pub struct wxsl_render::SceneResources
 impl wxsl_render::scene::SceneResources
 pub fn wxsl_render::scene::SceneResources::bindings_mut(&mut self, usize) -> core::option::Option<&mut wxsl_render::MaterialBindings>
 pub fn wxsl_render::scene::SceneResources::create_bindings(&mut self, &wgpu::api::device::Device, &wgpu::api::queue::Queue, &mut wxsl_render::Renderer) -> core::result::Result<(), wxsl_render::scene::LoadError>
+pub fn wxsl_render::scene::SceneResources::create_texture(&mut self, &wgpu::api::device::Device, &wgpu::api::queue::Queue) -> core::result::Result<bool, wxsl_render::scene::LoadError>
 pub fn wxsl_render::scene::SceneResources::draw_instance(&self, usize) -> core::option::Option<usize>
 pub fn wxsl_render::scene::SceneResources::draw_list(&self) -> wxsl_render::DrawList<'_>
 pub fn wxsl_render::scene::SceneResources::instance_attributes_mut(&mut self, usize) -> core::option::Option<&mut wxsl_render::InstanceAttributes>

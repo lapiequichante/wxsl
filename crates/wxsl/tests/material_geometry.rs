@@ -515,13 +515,13 @@ fn declaring_nothing_generates_what_it_always_did() {
         // checks for every stage alike.
         let expected = match *stage {
             abi::MaterialStage::VELOCITY => format!(
-                "fn {}(input: {}) -> {}",
+                "fn {}(entry: {}) -> {}",
                 abi::VERTEX_ENTRY,
                 abi::VERTEX_IN_STRUCT,
                 abi::VELOCITY_OUT_STRUCT
             ),
             _ => format!(
-                "fn {}(input: {}) -> {}",
+                "fn {}(entry: {}) -> {}",
                 abi::VERTEX_ENTRY,
                 abi::VERTEX_IN_STRUCT,
                 abi::VERTEX_OUT_STRUCT

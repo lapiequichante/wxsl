@@ -7,7 +7,7 @@ use crate::stats::Stopwatch;
 use crate::types::{self, WgpuType};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::variants::ready;
-use crate::variants::{ShaderVariant, VariantKey};
+use crate::variants::ShaderVariant;
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 #[cfg(not(target_arch = "wasm32"))]
@@ -128,12 +128,15 @@ impl MaterialGroups<'_> {
 
 /// Identity of one `wgpu` pipeline.
 ///
-/// The variant alone is not enough: the same compiled shader is a different
+/// The module alone is not enough: the same compiled shader is a different
 /// pipeline in a pass that culls front faces, in one that blends, and in one
-/// writing a different set of formats.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+/// writing a different set of formats. Variants whose WGSL is the same share a
+/// module, so materials that differ by their values alone share a pipeline.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 struct PipelineKey {
-    variant: VariantKey,
+    module: wgpu::ShaderModule,
+    /// The vertex or compute entry point, then the fragment one.
+    entries: (String, Option<String>),
     /// `None` for a compute pipeline.
     state: Option<PassState>,
     /// [`PassShape::key`].
@@ -214,6 +217,14 @@ enum Built {
 }
 
 impl Job {
+    #[cfg(target_arch = "wasm32")]
+    fn call(&self) -> crate::web::Call {
+        match self.kind {
+            JobKind::Render { .. } => crate::web::Call::Render,
+            JobKind::Compute { .. } => crate::web::Call::Compute,
+        }
+    }
+
     fn build(&self, device: &wgpu::Device) -> Built {
         match &self.kind {
             JobKind::Render {
@@ -289,6 +300,16 @@ struct Building {
     done: usize,
 }
 
+/// Pipelines the browser is creating (`crate::web`).
+#[cfg(target_arch = "wasm32")]
+#[derive(Default)]
+struct Requested {
+    waiting: Vec<(Job, crate::web::Request, Stopwatch)>,
+    /// Those done since there were last none.
+    done: usize,
+    pace: crate::web::Pace,
+}
+
 /// One `wgpu` pipeline per (variant, pass state, target formats).
 ///
 /// Shared by every pass in a frame, so a forward pass and a shadow pass
@@ -302,6 +323,8 @@ pub struct PipelineCache {
     built: Vec<Option<Built>>,
     queued: Vec<Job>,
     building: Option<Building>,
+    #[cfg(target_arch = "wasm32")]
+    requested: Requested,
     layouts: HashMap<LayoutKey, wgpu::PipelineLayout>,
     /// Pipelines ever created, which [`PipelineCache::clear`] keeps.
     created: u64,
@@ -346,6 +369,10 @@ impl PipelineCache {
         self.built.clear();
         self.queued.clear();
         self.building = None;
+        #[cfg(target_arch = "wasm32")]
+        {
+            self.requested = Requested::default();
+        }
         self.layouts.clear();
     }
 
@@ -425,7 +452,11 @@ impl PipelineCache {
         lines: bool,
     ) -> PipelineId {
         let (id, missing) = self.id(PipelineKey {
-            variant: variant.key,
+            module: variant.module.clone(),
+            entries: (
+                abi::VERTEX_ENTRY.to_string(),
+                fragment_entry.map(str::to_string),
+            ),
             state: Some(state),
             pass: pass.key,
             material: material_key,
@@ -484,7 +515,8 @@ impl PipelineCache {
         state: PassState,
     ) -> PipelineId {
         let (id, missing) = self.id(PipelineKey {
-            variant: variant.key,
+            module: variant.module.clone(),
+            entries: (vertex_entry.to_string(), Some(fragment_entry.to_string())),
             state: Some(state),
             pass: pass.key,
             material: 0,
@@ -525,7 +557,8 @@ impl PipelineCache {
         entry: &str,
     ) -> PipelineId {
         let (id, missing) = self.id(PipelineKey {
-            variant: variant.key,
+            module: variant.module.clone(),
+            entries: (entry.to_string(), None),
             state: None,
             pass: pass.key,
             material: 0,
@@ -553,8 +586,12 @@ impl PipelineCache {
     }
 
     /// Create what is queued on worker threads, once those already busy are
-    /// done; where there are none, now.
+    /// done, or have the browser do it on WebGPU; where there is neither, now.
     pub(crate) fn start(&mut self, device: &wgpu::Device) {
+        #[cfg(target_arch = "wasm32")]
+        if self.request(device) {
+            return;
+        }
         if self.queued.is_empty() || self.building.is_some() {
             return;
         }
@@ -576,10 +613,72 @@ impl PipelineCache {
     /// [`PipelineCache::start`], except that without worker threads a call
     /// creates one pipeline: what a frame can afford.
     pub(crate) fn advance(&mut self, device: &wgpu::Device) {
+        #[cfg(target_arch = "wasm32")]
+        if self.request(device) {
+            return;
+        }
         if threads(device) < 2 {
             self.create_one(device);
         } else {
             self.start(device);
+        }
+    }
+
+    /// Ask the browser for what is queued, as many at once as it bears: the
+    /// rest waits for a poll. False if it has no call for it.
+    #[cfg(target_arch = "wasm32")]
+    fn request(&mut self, device: &wgpu::Device) -> bool {
+        let Some(web) = device.as_webgpu() else {
+            return false;
+        };
+        let room = self
+            .requested
+            .pace
+            .at_once()
+            .saturating_sub(self.requested.waiting.len())
+            .min(self.queued.len());
+        for job in self.queued.drain(..room).collect::<Vec<_>>() {
+            let watch = Stopwatch::start();
+            match crate::web::Request::new(web, job.call(), || job.build(device)) {
+                Some(request) => self.requested.waiting.push((job, request, watch)),
+                None => {
+                    self.queued.push(job);
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
+    /// Take what the browser has answered, or with `all`, everything: what it
+    /// has not is created here, for it cannot be waited for.
+    #[cfg(target_arch = "wasm32")]
+    fn collect(&mut self, device: &wgpu::Device, all: bool) {
+        let Some(web) = device.as_webgpu() else {
+            return;
+        };
+        if self.requested.waiting.is_empty() {
+            return;
+        }
+        let answered = self.requested.waiting.iter();
+        let answered = answered.filter(|(_, request, _)| request.is_answered());
+        let answered = answered.count();
+        self.requested.pace.polled(answered);
+        for (job, request, watch) in std::mem::take(&mut self.requested.waiting) {
+            if !all && !request.is_answered() {
+                self.requested.waiting.push((job, request, watch));
+                continue;
+            }
+            let built = request.finish(web, || job.build(device));
+            self.take((job.id, built, watch.elapsed()));
+            self.requested.done += 1;
+        }
+        if !all {
+            self.request(device);
+        }
+        if self.requested.waiting.is_empty() {
+            self.requested.done = 0;
+            self.requested.pace.rest();
         }
     }
 
@@ -607,6 +706,11 @@ impl PipelineCache {
             .building
             .as_ref()
             .map_or((0, 0), |building| (building.done, building.jobs.len()));
+        #[cfg(target_arch = "wasm32")]
+        let (done, total) = (
+            done + self.requested.done,
+            total + self.requested.done + self.requested.waiting.len(),
+        );
         let total = total + self.queued.len();
         (total > 0).then_some((done, total))
     }
@@ -617,8 +721,10 @@ impl PipelineCache {
         self.creating += time;
     }
 
-    /// Collect what the workers have finished.
+    /// Collect what the workers, or the browser, have finished.
     pub(crate) fn poll(&mut self, device: &wgpu::Device) {
+        #[cfg(target_arch = "wasm32")]
+        self.collect(device, false);
         while let Some(building) = self.building.as_mut() {
             match building.results.try_recv() {
                 Ok(result) => {
@@ -652,6 +758,12 @@ impl PipelineCache {
 
     /// Have every pipeline asked for so far.
     pub(crate) fn finish(&mut self, device: &wgpu::Device) {
+        // What a browser was not asked for yet, its blocking call does at once.
+        #[cfg(target_arch = "wasm32")]
+        {
+            self.collect(device, true);
+            while self.create_one(device) {}
+        }
         self.finish_building(device);
         self.start(device);
         self.finish_building(device);

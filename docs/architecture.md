@@ -384,7 +384,9 @@ match, and `wxsl.pixelate` has three drawn palettes besides its colour grid.
 
 A requested pipeline lands with its native pipelines created. Otherwise the
 first frame that needs them creates them, all before it is recorded and on
-several threads where the platform has them. In a cold driver cache that is
+several threads where the platform has them. On WebGPU in a browser,
+`request_pipeline`, `prepare_frame` and `CompileMode::Progressive` use the
+asynchronous calls (`wxsl-render`'s `web.rs`). In a cold driver cache that is
 most of a first frame. `Renderer::prepare_frame` starts it without drawing.
 With `CompileMode::Progressive` a frame never waits, and leaves out what is not
 ready.

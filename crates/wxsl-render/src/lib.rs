@@ -95,6 +95,8 @@ mod timing;
 pub mod types;
 pub mod ui;
 mod variants;
+#[cfg(target_arch = "wasm32")]
+mod web;
 
 /// Shared effect declarations and their owned shader sources.
 pub use wxsl_frame::effect;

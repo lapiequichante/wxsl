@@ -8,6 +8,29 @@ an entry.
 
 ## [Unreleased]
 
+### Added
+
+- `SceneResources::create_texture` uploads one texture of a scene per call, so
+  that a page can draw between two. `create_bindings` uploads those left.
+
+### Changed
+
+- On WebGPU in a browser, pipelines are created with `createRenderPipelineAsync`
+  and `createComputePipelineAsync`, so compiling no longer stops the page:
+  `Renderer::prepare`, `prepare_frame` and `request_pipeline`, and any frame in
+  `CompileMode::Progressive`.
+- They are asked for a few at a time, more while the host's polls stay
+  regular. Poll once per animation frame.
+- Materials whose graphs differ but compile to the same WGSL share their
+  pipelines, not only their shader module.
+- `Renderer::prepare_frame` also prepares the environment BRDF table's bake.
+
+### Fixed
+
+- In Firefox on Windows every object was drawn with the first one's transform:
+  naga before 31 loses the instance index of a vertex input passed on whole
+  (gfx-rs/wgpu#4564). The generated vertex entries now read it themselves.
+
 ## [0.2.0] - 2026-12-29
 
 Surface styles, orthographic cameras, and shaders compiled ahead and in

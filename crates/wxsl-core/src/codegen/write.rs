@@ -3,6 +3,15 @@
 
 use super::*;
 
+/// The vertex entry's first lines: its input, with the instance index read
+/// here again before any function is handed the struct.
+///
+/// Direct3D counts instances from zero. naga before 31 (Firefox on Windows)
+/// adds the draw's first instance back where the entry point itself reads the
+/// member, but not in a struct passed on whole nor, twice then, in a `let`
+/// (gfx-rs/wgpu#4564). A store into a variable is right everywhere.
+const VERTEX_INPUT: &str = "    var input = entry;\n    input.instance = entry.instance;\n";
+
 /// The lines every generated module starts with, in either domain: where it
 /// came from, what it imports, and the macro values it was generated at.
 ///
@@ -466,8 +475,8 @@ pub(super) fn write_entry_points(
             out,
             "
 @vertex
-fn {vertex}(input: {vertex_in}) -> {vertex_out} {{
-{context}{body}}}
+fn {vertex}(entry: {vertex_in}) -> {vertex_out} {{
+{VERTEX_INPUT}{context}{body}}}
 ",
             vertex = options.vertex_entry,
             vertex_in = abi::VERTEX_IN_STRUCT,
@@ -510,8 +519,8 @@ fn {vertex}(input: {vertex_in}) -> {vertex_out} {{
             out,
             "
 @vertex
-fn {vertex}(input: {vertex_in}{extra_param}) -> {vertex_out} {{
-{prologue}{context}    let base = {call};
+fn {vertex}(entry: {vertex_in}{extra_param}) -> {vertex_out} {{
+{VERTEX_INPUT}{prologue}{context}    let base = {call};
     var out: {vertex_out};
 ",
             vertex = options.vertex_entry,

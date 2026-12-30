@@ -27,7 +27,11 @@ struct Stage {
 
 impl Stage {
     fn new(gpu: &GpuContext, library: ShaderLibrary) -> Self {
-        let scene: Scene = serde_json::from_str(STILL_LIFE).expect("a scene");
+        let scene = serde_json::from_str(STILL_LIFE).expect("a scene");
+        Self::of(gpu, library, scene)
+    }
+
+    fn of(gpu: &GpuContext, library: ShaderLibrary, scene: Scene) -> Self {
         let target = OffscreenTarget::new(&gpu.device, SIZE, SIZE);
         let mut renderer = Renderer::new(
             &gpu.device,
@@ -92,7 +96,7 @@ impl Stage {
 }
 
 #[test]
-fn a_prepared_frame_only_bakes_its_table_and_looks_the_same() {
+fn a_prepared_frame_compiles_nothing_more_and_looks_the_same() {
     let Some(gpu) = probe::gpu() else { return };
     let expected = Stage::new(&gpu, wxsl::stdlib_library()).draw(&gpu);
 
@@ -107,16 +111,46 @@ fn a_prepared_frame_only_bakes_its_table_and_looks_the_same() {
     assert!(prepared.pipelines > 0);
     assert!(stage.draw(&gpu) == expected, "a prepared frame differs");
     let drawn = stage.stats();
-    // The environment BRDF table is baked by the first render itself.
-    assert_eq!(drawn.modules, prepared.modules + 1);
-    assert_eq!(drawn.pipelines, prepared.pipelines + 1);
+    assert_eq!(drawn.modules, prepared.modules);
+    assert_eq!(drawn.pipelines, prepared.pipelines);
 
     // Dropped, the pipelines are made again from the shaders that are kept.
     stage.renderer.drop_pipelines();
     assert!(stage.draw(&gpu) == expected, "a frame drawn again differs");
     let again = stage.stats();
     assert_eq!(again.modules, drawn.modules);
-    assert_eq!(again.pipelines, drawn.pipelines + prepared.pipelines);
+    // All but the environment BRDF table's, which is baked.
+    assert_eq!(again.pipelines, 2 * drawn.pipelines - 1);
+}
+
+#[test]
+fn materials_with_the_same_shader_share_their_pipelines() {
+    let Some(gpu) = probe::gpu() else { return };
+    let twice = |other: bool| {
+        let mut json: serde_json::Value = serde_json::from_str(STILL_LIFE).expect("json");
+        let mut material = json["materials"][0].clone();
+        if other {
+            // The name is in the generated WXSL, as a comment.
+            material["graph"]["name"] = "another".into();
+        }
+        json["materials"][1] = material;
+        let scene = serde_json::from_value(json).expect("a scene");
+        let mut stage = Stage::of(&gpu, wxsl::stdlib_library(), scene);
+        for instance in 0..stage.resources.draw_list().items().len() {
+            let attributes = stage.resources.instance_attributes_mut(instance);
+            attributes
+                .expect("an instance")
+                .set("instance_tint", Value::Vec3([1.0; 3]));
+        }
+        stage.draw(&gpu);
+        stage.stats()
+    };
+    let (same, other) = (twice(false), twice(true));
+    assert!(
+        other.variants > same.variants,
+        "the graphs are not told apart"
+    );
+    assert_eq!(other.pipelines, same.pipelines);
 }
 
 #[test]

@@ -179,7 +179,7 @@ fn the_velocity_stage_transforms_every_vertex_twice_and_shades_nothing() {
         .source;
     assert!(
         source
-            .contains("fn vs_main(input: VertexIn) -> VelocityOut {\n    return transform_vertex_velocity(input, vec3f(0.0), vec3f(0.0));"),
+            .contains("fn vs_main(entry: VertexIn) -> VelocityOut {\n    var input = entry;\n    input.instance = entry.instance;\n    return transform_vertex_velocity(input, vec3f(0.0), vec3f(0.0));"),
         "the undismayed vertex entry passes both zero offsets: {source}"
     );
     assert!(
@@ -347,7 +347,7 @@ fn each_stage_emits_its_own_entry_point_and_imports_only_what_it_calls() {
     // neither displaces nor discards — not the material function
     // either, nor any fragment stage at all.
     let depth = module(abi::MaterialStage::DEPTH_ONLY);
-    assert!(depth.contains("fn vs_main(input: VertexIn) -> VertexOut"));
+    assert!(depth.contains("fn vs_main(entry: VertexIn) -> VertexOut"));
     assert!(!depth.contains("@fragment"));
     assert!(!depth.contains("shade_surface"));
     assert!(!depth.contains("pack_gbuffer"));
@@ -362,6 +362,27 @@ fn each_stage_emits_its_own_entry_point_and_imports_only_what_it_calls() {
     // which is enough and is why the key holds the stage too.
     for pair in [(&forward, &gbuffer), (&forward, &depth), (&gbuffer, &depth)] {
         assert_ne!(pair.0, pair.1);
+    }
+}
+
+/// Every vertex entry reads the instance index itself, into a variable,
+/// before it hands its input to a function: see `write::VERTEX_INPUT`.
+#[test]
+fn every_vertex_entry_reads_the_instance_index_itself() {
+    let registry = registry();
+    let mut graph = Graph::new("instances");
+    graph.add_node(abi::SURFACE_OUTPUT_ID);
+    for index in 0..abi::MATERIAL_STAGES.len() {
+        let options = CodegenOptions {
+            stage: abi::MaterialStage::from_index(index).unwrap(),
+            ..CodegenOptions::default()
+        };
+        let source = generate(&graph, &registry, &options)
+            .expect("compiles")
+            .source;
+        let (_, entry) = source.split_once("@vertex").expect("a vertex entry");
+        let read = entry.find("input.instance = entry.instance;").unwrap();
+        assert!(read < entry.find("(input").unwrap(), "{source}");
     }
 }
 
