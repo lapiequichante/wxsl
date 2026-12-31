@@ -43,6 +43,10 @@ const WXSL_SHADOW_OUTSIDE_SCALE: f32 = 2.0;
 // shadows itself along its folds, which an outside penumbra blackens.
 @macro const wxsl_inside_penumbra: bool = false;
 
+// Whether a face turned away from the light reads the maps as the lit face
+// would (`abi::FEATURE_THIN_SHADOWS`): a leaf, which light passes through.
+@macro const wxsl_thin_shadows: bool = false;
+
 // Keep in sync with SHADOW_CASCADE_BLEND in environment.rs.
 const WXSL_SHADOW_CASCADE_BLEND: f32 = 0.1;
 
@@ -91,12 +95,26 @@ fn shadow_factor(
 }
 
 fn shadow_factor_at(
-    index: u32, sample: u32, world_position: vec3f, world_normal: vec3f, n_dot_l: f32,
+    index: u32, sample: u32, world_position: vec3f, facing_normal: vec3f, facing_n_dot_l: f32,
 ) -> f32 {
     let light = scene.lights[index];
     // No tile: nothing casts this light's shadows.
     if light.tile_count == 0u {
         return 1.0;
+    }
+    var world_normal = facing_normal;
+    var n_dot_l = facing_n_dot_l;
+    // The caller's cosine is clamped at zero, so it is worked out again for
+    // the far face.
+    @if(wxsl_thin_shadows)
+    if n_dot_l <= 0.0 {
+        let to_light = select(
+            light_sample_position(index, sample) - world_position - world_origin(),
+            light.position_or_direction,
+            light.kind == LIGHT_KIND_DIRECTIONAL,
+        );
+        world_normal = -facing_normal;
+        n_dot_l = max(dot(world_normal, normalize(to_light)), 1e-3);
     }
     // A surface facing away from the light is behind its own geometry. Its
     // normal map can still turn the shading normal towards the light, so it

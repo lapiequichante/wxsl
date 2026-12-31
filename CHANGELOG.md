@@ -12,6 +12,10 @@ an entry.
 
 - `SceneResources::create_texture` uploads one texture of a scene per call, so
   that a page can draw between two. `create_bindings` uploads those left.
+- `Mesh::from_buffers` and `Mesh::set_stream` make a mesh over buffers the host
+  filled, such as a compute pass's output, without a copy through the CPU.
+- `wxsl_thin_shadows`, a macro a surface graph can pin: a face turned away from
+  a light reads its shadow maps, for a model that lets light through a leaf.
 
 ### Changed
 

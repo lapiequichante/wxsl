@@ -145,6 +145,16 @@ pub enum RenderError {
         /// How many vertices the mesh has.
         vertices: usize,
     },
+    /// A buffer handed to [`crate::Mesh::from_buffers`] or
+    /// [`crate::Mesh::set_stream`] cannot be drawn from.
+    MeshBuffer {
+        /// The mesh's label.
+        mesh: String,
+        /// `vertices`, `indices` or the stream's name.
+        buffer: String,
+        /// What is wrong with it.
+        reason: String,
+    },
     /// A material declares a per-vertex attribute the mesh it is drawn on
     /// does not carry.
     ///
@@ -311,6 +321,11 @@ impl fmt::Display for RenderError {
                 f,
                 "stream `{attribute}` has {supplied} values and mesh `{mesh}` has {vertices} vertices"
             ),
+            RenderError::MeshBuffer {
+                mesh,
+                buffer,
+                reason,
+            } => write!(f, "mesh `{mesh}` cannot use the buffer `{buffer}`: {reason}"),
             RenderError::MissingVertexAttribute {
                 material,
                 attribute,

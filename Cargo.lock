@@ -2947,6 +2947,7 @@ dependencies = [
 name = "wxsl"
 version = "0.2.0"
 dependencies = [
+ "bytemuck",
  "glam",
  "image",
  "naga",

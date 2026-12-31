@@ -1475,3 +1475,85 @@ fn a_static_shadow_is_drawn_once_and_the_tiles_around_it_still_clear() {
         "a static light that moved on its frame is redrawn"
     );
 }
+
+/// A leaf between the eye and the sun: its lit face is the far one, so a
+/// model that lets light through must read the maps from there — lit when
+/// nothing stands behind it, dark when something does.
+#[test]
+fn a_thin_surface_reads_the_shadows_on_its_far_face() {
+    use wxsl::core::lighting::{feature_requests, LightingSet, DEFAULT_MODELS};
+    use wxsl::core::macros::MacroValue;
+
+    let Some(gpu) = gpu() else { return };
+    let target = OffscreenTarget::new(&gpu.device, SIZE, SIZE);
+    let mut renderer = Renderer::new(
+        &gpu.device,
+        &gpu.queue,
+        wxsl::stdlib_library(),
+        TargetConfig::new(SIZE, SIZE, target.format()),
+    )
+    .expect("the stdlib library satisfies the ABI");
+    let model = *DEFAULT_MODELS
+        .iter()
+        .find(|model| model.name == "wxsl.subsurface")
+        .expect("the model ships");
+    renderer
+        .set_lighting(LightingSet::single(model))
+        .expect("the model is in the library");
+    renderer
+        .set_features(&["subsurface"])
+        .expect("the channel joins the plan");
+    renderer.set_pipeline(StockPipeline::Forward);
+    let registry = wxsl::stdlib::registry();
+    let leaf = |thin: bool| {
+        let mut config = MaterialConfig::default()
+            .with_features(feature_requests(&["subsurface"]).expect("ships"));
+        for (name, value) in [
+            ("wxsl_subsurface", MacroValue::Flag(true)),
+            ("wxsl_subsurface_strength", MacroValue::Float(1.0)),
+            ("wxsl_thin_shadows", MacroValue::Flag(thin)),
+        ] {
+            config.macros.set(name, value);
+        }
+        Material::new(
+            &plain(&registry, "leaf"),
+            &registry,
+            &config,
+            renderer.lighting(),
+        )
+        .expect("the graph compiles")
+    };
+    let (thick, thin) = (leaf(false), leaf(true));
+    let quad = Mesh::plane(&gpu.device, 2.0);
+    let facing = Mat4::from_rotation_x(std::f32::consts::FRAC_PI_2);
+    let environment = Environment {
+        camera: Camera {
+            eye: Vec3::new(0.0, 0.0, 4.0),
+            target: Vec3::ZERO,
+            aspect: 1.0,
+            ..Camera::default()
+        },
+        lights: vec![Light::directional(Vec3::NEG_Z, Vec3::ONE, 3.0).casting_shadow(4.0)],
+        ambient_sky: Vec3::ZERO,
+        ambient_ground: Vec3::ZERO,
+        ..lit(true)
+    };
+    let mut middle = |material: &Material, is_covered: bool| {
+        let mut draws = DrawList::default();
+        draws.push(DrawItem::new(&quad, material).with_transform(facing));
+        if is_covered {
+            let behind = Mat4::from_translation(Vec3::new(0.0, 0.0, -1.0)) * facing;
+            draws.push(DrawItem::new(&quad, material).with_transform(behind));
+        }
+        renderer
+            .render(&RenderRequest::new(target.view(), &environment, &draws))
+            .expect("the frame renders");
+        let image = target.read_rgba8(&gpu.device, &gpu.queue);
+        image[((SIZE / 2 * SIZE + SIZE / 2) * 4) as usize]
+    };
+    assert_eq!(middle(&thick, false), 0, "a thick surface stays dark");
+    let through = middle(&thin, false);
+    assert!(through > 60, "no light comes through: {through}");
+    let covered = middle(&thin, true);
+    assert!(covered < 5, "the leaf ignores what shades it: {covered}");
+}

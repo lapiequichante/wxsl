@@ -409,12 +409,14 @@ pub fn wxsl_render::mesh::Mesh::check_attributes(&self, &str, &[wxsl_core::resou
 pub fn wxsl_render::mesh::Mesh::cube(&wgpu::api::device::Device, f32) -> Self
 pub fn wxsl_render::mesh::Mesh::draw(&self, &mut wgpu::api::render_pass::RenderPass<'_>)
 pub fn wxsl_render::mesh::Mesh::draw_instances(&self, &mut wgpu::api::render_pass::RenderPass<'_>, core::ops::range::Range<u32>)
+pub fn wxsl_render::mesh::Mesh::from_buffers(&str, (wgpu::api::buffer::Buffer, u32), (wgpu::api::buffer::Buffer, u32)) -> core::result::Result<Self, wxsl_render::RenderError>
 pub fn wxsl_render::mesh::Mesh::from_kind(&wgpu::api::device::Device, wxsl_render::mesh::MeshKind) -> Self
 pub fn wxsl_render::mesh::Mesh::index_count(&self) -> u32
 pub fn wxsl_render::mesh::Mesh::label(&self) -> &str
 pub fn wxsl_render::mesh::Mesh::new(&wgpu::api::device::Device, &str, &[wxsl_render::mesh::Vertex], &[u32]) -> Self
 pub fn wxsl_render::mesh::Mesh::plane(&wgpu::api::device::Device, f32) -> Self
 pub fn wxsl_render::mesh::Mesh::set_attribute(&mut self, &wgpu::api::device::Device, &str, &wxsl_render::mesh::AttributeValues) -> core::result::Result<(), wxsl_render::RenderError>
+pub fn wxsl_render::mesh::Mesh::set_stream(&mut self, &str, wxsl_core::node::ValueType, wgpu::api::buffer::Buffer) -> core::result::Result<(), wxsl_render::RenderError>
 pub fn wxsl_render::mesh::Mesh::sphere(&wgpu::api::device::Device, f32) -> Self
 pub fn wxsl_render::mesh::Mesh::torus(&wgpu::api::device::Device, f32, f32) -> Self
 pub fn wxsl_render::mesh::Mesh::upload(&wgpu::api::device::Device, &str, &wxsl_render::mesh::MeshData) -> Self
@@ -2689,6 +2691,10 @@ pub wxsl_render::RenderError::MaterialParameter::reason: alloc::string::String
 pub wxsl_render::RenderError::MaterialResourceKind
 pub wxsl_render::RenderError::MaterialResourceKind::declared: alloc::string::String
 pub wxsl_render::RenderError::MaterialResourceKind::name: alloc::string::String
+pub wxsl_render::RenderError::MeshBuffer
+pub wxsl_render::RenderError::MeshBuffer::buffer: alloc::string::String
+pub wxsl_render::RenderError::MeshBuffer::mesh: alloc::string::String
+pub wxsl_render::RenderError::MeshBuffer::reason: alloc::string::String
 pub wxsl_render::RenderError::MissingDrawBindings
 pub wxsl_render::RenderError::MissingDrawBindings::group: &'static str
 pub wxsl_render::RenderError::MissingDrawBindings::material: alloc::string::String
@@ -3114,12 +3120,14 @@ pub fn wxsl_render::mesh::Mesh::check_attributes(&self, &str, &[wxsl_core::resou
 pub fn wxsl_render::mesh::Mesh::cube(&wgpu::api::device::Device, f32) -> Self
 pub fn wxsl_render::mesh::Mesh::draw(&self, &mut wgpu::api::render_pass::RenderPass<'_>)
 pub fn wxsl_render::mesh::Mesh::draw_instances(&self, &mut wgpu::api::render_pass::RenderPass<'_>, core::ops::range::Range<u32>)
+pub fn wxsl_render::mesh::Mesh::from_buffers(&str, (wgpu::api::buffer::Buffer, u32), (wgpu::api::buffer::Buffer, u32)) -> core::result::Result<Self, wxsl_render::RenderError>
 pub fn wxsl_render::mesh::Mesh::from_kind(&wgpu::api::device::Device, wxsl_render::mesh::MeshKind) -> Self
 pub fn wxsl_render::mesh::Mesh::index_count(&self) -> u32
 pub fn wxsl_render::mesh::Mesh::label(&self) -> &str
 pub fn wxsl_render::mesh::Mesh::new(&wgpu::api::device::Device, &str, &[wxsl_render::mesh::Vertex], &[u32]) -> Self
 pub fn wxsl_render::mesh::Mesh::plane(&wgpu::api::device::Device, f32) -> Self
 pub fn wxsl_render::mesh::Mesh::set_attribute(&mut self, &wgpu::api::device::Device, &str, &wxsl_render::mesh::AttributeValues) -> core::result::Result<(), wxsl_render::RenderError>
+pub fn wxsl_render::mesh::Mesh::set_stream(&mut self, &str, wxsl_core::node::ValueType, wgpu::api::buffer::Buffer) -> core::result::Result<(), wxsl_render::RenderError>
 pub fn wxsl_render::mesh::Mesh::sphere(&wgpu::api::device::Device, f32) -> Self
 pub fn wxsl_render::mesh::Mesh::torus(&wgpu::api::device::Device, f32, f32) -> Self
 pub fn wxsl_render::mesh::Mesh::upload(&wgpu::api::device::Device, &str, &wxsl_render::mesh::MeshData) -> Self

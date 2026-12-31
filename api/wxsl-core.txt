@@ -286,6 +286,7 @@ pub const wxsl_core::abi::FEATURE_PREVIOUS_FRAME: &str
 pub const wxsl_core::abi::FEATURE_PUNCTUAL_LIGHTS: &str
 pub const wxsl_core::abi::FEATURE_RECEIVE_SHADOWS: &str
 pub const wxsl_core::abi::FEATURE_RELATIVE_TO_EYE: &str
+pub const wxsl_core::abi::FEATURE_THIN_SHADOWS: &str
 pub const wxsl_core::abi::FRAGMENT_FN: &str
 pub const wxsl_core::abi::FRAGMENT_OUTPUT_ID: &str
 pub const wxsl_core::abi::FRONT_FACING_VAR: &str
