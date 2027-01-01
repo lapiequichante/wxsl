@@ -28,6 +28,7 @@ winit = { workspace = true }
 image = { workspace = true, features = ["hdr"] }
 wgpu = { workspace = true }
 glam = { workspace = true }
+bytemuck = { workspace = true }
 naga = { workspace = true }
 # The viewer's precomputed radiance transfer.
 wxsl-prt = { workspace = true }

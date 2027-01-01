@@ -515,13 +515,13 @@ fn declaring_nothing_generates_what_it_always_did() {
         // checks for every stage alike.
         let expected = match *stage {
             abi::MaterialStage::VELOCITY => format!(
-                "fn {}(input: {}) -> {}",
+                "fn {}(entry: {}) -> {}",
                 abi::VERTEX_ENTRY,
                 abi::VERTEX_IN_STRUCT,
                 abi::VELOCITY_OUT_STRUCT
             ),
             _ => format!(
-                "fn {}(input: {}) -> {}",
+                "fn {}(entry: {}) -> {}",
                 abi::VERTEX_ENTRY,
                 abi::VERTEX_IN_STRUCT,
                 abi::VERTEX_OUT_STRUCT
@@ -621,4 +621,63 @@ fn a_gltf_mesh_with_a_vertex_colour_stream_drives_a_material() {
             && close(sample[2], quantized(0.0)),
         "the file's vertex colour did not reach the shader: {sample:?}"
     );
+}
+
+#[test]
+fn a_mesh_over_the_hosts_own_buffers_draws_like_an_uploaded_one() {
+    use wgpu::util::DeviceExt as _;
+    let Some(gpu) = gpu() else { return };
+    let mut harness = Harness::new(gpu);
+    let material = harness.material(&attribute_graph(
+        &harness.registry,
+        "color",
+        AttributeFrequency::Vertex,
+    ));
+    let uploaded = colored_plane(&harness.gpu.device, 2.0);
+
+    let (vertices, indices) = plane_geometry(2.0, 8);
+    let colors: Vec<[f32; 3]> = vertices
+        .iter()
+        .map(|vertex| [(vertex.position[0] / 2.0 + 0.5).clamp(0.0, 1.0), 0.25, 0.75])
+        .collect();
+    let buffer = |contents: &[u8], usage| {
+        harness
+            .gpu
+            .device
+            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("host"),
+                contents,
+                // What a compute pass would have needed to write it.
+                usage: usage | wgpu::BufferUsages::STORAGE,
+            })
+    };
+    let count = vertices.len() as u32;
+    let rows = buffer(bytemuck::cast_slice(&vertices), wgpu::BufferUsages::VERTEX);
+    let order = buffer(bytemuck::cast_slice(&indices), wgpu::BufferUsages::INDEX);
+    let stream = buffer(bytemuck::cast_slice(&colors), wgpu::BufferUsages::VERTEX);
+
+    let refused = Mesh::from_buffers(
+        "swapped",
+        (order.clone(), count),
+        (order.clone(), indices.len() as u32),
+    );
+    assert!(matches!(refused, Err(RenderError::MeshBuffer { .. })));
+    let refused = Mesh::from_buffers(
+        "short",
+        (rows.clone(), count + 1),
+        (order.clone(), indices.len() as u32),
+    );
+    assert!(matches!(refused, Err(RenderError::MeshBuffer { .. })));
+
+    let mut mesh =
+        Mesh::from_buffers("host", (rows, count), (order, indices.len() as u32)).expect("usable");
+    mesh.set_stream("color", ValueType::Vec3, stream)
+        .expect("one value per vertex");
+    let mut shot = |mesh: &Mesh| {
+        let draws =
+            wxsl::render::single_draw(DrawItem::new(mesh, &material).with_transform(facing()));
+        render_list(&harness.gpu, &mut harness.renderer, &harness.target, &draws)
+            .expect("the frame renders")
+    };
+    assert_eq!(shot(&uploaded), shot(&mesh));
 }

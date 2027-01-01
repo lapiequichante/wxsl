@@ -29,6 +29,13 @@ wxsl-gltf = { workspace = true, optional = true }
 #, optional like glTF.
 image = { workspace = true, optional = true }
 
+# The browser's asynchronous pipeline calls (`src/web.rs`): what wgpu itself
+# uses there.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys = "0.3"
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+
 [features]
 default = []
 # Read geometry from glTF/GLB files (`crate::gltf`).

@@ -869,6 +869,11 @@ pub fn abi_macros() -> Vec<MacroDef> {
             "Soften the shadows this surface receives across their hard edge, whatever side the light puts its penumbra on.",
         ),
         MacroDef::new(
+            FEATURE_THIN_SHADOWS,
+            MacroValue::Flag(false),
+            "Read the shadows on a face turned away from a light too, for a thin surface light passes through.",
+        ),
+        MacroDef::new(
             FEATURE_RELATIVE_TO_EYE,
             MacroValue::Flag(false),
             "Measure world-space positions from the camera rather than the origin.",
@@ -916,6 +921,14 @@ pub const FEATURE_RECEIVE_SHADOWS: &str = "wxsl_receive_shadows";
 /// [`FEATURE_RECEIVE_SHADOWS`] a flag rather than a uniform; forward only,
 /// since the deferred lighting pass is compiled once for every material.
 pub const FEATURE_INSIDE_PENUMBRA: &str = "wxsl_inside_penumbra";
+/// Feature flag: a face turned away from a light reads its shadow maps
+/// rather than being shadowed outright (see [`abi_macros`]).
+///
+/// For a surface with no inside, such as a leaf or a sheet of paper: a
+/// lighting model that lets light through needs to know whether any arrives
+/// on the far face. The lookup is made as if from that face. Like
+/// [`FEATURE_INSIDE_PENUMBRA`] a flag, and forward only.
+pub const FEATURE_THIN_SHADOWS: &str = "wxsl_thin_shadows";
 /// Feature flag: world space is measured from the camera (see
 /// [`abi_macros`]).
 ///

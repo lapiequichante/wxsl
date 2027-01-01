@@ -336,6 +336,24 @@ impl SceneResources {
     /// before [`SceneResources::create_bindings`].
     pub fn set_images(&mut self, images: Vec<SceneImage>) {
         self.images = images;
+        self.textures.clear();
+    }
+
+    /// Decode and upload the next of the document's textures; false when none
+    /// is left. [`SceneResources::create_bindings`] does all that remain: call
+    /// this first, a texture at a time, where one thread has to load and keep
+    /// up a page.
+    pub fn create_texture(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+    ) -> Result<bool, LoadError> {
+        let Some(entry) = self.texture_entries.get(self.textures.len()) else {
+            return Ok(false);
+        };
+        let texture = upload_texture(device, queue, entry, &self.image_for(entry)?);
+        self.textures.push(texture);
+        Ok(true)
     }
 
     /// The draws this scene contributes, ordered by material and mesh so
@@ -411,14 +429,7 @@ impl SceneResources {
         queue: &wgpu::Queue,
         renderer: &mut Renderer,
     ) -> Result<(), LoadError> {
-        self.textures = self
-            .texture_entries
-            .iter()
-            .map(|entry| {
-                let image = self.image_for(entry)?;
-                Ok(upload_texture(device, queue, entry, &image))
-            })
-            .collect::<Result<_, LoadError>>()?;
+        while self.create_texture(device, queue)? {}
 
         self.bindings = (0..self.materials.len())
             .map(|index| self.bind(renderer, index))
@@ -938,27 +949,34 @@ fn mip_chain(image: &Decoded, srgb: bool) -> Vec<Decoded> {
         }
         let (width, height) = ((above.width / 2).max(1), (above.height / 2).max(1));
         let mut pixels = Vec::with_capacity((width * height * 4) as usize);
+        let stride = above.width as usize * 4;
+        let row = |y: u32| &above.pixels[y.min(above.height - 1) as usize * stride..][..stride];
         for y in 0..height {
+            let rows = [row(y * 2), row(y * 2 + 1)];
             for x in 0..width {
-                let texel = |dx: u32, dy: u32| {
-                    let (sx, sy) = (
-                        (x * 2 + dx).min(above.width - 1),
-                        (y * 2 + dy).min(above.height - 1),
-                    );
-                    ((sy * above.width + sx) * 4) as usize
+                let [left, right] = [x * 2, x * 2 + 1].map(|x| x.min(above.width - 1) as usize * 4);
+                let [a, b, c, d] = [
+                    &rows[0][left..left + 4],
+                    &rows[0][right..right + 4],
+                    &rows[1][left..left + 4],
+                    &rows[1][right..right + 4],
+                ];
+                let mean = |i: usize| {
+                    let sum = [a[i], b[i], c[i], d[i]].map(u32::from).iter().sum::<u32>();
+                    ((sum + 2) / 4) as u8
                 };
-                let corners = [texel(0, 0), texel(1, 0), texel(0, 1), texel(1, 1)];
-                for channel in 0..4 {
-                    let bytes = corners.map(|at| above.pixels[at + channel]);
-                    // Alpha is linear in either colour space.
-                    pixels.push(match &table {
-                        Some(table) if channel < 3 => {
-                            let sum: f32 = bytes.iter().map(|&b| table.linear[b as usize]).sum();
+                // Alpha is linear in either colour space.
+                pixels.extend_from_slice(&match &table {
+                    Some(table) => {
+                        let light = |i: usize| {
+                            let light = |byte: u8| table.linear[byte as usize];
+                            let sum = light(a[i]) + light(b[i]) + light(c[i]) + light(d[i]);
                             table.encode(sum / 4.0)
-                        }
-                        _ => ((bytes.iter().map(|&b| u32::from(b)).sum::<u32>() + 2) / 4) as u8,
-                    });
-                }
+                        };
+                        [light(0), light(1), light(2), mean(3)]
+                    }
+                    None => [mean(0), mean(1), mean(2), mean(3)],
+                });
             }
         }
         levels.push(Decoded {

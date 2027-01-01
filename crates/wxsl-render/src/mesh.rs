@@ -379,6 +379,95 @@ impl Mesh {
         }
     }
 
+    /// A mesh over buffers the caller filled, such as a compute pass's
+    /// output: nothing is copied and nothing comes back to the CPU.
+    ///
+    /// `vertices` holds [`Vertex`] rows and needs `VERTEX` usage, `indices`
+    /// holds `u32`s and needs `INDEX`. Whatever writes them later is drawn by
+    /// the next frame. Declared streams join with [`Mesh::set_stream`].
+    pub fn from_buffers(
+        label: &str,
+        (vertices, vertex_count): (wgpu::Buffer, u32),
+        (indices, index_count): (wgpu::Buffer, u32),
+    ) -> Result<Self, RenderError> {
+        let mesh = Mesh {
+            label: label.to_string(),
+            vertices,
+            indices,
+            index_count,
+            vertex_count,
+            streams: BTreeMap::new(),
+        };
+        let row = core::mem::size_of::<Vertex>();
+        mesh.check_buffer(
+            "vertices",
+            &mesh.vertices,
+            wgpu::BufferUsages::VERTEX,
+            row,
+            vertex_count,
+        )?;
+        mesh.check_buffer(
+            "indices",
+            &mesh.indices,
+            wgpu::BufferUsages::INDEX,
+            4,
+            index_count,
+        )?;
+        Ok(mesh)
+    }
+
+    /// Supply the stream `name` from a buffer the caller filled: one tightly
+    /// packed `ty` per vertex, with `VERTEX` usage. The counterpart of
+    /// [`Mesh::set_attribute`] for a mesh made by [`Mesh::from_buffers`].
+    pub fn set_stream(
+        &mut self,
+        name: &str,
+        ty: ValueType,
+        buffer: wgpu::Buffer,
+    ) -> Result<(), RenderError> {
+        let stride = AttributeValues::format(ty).map_or(0, |format| format.size() as usize);
+        if stride == 0 {
+            return Err(RenderError::MeshBuffer {
+                mesh: self.label.clone(),
+                buffer: name.to_string(),
+                reason: format!("{ty} is not a type a vertex stream can carry"),
+            });
+        }
+        self.check_buffer(
+            name,
+            &buffer,
+            wgpu::BufferUsages::VERTEX,
+            stride,
+            self.vertex_count,
+        )?;
+        self.streams
+            .insert(name.to_string(), VertexStream { buffer, ty });
+        Ok(())
+    }
+
+    fn check_buffer(
+        &self,
+        name: &str,
+        buffer: &wgpu::Buffer,
+        usage: wgpu::BufferUsages,
+        stride: usize,
+        count: u32,
+    ) -> Result<(), RenderError> {
+        let needed = stride as u64 * u64::from(count);
+        let reason = if !buffer.usage().contains(usage) {
+            format!("it was created without {usage:?} usage")
+        } else if buffer.size() < needed {
+            format!("it holds {} bytes and {needed} are needed", buffer.size())
+        } else {
+            return Ok(());
+        };
+        Err(RenderError::MeshBuffer {
+            mesh: self.label.clone(),
+            buffer: name.to_string(),
+            reason,
+        })
+    }
+
     /// Upload CPU geometry as a mesh, streams and all.
     ///
     /// A stream of the wrong length is dropped rather than uploaded: it

@@ -99,8 +99,8 @@ pub enum CompileMode {
     /// Waits for it: every frame is complete.
     #[default]
     Blocking,
-    /// Creates it on worker threads, one per frame where there are none, and
-    /// leaves out the draws that need it. A frame missing one of a fullscreen
+    /// Creates it on worker threads, or with the browser's asynchronous calls
+    /// on WebGPU, one per frame where there are neither, and leaves out the draws that need it. A frame missing one of a fullscreen
     /// or compute pass only clears its view.
     Progressive,
 }
@@ -1299,8 +1299,9 @@ impl Renderer {
     /// Creating pipelines is most of what a first frame takes. Show something
     /// else until [`Renderer::is_ready`], calling [`Renderer::poll`]; a
     /// [`Renderer::render`] that comes earlier waits, or not, as its
-    /// [`CompileMode`] says. Where there are no threads (a browser, GL) the
-    /// pipelines are created before this returns, or one per poll in
+    /// [`CompileMode`] says; in a browser it cannot wait, and creates again
+    /// what is not there. Without threads or WebGPU (WebGL, GL) the pipelines
+    /// are created before this returns, or one per poll in
     /// [`CompileMode::Progressive`].
     pub fn prepare(&mut self, materials: &[&Material]) -> Result<(), RenderError> {
         self.queue_pipelines(None, materials)?;
@@ -1308,8 +1309,8 @@ impl Renderer {
     }
 
     /// [`Renderer::prepare`] for exactly what a frame of `draws` under
-    /// `environment` needs. Only the small environment BRDF table is left to
-    /// the first render.
+    /// `environment` needs, the environment BRDF table's bake included where
+    /// it is a compute pass.
     pub fn prepare_frame(
         &mut self,
         environment: &Environment,
@@ -1324,6 +1325,9 @@ impl Renderer {
         let kept = ShadowFrame::default();
         let mut plan = self.compile_frame(environment, draws, &kept)?;
         self.resolve_frame(draws, &vec![true; passes], &mut plan)?;
+        if self.config.profile.compute && self.baked_brdf_lut != Some(self.brdf_lut) {
+            self.environment_lut_pipeline(&self.device.clone())?;
+        }
         self.poll()
     }
 
@@ -1411,31 +1415,10 @@ impl Renderer {
             self.bake_environment_lut_in_fragments(device, queue, &effect)?;
             return Ok(true);
         }
-        let EffectKind::Compute { entry, workgroups } = effect.kind else {
+        let EffectKind::Compute { workgroups, .. } = effect.kind else {
             unreachable!("the shipped LUT bake is a compute effect");
         };
-        let request = EffectRequest::new(
-            effect,
-            &wxsl_core::macros::MacroSet::new(),
-            &self.config.lighting,
-            &self.config.features,
-        )
-        .pinned(&self.brdf_lut.macros());
-        let variant = self
-            .variants
-            .effect_request(device, &self.library, request)?;
-
-        // The shape the bake's one `@group(3) @binding(0)` output wants —
-        // the same `PassBinding` a `pass.compute` would have produced, so
-        // the pipeline cache keys it the same way.
-        let format = wgpu::TextureFormat::Rgba16Float;
-        let bindings = vec![PassBinding::StorageTexture {
-            format,
-            view_dimension: wgpu::TextureViewDimension::D2,
-        }];
-        let layout = self.pool.bind_layout(device, &bindings);
-        let shape = PassShape::new(Vec::new(), bindings, Some(layout.clone()));
-        let pipeline = self.pipelines.compute(device, &shape, &variant, entry);
+        let (pipeline, layout) = self.environment_lut_pipeline(device)?;
         if !self.pipelines.is_built(pipeline) {
             if self.mode == CompileMode::Progressive {
                 self.pipelines.advance(device);
@@ -1469,6 +1452,39 @@ impl Renderer {
         self.bindings.mark_environment_baked(queue);
         self.baked_brdf_lut = Some(self.brdf_lut);
         Ok(true)
+    }
+
+    /// The bake's compute pipeline, asked for, and its bind group's layout.
+    fn environment_lut_pipeline(
+        &mut self,
+        device: &wgpu::Device,
+    ) -> Result<(PipelineId, wgpu::BindGroupLayout), RenderError> {
+        let effect = crate::effect::BRDF_LUT;
+        let EffectKind::Compute { entry, .. } = effect.kind else {
+            unreachable!("the shipped LUT bake is a compute effect");
+        };
+        let request = EffectRequest::new(
+            effect,
+            &wxsl_core::macros::MacroSet::new(),
+            &self.config.lighting,
+            &self.config.features,
+        )
+        .pinned(&self.brdf_lut.macros());
+        let variant = self
+            .variants
+            .effect_request(device, &self.library, request)?;
+
+        // The shape the bake's one `@group(3) @binding(0)` output wants —
+        // the same `PassBinding` a `pass.compute` would have produced, so
+        // the pipeline cache keys it the same way.
+        let bindings = vec![PassBinding::StorageTexture {
+            format: wgpu::TextureFormat::Rgba16Float,
+            view_dimension: wgpu::TextureViewDimension::D2,
+        }];
+        let layout = self.pool.bind_layout(device, &bindings);
+        let shape = PassShape::new(Vec::new(), bindings, Some(layout.clone()));
+        let pipeline = self.pipelines.compute(device, &shape, &variant, entry);
+        Ok((pipeline, layout))
     }
 
     /// The same bake through the effect's fragment arm, for a device

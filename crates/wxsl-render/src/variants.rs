@@ -70,8 +70,6 @@ pub struct VariantKey {
 
 /// One compiled shader variant.
 pub struct ShaderVariant {
-    /// What this variant is.
-    pub key: VariantKey,
     /// The `wgpu` module, ready to build pipelines from.
     pub module: wgpu::ShaderModule,
     /// The WGSL the WXSL compiler produced.
@@ -219,7 +217,6 @@ impl ShaderVariants {
         let hash = stable_hash(wgsl.as_bytes());
         if let Some(same) = self.texts.get(&hash).filter(|same| same.wgsl == wgsl) {
             let variant = Arc::new(ShaderVariant {
-                key,
                 module: same.module.clone(),
                 wgsl,
                 label,
@@ -230,7 +227,7 @@ impl ShaderVariants {
         self.compiled.modules += 1;
         self.compiled.wgsl_bytes += wgsl.len() as u64;
         let watch = Stopwatch::start();
-        let module = build_module(device, key, label, wgsl);
+        let module = build_module(device, label, wgsl);
         let time = watch.elapsed();
         self.compiled.module_time += time;
         self.compiled.blocking_time += time;
@@ -521,13 +518,11 @@ impl EffectRequest {
 /// Turn compiled WGSL into a cached variant.
 fn build_module(
     device: &wgpu::Device,
-    key: VariantKey,
     label: String,
     wgsl: String,
 ) -> Result<ShaderVariant, RenderError> {
     let module = shader_module(device, &label, &wgsl)?;
     Ok(ShaderVariant {
-        key,
         module,
         wgsl,
         label,
